@@ -6,7 +6,7 @@
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./loyalty.html",
-  "scope": "./",
+  "scope": "./loyalty.html",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#032e24",
