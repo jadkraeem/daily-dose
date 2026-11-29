@@ -15,7 +15,7 @@
   }
 
   var page = (location.pathname.split('/').pop() || 'index.html');
-  var isStaffPage = page === 'casher.html' || page === 'kitchen.html';
+  var isStaffPage = page === 'casher.html' || page === 'kitchen.html' || page === 'waiter.html';
   var installed = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   if (!isStaffPage || installed) return;
 
@@ -29,9 +29,9 @@
   var css = document.createElement('style');
   css.textContent =
     '.mb-install{position:fixed;z-index:9000;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;'
-    + 'max-width:calc(100% - 24px);padding:8px 8px 8px 14px;border-radius:999px;background:#1a1a1c;color:#f3ead8;'
+    + 'width:max-content;max-width:calc(100% - 24px);padding:8px 8px 8px 14px;border-radius:999px;background:#1a1a1c;color:#f3ead8;'
     + 'box-shadow:0 10px 30px -8px rgba(0,0,0,.6),inset 0 0 0 1px #2a2a2c;font:600 14px/1.4 Cairo,system-ui,sans-serif;direction:rtl}'
-    + '.mb-install b{color:#e6c65c}'
+    + '.mb-install b{color:#e6c65c}.mb-install .mb-text{flex:1}.mb-install button{flex-shrink:0}'
     + '.mb-install button{border:0;cursor:pointer;font:inherit;border-radius:999px;padding:7px 14px}'
     + '.mb-install .mb-go{background:#c9a45c;color:#032e24;font-weight:800}'
     + '.mb-install .mb-x{background:transparent;color:#9a917f;padding:7px 10px}'
@@ -43,7 +43,7 @@
     var el = document.createElement('div');
     el.className = 'mb-install';
     el.setAttribute('role', 'status');
-    el.innerHTML = html + (onGo ? '<button type="button" class="mb-go">ثبّت</button>' : '')
+    el.innerHTML = '<span class="mb-text">' + html + '</span>' + (onGo ? '<button type="button" class="mb-go">ثبّت</button>' : '')
       + '<button type="button" class="mb-x" aria-label="إغلاق">✕</button>';
     el.querySelector('.mb-x').onclick = function () { remember(); el.remove(); };
     if (onGo) el.querySelector('.mb-go').onclick = function () { onGo(el); };
@@ -54,7 +54,7 @@
   addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     var promptEvent = e;
-    show('📲 ثبّت <b>' + (page === 'kitchen.html' ? 'المطبخ' : 'الكاشير') + '</b> كتطبيق على هذا الجهاز', function (el) {
+    show('📲 ثبّت <b>' + (page === 'kitchen.html' ? 'المطبخ' : page === 'waiter.html' ? 'تطبيق الصالة' : 'الكاشير') + '</b> كتطبيق على هذا الجهاز', function (el) {
       el.remove();
       promptEvent.prompt();
       promptEvent.userChoice.finally(remember);

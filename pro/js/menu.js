@@ -343,8 +343,22 @@ addEventListener('scroll', onScroll, { passive: true });
 addEventListener('resize', () => { current = null; onScroll(); });
 document.fonts && document.fonts.ready.then(() => { current = null; onScroll(); });
 
+// ---------- نداء الخدمة من الطاولة ----------
+function svcOpen(on) { $('svcMenu').hidden = !on; $('svcFab').setAttribute('aria-expanded', String(on)); }
+async function callService(kind, btn) {
+  btn.disabled = true;
+  const { data, error } = await dbClient.rpc('call_service', { p_table: tableFromQR, p_kind: kind });
+  btn.disabled = false; svcOpen(false);
+  if (error) { toast(/[\u0600-\u06FF]/.test(error.message) ? error.message : 'ما قدرنا نبعت النداء. نادي الكرسون مباشرة.'); return; }
+  if (data === 'sent') dbClient.functions.invoke('notify-waiters', { body: {} }).catch(() => {});   // إشعار موبايلات الكراسين
+  toast(data === 'pending' ? 'نداءك واصل، جايين لعندك' : kind === 'charcoal' ? 'وصل: رح نغيّرلك الفحم' : 'وصل: جاي لعندك');
+}
+$('svcFab').addEventListener('click', () => svcOpen($('svcMenu').hidden));
+$('svcMenu').addEventListener('click', (e) => { const b = e.target.closest('[data-call]'); if (b) callService(b.dataset.call, b); });
+
 // ---------- التشغيل ----------
 function showWhere() {
+  $('svc').hidden = !tableFromQR;
   $('where').textContent = tableFromQR ? '// طاولة ' + tableFromQR + ' · يصلك الطلب لطاولتك' : '// طلب عام · تستلم من الكاشير';
   $('infoTable').replaceChildren(...(tableFromQR ? ['طاولتك', h('br'), 'رقم ' + tableFromQR] : ['طلب من الطاولة', h('br'), 'امسح رمز QR']));
 }

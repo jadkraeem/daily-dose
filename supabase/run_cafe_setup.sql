@@ -1,7 +1,7 @@
 -- =============================================================
 -- Daily Dose — إعداد النظام الجديد (يُشغَّل مرة واحدة من SQL Editor)
 -- إضافة فقط: ما بيحذف ولا بيغيّر أي شي بالموقع الحالي. كله أو لا شي (معاملة واحدة).
--- مولَّد من: migrations/dd_0006 + dd_0007
+-- مولَّد من: migrations/dd_0006 + dd_0007 + dd_0008 + dd_0009 + dd_0010
 -- =============================================================
 begin;
 -- =============================================================
@@ -16,7 +16,7 @@ revoke all on schema cafe, cafe_private from public;
 grant usage on schema cafe to anon, authenticated, service_role;
 grant usage on schema cafe_private to anon, authenticated;
 
-create type cafe.staff_role    as enum ('manager', 'cashier', 'kitchen');
+create type cafe.staff_role    as enum ('manager', 'cashier', 'kitchen', 'waiter', 'shisha');
 create type cafe.order_status  as enum ('new', 'preparing', 'ready', 'served', 'cancelled');
 create type cafe.discount_type as enum ('percent', 'fixed', 'none');
 create type cafe.stock_reason  as enum ('restock', 'sale', 'waste', 'adjust', 'cancel');
@@ -1656,6 +1656,231 @@ begin
     'owners', (select count(*) from cafe.profiles where role = 'manager'), 'unranked', (select count(*) from cafe.menu_items where sort = 100000));
 end $fn$;
 revoke all on function cafe_private.import_old(), cafe_private.menu_key(text) from public, anon, authenticated;
+
+-- =============================================================
+-- Daily Dose — dd_0008: نداء الكرسون/الفحم، ملخّص الواتساب (اختياري)، ومهلة ١٥ دقيقة للحذف
+-- =============================================================
+
+-- ---------- نداءات الزبون من الطاولة ----------
+create table cafe.service_calls (
+  id            bigint generated always as identity primary key,
+  table_number  int not null,
+  kind          text not null check (kind in ('waiter', 'charcoal')),
+  created_at    timestamptz not null default now(),
+  done_at       timestamptz,
+  done_by       uuid references auth.users(id) on delete set null
+);
+create index service_calls_open_idx on cafe.service_calls(created_at desc) where done_at is null;
+create index service_calls_done_by_idx on cafe.service_calls(done_by);
+alter table cafe.service_calls enable row level security;
+revoke all on cafe.service_calls from public, anon, authenticated;
+grant all on cafe.service_calls to service_role;
+grant select on cafe.service_calls to authenticated;
+create policy staff_read on cafe.service_calls for select to authenticated using ((select cafe_private.is_staff()));
+
+create function cafe.call_service(p_table int, p_kind text) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not cafe_private.network_ok() then raise exception 'هالخدمة متاحة من شبكة واي فاي الكافيه.'; end if;
+  if p_kind is null or p_kind not in ('waiter', 'charcoal') then raise exception 'طلب غير صالح.'; end if;
+  if not exists (select 1 from cafe.cafe_tables where number = p_table and active) then
+    raise exception 'رقم الطاولة غير صالح. امسح رمز QR الموجود على طاولتك مرة أخرى.';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('cafe.call_service'));
+  if exists (select 1 from cafe.service_calls where table_number = p_table and kind = p_kind and done_at is null
+             and created_at > now() - interval '5 minutes') then
+    return 'pending';   -- النداء واصل وناطر
+  end if;
+  if (select count(*) from cafe.service_calls where table_number = p_table and created_at > now() - interval '1 minute') >= 3
+     or (select count(*) from cafe.service_calls where created_at > now() - interval '1 minute') >= 30 then
+    raise exception 'انبعتت نداءات كتيرة. انتظر دقيقة.';
+  end if;
+  insert into cafe.service_calls (table_number, kind) values (p_table, p_kind);
+  return 'sent';
+end $$;
+
+create function cafe.resolve_call(p_id bigint) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not cafe_private.is_staff() then raise exception 'غير مصرّح.' using errcode = '42501'; end if;
+  update cafe.service_calls set done_at = now(), done_by = auth.uid() where id = p_id and done_at is null;
+end $$;
+
+revoke all on function cafe.call_service(int, text), cafe.resolve_call(bigint) from public, anon, authenticated;
+grant execute on function cafe.call_service(int, text) to anon, authenticated;
+grant execute on function cafe.resolve_call(bigint) to authenticated;
+alter publication supabase_realtime add table cafe.service_calls;
+
+-- ---------- ملخّص اليوم عالواتساب (اختياري) ----------
+alter table cafe.settings
+  add column wa_summary boolean not null default false,
+  add column owner_whatsapp text check (owner_whatsapp is null or owner_whatsapp ~ '^[0-9]{7,15}$');
+grant update (wa_summary, owner_whatsapp) on cafe.settings to authenticated;
+
+-- ---------- الحذف المباشر للكاشير: خلال ١٥ دقيقة فقط ----------
+create or replace function cafe.delete_order(p_order_id bigint, p_reason text default null) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare o cafe.orders; v_reason text := 'حذف خلال ربع ساعة، قبل الجاهزية وقبل الفاتورة';
+begin
+  perform cafe_private.require_till();
+  select * into o from cafe.orders where id = p_order_id for update;
+  if not found or o.status = 'cancelled' then raise exception 'الطلب غير موجود أو محذوف من قبل.'; end if;
+  if cafe_private.is_manager() then
+    v_reason := cafe_private.need_reason(p_reason);
+  else
+    if o.status in ('ready', 'served') then raise exception 'الطلب صار جاهز: حذفه بدو موافقة صاحب المحل.' using errcode = '42501'; end if;
+    if o.paid_at is not null then raise exception 'ممنوع حذف طلب مدفوع.' using errcode = '42501'; end if;
+    if o.printed_at is not null then raise exception 'انطبعتله فاتورة: حذفه بدو موافقة صاحب المحل.' using errcode = '42501'; end if;
+    if o.created_at < now() - interval '15 minutes' then
+      raise exception 'مرّ أكتر من ربع ساعة: حذفه بدو موافقة صاحب المحل مع السبب.' using errcode = '42501';
+    end if;
+  end if;
+  perform cafe_private.cancel_now(p_order_id, v_reason,
+    case when cafe_private.is_manager() then (case when o.paid_at is null then 'حذف طلب (غير مدفوع)' else 'حذف طلب (مدفوع)' end) else 'حذف طلب' end, true);
+  update cafe.cancel_requests set status = 'approved', decided_by = auth.uid(), decided_at = now() where order_id = p_order_id and status = 'pending';
+end $$;
+
+-- =============================================================
+-- Daily Dose — dd_0009: تطبيق الكرسون وإشعارات الموبايل
+-- الكرسون بيشوف نداءات الطاولات بس: لا طلبات ولا أسعار تتعدّل ولا مال.
+-- =============================================================
+
+-- «موظف الصالة والكاونتر» = صاحب المحل والكاشير والمطبخ (الكرسون خارجها)
+create or replace function cafe_private.is_staff() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(cafe_private.role() in ('manager', 'cashier', 'kitchen'), false)
+$$;
+create function cafe_private.is_floor() returns boolean
+language sql stable security definer set search_path = '' as $$ select cafe_private.role() is not null $$;
+revoke all on function cafe_private.is_floor() from public, anon, authenticated;
+grant execute on function cafe_private.is_floor() to authenticated;
+
+drop policy staff_read on cafe.service_calls;
+create policy floor_read on cafe.service_calls for select to authenticated using ((select cafe_private.is_floor()));
+alter table cafe.service_calls add column pushed_at timestamptz;
+
+create or replace function cafe.resolve_call(p_id bigint) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not cafe_private.is_floor() then raise exception 'غير مصرّح.' using errcode = '42501'; end if;
+  update cafe.service_calls set done_at = now(), done_by = auth.uid() where id = p_id and done_at is null;
+end $$;
+
+-- تغيير حالة الطلب: الكرسون ممنوع
+create or replace function cafe_private.guard_waiter_orders() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if cafe_private.role() = 'waiter' then raise exception 'حساب الكرسون للنداءات فقط.' using errcode = '42501'; end if;
+  return new;
+end $$;
+revoke all on function cafe_private.guard_waiter_orders() from public, anon, authenticated;
+create trigger orders_guard_waiter before update on cafe.orders for each row execute function cafe_private.guard_waiter_orders();
+
+-- ---------- اشتراكات الإشعارات ----------
+create table cafe.push_subscriptions (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  endpoint    text not null unique check (char_length(endpoint) <= 600),
+  p256dh      text not null check (char_length(p256dh) between 20 and 200),
+  auth        text not null check (char_length(auth) between 8 and 100),
+  created_at  timestamptz not null default now()
+);
+create index push_subscriptions_user_idx on cafe.push_subscriptions(user_id);
+-- مفاتيح الإشعارات: بتتولّد بالسيرفر وما بيقرأها غير دالة الإرسال (service_role)
+create table cafe.push_keys (
+  id          smallint primary key default 1 check (id = 1),
+  public_key  text not null,
+  private_key text not null
+);
+alter table cafe.push_subscriptions enable row level security;
+alter table cafe.push_keys enable row level security;
+revoke all on cafe.push_subscriptions, cafe.push_keys from public, anon, authenticated;
+grant all on cafe.push_subscriptions, cafe.push_keys to service_role;
+grant usage, select on all sequences in schema cafe to service_role;
+
+create function cafe.save_push(p_endpoint text, p_p256dh text, p_auth text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not cafe_private.is_floor() then raise exception 'غير مصرّح.' using errcode = '42501'; end if;
+  -- خدمات الإشعارات المعروفة فقط، حتى ما يقدر حدا يوجّه السيرفر لعنوان غريب
+  if p_endpoint is null or p_endpoint !~ '^https://([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.apple\.com|notify\.windows\.com|push\.services\.mozilla\.com)/[^\s]+$' then
+    raise exception 'هذا المتصفح غير مدعوم للإشعارات.';
+  end if;
+  insert into cafe.push_subscriptions (user_id, endpoint, p256dh, auth) values (auth.uid(), p_endpoint, p_p256dh, p_auth)
+  on conflict (endpoint) do update set user_id = auth.uid(), p256dh = excluded.p256dh, auth = excluded.auth, created_at = now();
+  delete from cafe.push_subscriptions where user_id = auth.uid()
+    and id not in (select id from cafe.push_subscriptions where user_id = auth.uid() order by created_at desc, id desc limit 5);
+end $$;
+
+create function cafe.remove_push(p_endpoint text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  delete from cafe.push_subscriptions where endpoint = p_endpoint and user_id = auth.uid();
+end $$;
+
+revoke all on function cafe.save_push(text, text, text), cafe.remove_push(text) from public, anon, authenticated;
+grant execute on function cafe.save_push(text, text, text), cafe.remove_push(text) to authenticated;
+
+-- =============================================================
+-- Daily Dose — dd_0010: توجيه النداءات حسب وظيفة الموظف
+-- الموظف بينربط بحساب دخول، وبيتحدد شو بيوصله: نداء الكرسون و/أو طلب الفحم.
+-- حساب غير مربوط بموظف: الكرسون ← نداء الكرسون، الأراكيل ← الفحم، المدير والكاشير ← الاتنين.
+-- =============================================================
+alter table cafe.employees
+  add column account_id    uuid references cafe.profiles(id) on delete set null,
+  add column recv_waiter   boolean not null default false,
+  add column recv_charcoal boolean not null default false;
+create unique index employees_account_once on cafe.employees(account_id) where account_id is not null;
+grant insert (account_id, recv_waiter, recv_charcoal), update (account_id, recv_waiter, recv_charcoal) on cafe.employees to authenticated;
+
+create function cafe_private.call_kinds(p_user uuid) returns text[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    (select array_remove(array[case when e.recv_waiter then 'waiter' end, case when e.recv_charcoal then 'charcoal' end], null)
+       from cafe.employees e where e.account_id = p.id and e.active),
+    case p.role::text when 'waiter' then array['waiter'] when 'shisha' then array['charcoal']
+                      when 'manager' then array['waiter', 'charcoal'] when 'cashier' then array['waiter', 'charcoal'] else array[]::text[] end)
+  from cafe.profiles p where p.id = p_user and p.active
+$$;
+-- المدير والكاشير والمطبخ بيشوفوا كل النداءات؛ موظفين الصالة بيشوفوا اللي إلهم بس
+create function cafe_private.sees_call(p_kind text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(cafe_private.is_staff() or p_kind = any (cafe_private.call_kinds(auth.uid())), false)
+$$;
+revoke all on function cafe_private.call_kinds(uuid), cafe_private.sees_call(text) from public, anon, authenticated;
+grant execute on function cafe_private.sees_call(text) to authenticated;
+
+drop policy floor_read on cafe.service_calls;
+create policy routed_read on cafe.service_calls for select to authenticated using (cafe_private.sees_call(kind));
+
+create or replace function cafe.resolve_call(p_id bigint) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not cafe_private.is_floor() then raise exception 'غير مصرّح.' using errcode = '42501'; end if;
+  update cafe.service_calls set done_at = now(), done_by = auth.uid()
+    where id = p_id and done_at is null and cafe_private.sees_call(kind);
+end $$;
+
+create or replace function cafe_private.guard_waiter_orders() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if cafe_private.role()::text in ('waiter', 'shisha') then raise exception 'هذا الحساب للنداءات فقط.' using errcode = '42501'; end if;
+  return new;
+end $$;
+
+create function cafe.my_call_kinds() returns text[]
+language sql stable security definer set search_path = '' as $$ select coalesce(cafe_private.call_kinds(auth.uid()), array[]::text[]) $$;
+revoke all on function cafe.my_call_kinds() from public, anon, authenticated;
+grant execute on function cafe.my_call_kinds() to authenticated;
+
+-- أجهزة لازم يوصلها إشعار هالنوع (لدالة الإرسال بالسيرفر فقط)
+create function cafe.push_targets(p_kind text) returns table (id bigint, endpoint text, p256dh text, auth text)
+language sql stable security definer set search_path = '' as $$
+  select s.id, s.endpoint, s.p256dh, s.auth from cafe.push_subscriptions s
+  where p_kind = any (coalesce(cafe_private.call_kinds(s.user_id), array[]::text[]))
+$$;
+revoke all on function cafe.push_targets(text) from public, anon, authenticated;
+grant execute on function cafe.push_targets(text) to service_role;
 
 select cafe_private.import_old();
 notify pgrst, 'reload schema';

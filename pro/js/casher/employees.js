@@ -1,9 +1,12 @@
 // الموظفون والرواتب (صاحب المحل): بيانات الموظف، يوم القبض، السلف والمكافآت والخصومات
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, formData, todayYMD, downloadCSV } from '../common.js';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
 import { askReason } from './reason.js';
 
 const KINDS = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
+// الوظيفة بتحدد تلقائيًا شو بيوصله (وبتقدر تغيّره بإيدك)
+const JOBS = { 'كرسون': [true, false], 'مسؤول أراكيل': [false, true], 'كرسون وأراكيل': [true, true], 'كاشير': [false, false], 'باريستا': [false, false], 'مطبخ': [false, false], 'عامل': [false, false] };
+const dutyText = (e) => [e.recv_waiter && '🙋 كرسون', e.recv_charcoal && '🔥 فحم'].filter(Boolean).join(' · ');
 const monthName = (m) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { month: 'long', year: 'numeric' }).format(new Date(`${m}-15T12:00:00`));
 const pad = (n) => String(n).padStart(2, '0');
 /** موعد قبض راتب شهر معيّن: آخر يوم بالشهر إذا كان يوم القبض أكبر منه */
@@ -16,16 +19,18 @@ const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5
 export function mount(el, ctx) {
   let staff = [];
   let pays = [];
+  let accounts = [];
   let month = todayYMD().slice(0, 7);
 
   async function load() {
-    const [e, p] = await Promise.all([
+    const [e, p, a] = await Promise.all([
       sb.from('employees').select('*').order('active', { ascending: false }).order('name'),
       sb.from('salary_payments').select('*').order('paid_at', { ascending: false }).limit(2000),
+      sb.from('profiles').select('id, full_name, role, active').order('full_name'),
     ]);
-    const err = e.error || p.error;
+    const err = e.error || p.error || a.error;
     if (err) { setHTML(el, errorTpl(err)); return; }
-    [staff, pays] = [e.data, p.data];
+    [staff, pays, accounts] = [e.data, p.data, a.data];
     render();
   }
 
@@ -71,7 +76,8 @@ export function mount(el, ctx) {
       ${staff.length ? html`<div class="table-wrap"><table class="data">
         <thead><tr><th>الموظف</th><th>الدوام</th><th>الراتب</th><th>سلف</th><th>مكافآت / خصم</th><th>الباقي</th><th>موعد القبض</th><th></th></tr></thead>
         <tbody>${staff.map((s) => { const a = acc.get(s.id); return html`<tr data-id="${s.id}">
-          <td class="wrap"><b>${s.name}</b><div class="muted" style="font-size:12px">${[s.job, s.phone].filter(Boolean).join(' · ')}</div></td>
+          <td class="wrap"><b>${s.name}</b><div class="muted" style="font-size:12px">${[s.job, s.phone].filter(Boolean).join(' · ')}</div>
+            ${dutyText(s) ? html`<div style="font-size:12px"><span class="badge ${s.account_id ? 'badge-ok' : 'badge-warn'}">${dutyText(s)}${s.account_id ? '' : ' · بدون حساب'}</span></div>` : ''}</td>
           <td class="wrap">${s.shift_hours || '—'}</td>
           <td class="num">${money(s.salary)}</td>
           <td class="num">${a.advance ? money(a.advance) : '—'}</td>
@@ -100,7 +106,16 @@ export function mount(el, ctx) {
     const m = openModal(s ? `تعديل — ${s.name}` : 'موظف جديد', html`
       <form novalidate>
         <div class="field"><label for="m-name">الاسم</label><input class="input" id="m-name" name="name" maxlength="60" value="${s?.name ?? ''}" required></div>
-        <div class="field"><label for="m-job">الوظيفة</label><input class="input" id="m-job" name="job" maxlength="40" value="${s?.job ?? ''}" placeholder="كاشير، باريستا، أراكيل…"></div>
+        <div class="field"><label for="m-job">الوظيفة</label><select class="input" id="m-job" name="job">
+          <option value="">-- اختر --</option>
+          ${[...new Set([...Object.keys(JOBS), s?.job].filter(Boolean))].map((j) => html`<option value="${j}" ${s?.job === j ? html`selected` : ''}>${j}</option>`)}</select></div>
+        <div class="field"><label for="m-account">حساب الدخول المربوط فيه (لتوصله النداءات على موبايله)</label>
+          <select class="input" id="m-account" name="account_id"><option value="">بدون حساب</option>
+          ${accounts.filter((a) => a.id === s?.account_id || (a.active && !staff.some((x) => x.account_id === a.id))).map((a) => html`<option value="${a.id}" ${s?.account_id === a.id ? html`selected` : ''}>${a.full_name} — ${ROLE_LABELS[a.role]}</option>`)}</select></div>
+        <fieldset class="duties"><legend>بتوصله إشعارات:</legend>
+          <label class="check"><input type="checkbox" name="recv_waiter" ${s?.recv_waiter ? html`checked` : ''}> 🙋 نداء الكرسون</label>
+          <label class="check"><input type="checkbox" name="recv_charcoal" ${s?.recv_charcoal ? html`checked` : ''}> 🔥 طلب تغيير الفحم</label>
+        </fieldset>
         <div class="field"><label for="m-phone">رقم الجوال</label><input class="input" id="m-phone" name="phone" maxlength="20" inputmode="tel" dir="ltr" value="${s?.phone ?? ''}"></div>
         <div class="field"><label for="m-hours">مواعيد الدوام وتسليم الوردية</label><input class="input" id="m-hours" name="shift_hours" maxlength="60" value="${s?.shift_hours ?? ''}" placeholder="مثال: 9 صباحًا – 4 عصرًا (التسليم 4)"></div>
         <div class="field"><label for="m-salary">الراتب الشهري (${ctx.settings.currency})</label><input class="input num" id="m-salary" name="salary" type="number" min="0" step="1" inputmode="numeric" value="${s?.salary ?? ''}" required></div>
@@ -113,6 +128,10 @@ export function mount(el, ctx) {
       </form>`);
     const f = $('form', m.body);
     const err = $('.form-error', f);
+    f.job.addEventListener('change', () => {
+      const duty = JOBS[f.job.value];
+      if (duty) [f.recv_waiter.checked, f.recv_charcoal.checked] = duty;
+    });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const d = formData(f);
@@ -122,10 +141,11 @@ export function mount(el, ctx) {
       if (day === null || day < 1 || day > 31) { err.textContent = 'يوم القبض بين 1 و 31.'; return; }
       const text = (v) => (v || '').trim() || null;
       const row = { name: d.name.trim(), job: text(d.job), phone: text(d.phone), shift_hours: text(d.shift_hours), salary, pay_day: day, hired_at: d.hired_at || null, note: text(d.note) };
+      Object.assign(row, { account_id: d.account_id || null, recv_waiter: !!d.recv_waiter, recv_charcoal: !!d.recv_charcoal });
       if (s) row.active = !!d.active;
       await withBusy(f.querySelector('[type=submit]'), async () => {
         const { error } = s ? await sb.from('employees').update(row).eq('id', s.id) : await sb.from('employees').insert(row);
-        if (error) { err.textContent = errMsg(error); return; }
+        if (error) { err.textContent = error.code === '23505' ? 'هالحساب مربوط بموظف تاني.' : errMsg(error); return; }
         m.close(); toast('تم الحفظ', 'success'); load();
       });
     });

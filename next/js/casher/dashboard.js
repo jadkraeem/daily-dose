@@ -1,8 +1,39 @@
 // الرئيسية: لمحة اليوم + إجراءات سريعة
-import { sb, html, setHTML, $, money, fmtNum, fmtTime, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE } from '../common.js';
+import { sb, html, setHTML, $, money, fmtNum, fmtTime, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE, toast, errMsg } from '../common.js';
 import { orderPlace } from '../orders-feed.js';
 import { loadingTpl, errorTpl } from './util.js';
 import { payBadge } from './orders.js';
+
+/** رسالة ملخّص اليوم: بتنفتح بالواتساب وصاحب المحل بيكبس إرسال */
+async function sendSummary(ctx, btn) {
+  const win = window.open('', '_blank');   // لازم تنفتح مع الكبسة نفسها حتى ما يمنعها المتصفح
+  const day = todayYMD();
+  const range = { p_from: dayStart(day).toISOString(), p_to: dayStart(addDays(day, 1)).toISOString() };
+  btn.disabled = true;
+  const [s, p, st] = await Promise.all([
+    sb.rpc('report_sales', range), sb.rpc('report_pnl', range),
+    sb.from('menu_items').select('name, stock_qty, low_stock_threshold').eq('track_stock', true),
+  ]);
+  btn.disabled = false;
+  const error = s.error || p.error;
+  if (error) { win?.close(); toast(errMsg(error), 'error'); return; }
+  const pnl = p.data, sales = s.data.summary;
+  const low = (st.data || []).filter((i) => i.stock_qty <= i.low_stock_threshold);
+  const diffs = pnl.shifts.filter((x) => x.difference != null);
+  const lines = [
+    `📊 ملخّص ${ctx.settings.cafe_name} — ${day}`, '',
+    `💰 المحصّل: ${money(pnl.revenue)} (كاش ${money(pnl.cash)} · بطاقة ${money(pnl.card)})`,
+    `💸 المصاريف: ${money(pnl.expenses)}`,
+    `✅ الصافي: ${money(pnl.net_profit)}`,
+    `🧾 الطلبات: ${sales.orders} · المحذوفة: ${sales.cancelled}`,
+    pnl.unpaid_count ? `⏳ غير محصّل: ${money(pnl.unpaid_total)} (${pnl.unpaid_count})` : null,
+    s.data.top_items.length ? `🏆 الأكثر مبيعاً: ${s.data.top_items.slice(0, 3).map((t) => `${t.item_name} (${t.qty})`).join('، ')}` : null,
+    ...diffs.map((x) => `🗄️ وردية #${x.id}: ${x.difference === 0 ? 'مطابقة' : x.difference > 0 ? `زيادة ${money(x.difference)}` : `نقص ${money(-x.difference)}`}`),
+    low.length ? `⚠️ بدها توريد: ${low.map((i) => `${i.name} (${i.stock_qty})`).join('، ')}` : null,
+  ].filter((x) => x !== null);
+  const url = `https://wa.me/${ctx.settings.owner_whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`;
+  if (win) { win.opener = null; win.location.replace(url); } else location.assign(url);
+}
 
 export function mount(el, ctx) {
   let alive = true;
@@ -37,6 +68,7 @@ export function mount(el, ctx) {
         <button class="quick" data-go="orders" type="button"><span>🔔</span>الطلبات المفتوحة (${ctx.orders.length})</button>
         <button class="quick" data-go="shifts" type="button"><span>💵</span>${shift ? 'إغلاق الوردية' : 'فتح وردية'}</button>
         <button class="quick" data-go="expenses" type="button"><span>💸</span>تسجيل مصروف</button>
+        ${ctx.isManager && ctx.settings.wa_summary && ctx.settings.owner_whatsapp ? html`<button class="quick" data-wa type="button"><span>📤</span>ملخّص اليوم عالواتساب</button>` : ''}
       </div>
 
       <div class="kpis">
@@ -70,6 +102,8 @@ export function mount(el, ctx) {
     const b = e.target.closest('[data-go]');
     if (b) ctx.go(b.dataset.go);
     if (e.target.closest('[data-retry]')) load(true);
+    const wa = e.target.closest('[data-wa]');
+    if (wa) sendSummary(ctx, wa);
   });
 
   let t;

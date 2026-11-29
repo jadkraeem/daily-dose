@@ -10,7 +10,7 @@ revoke all on schema cafe, cafe_private from public;
 grant usage on schema cafe to anon, authenticated, service_role;
 grant usage on schema cafe_private to anon, authenticated;
 
-create type cafe.staff_role    as enum ('manager', 'cashier', 'kitchen');
+create type cafe.staff_role    as enum ('manager', 'cashier', 'kitchen', 'waiter', 'shisha');
 create type cafe.order_status  as enum ('new', 'preparing', 'ready', 'served', 'cancelled');
 create type cafe.discount_type as enum ('percent', 'fixed', 'none');
 create type cafe.stock_reason  as enum ('restock', 'sale', 'waste', 'adjust', 'cancel');

@@ -6,7 +6,7 @@
 // لا يلمس طلبات Supabase ولا الخطوط ولا المساعد (نطاقات أخرى) ولا أي طلب غير GET.
 // عند تغيير منطق هذا الملف: غيّر رقم النسخة حتى تُحذف النسخ القديمة.
 // =========================================================
-const CACHE = 'ddnext-v108';
+const CACHE = 'ddnext-v112';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -48,4 +48,23 @@ self.addEventListener('fetch', (event) => {
         return Response.error();
       }),
   );
+});
+
+// ---------- إشعارات تطبيق الكرسون (بتوصل حتى والتطبيق مسكّر) ----------
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data.json(); } catch (e) { /* رسالة بلا محتوى */ }
+  event.waitUntil(self.registration.showNotification(d.title || 'نداء من طاولة', {
+    body: d.body || '', tag: 'call-' + (d.id || 'x'), renotify: true, requireInteraction: true,
+    vibrate: [300, 120, 300, 120, 300], dir: 'rtl', lang: 'ar',
+    icon: 'icons/waiter-icon-192.png', badge: 'icons/waiter-icon-192.png',
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL('waiter.html', self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(url));
+    return open ? open.focus() : self.clients.openWindow(url);
+  }));
 });

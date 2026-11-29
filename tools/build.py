@@ -16,9 +16,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'pro')
 URL = 'https://zvwhiqjmydyyswwqmcwy.supabase.co'
 KEY = 'sb_publishable_w0-bscTi4h8ExH_BQD_3Ig_tGUx7qUX'
-PAGES = ['index.html', 'casher.html', 'kitchen.html', 'loyalty.html']
+PAGES = ['index.html', 'casher.html', 'kitchen.html', 'loyalty.html', 'waiter.html']
 DIRS = ['css', 'js', 'icons', 'vendor']
-FILES = PAGES + ['sw.js', 'app-menu.webmanifest', 'app-casher.webmanifest', 'app-kitchen.webmanifest', 'app-loyalty.webmanifest']
+FILES = PAGES + ['sw.js', 'app-menu.webmanifest', 'app-casher.webmanifest', 'app-kitchen.webmanifest', 'app-loyalty.webmanifest', 'app-waiter.webmanifest']
 
 
 def load(path):

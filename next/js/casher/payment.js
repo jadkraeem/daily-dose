@@ -78,6 +78,7 @@ export function openPayment(order, ctx) {
         ctx.feed?.patch(order.id, { paid_at: new Date().toISOString(), payment_method: method, amount_received: data.received, change_due: data.change });
         ctx.refreshShift?.();
         setHTML_done(m, order, data, ctx);
+        printPaid(order, data, ctx);   // الطبعة التانية: فاتورة الزبون وقت التحصيل
         resolve(data);
       });
     });
@@ -86,6 +87,11 @@ export function openPayment(order, ctx) {
     }).observe(document.body, { childList: true });
   });
 }
+
+const printPaid = (order, data, ctx) => {
+  const full = ctx.feed?.get(order.id) || order;
+  return printInvoice({ ...full, payment_method: data.method, amount_received: data.received, change_due: data.change }, ctx);
+};
 
 function setHTML_done(m, order, data, ctx) {
   const body = m.body;
@@ -98,13 +104,10 @@ function setHTML_done(m, order, data, ctx) {
     <p class="muted">${data.method === 'cash' ? 'كاش' : 'بطاقة'} · ${money(data.total)}</p>
     ${data.method === 'cash' && data.change > 0 ? html`<div class="pay-change num">أعطِ الزبون الباقي: ${money(data.change)}</div>` : ''}
     <div class="row" style="justify-content:center;margin-top:12px">
-      <button class="btn" data-print type="button">🖨 طباعة الإيصال</button>
+      <button class="btn" data-print type="button">🖨 إعادة طباعة الفاتورة</button>
       <button class="btn btn-gold" data-close type="button">تم</button>
     </div>`.toString();
   body.appendChild(box);
-  $('[data-print]', box).onclick = () => {
-    const full = ctx.feed?.get(order.id) || order;
-    printInvoice({ ...full, payment_method: data.method, amount_received: data.received, change_due: data.change }, ctx);
-  };
+  $('[data-print]', box).onclick = () => printPaid(order, data, ctx);
   toast(`تم تحصيل الطلب #${order.id}`, 'success');
 }

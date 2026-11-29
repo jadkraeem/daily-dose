@@ -17,6 +17,7 @@
 | بطاقة الولاء | https://jadkraeem.github.io/daily-dose/pro/loyalty.html |
 | الكاشير ولوحة صاحب المحل | https://jadkraeem.github.io/daily-dose/pro/casher.html |
 | المطبخ | https://jadkraeem.github.io/daily-dose/pro/kitchen.html |
+| الصالة (كرسون / أراكيل) | https://jadkraeem.github.io/daily-dose/pro/waiter.html |
 
 الدخول من أزرار الدخول السريع (كلمة سر التجربة `dd1234`).
 

@@ -34,7 +34,7 @@ export function mount(el, ctx) {
     setHTML(el, html`
       <div class="page-head"><h2>حسابات الدخول</h2><button class="btn btn-gold" data-add type="button">+ حساب</button></div>
       <p class="muted" style="margin-bottom:12px">
-        <b>مدير</b>: كل الصلاحيات · <b>كاشير</b>: الطلبات وتوفر الأصناف · <b>مطبخ</b>: شاشة المطبخ فقط. كل الموظفين يستطيعون استخدام المساعد الذكي.</p>
+        <b>صاحب المحل</b>: كل الصلاحيات · <b>كاشير</b>: البيع والصندوق والمنيو · <b>مطبخ</b>: شاشة المطبخ فقط · <b>كرسون</b> و<b>مسؤول أراكيل</b>: نداءات الطاولات فقط (من صفحة الصالة). شو بيوصل كل واحد بيتحدد من وظيفته بتبويب «الموظفين والرواتب».</p>
       ${staff.length ? html`<div class="table-wrap"><table class="data">
         <thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th><th>أُضيف</th><th></th></tr></thead>
         <tbody>${staff.map((s) => html`<tr data-id="${s.id}">

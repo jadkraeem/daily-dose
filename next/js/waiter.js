@@ -1,0 +1,134 @@
+// =========================================================
+// Daily Dose — تطبيق الكرسون: نداءات الطاولات وإشعارات الموبايل
+// =========================================================
+import {
+  sb, html, setHTML, $, staffGate, signOut, fmtTime, minutesSince, errMsg, toast, withBusy,
+  soundButton, beep, themeButtonTpl,
+} from './common.js';
+import { DB_SCHEMA } from './config.js';
+
+const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم' };
+const LIFE_MS = 5 * 60000;   // النداء بينمسح لحاله بعد خمس دقايق
+const root = $('#app');
+let calls = [];
+let mine = null;   // أنواع النداءات اللي بتخص هالحساب
+const seen = new Set();
+
+async function load() {
+  const { data, error } = await sb.from('service_calls').select('id, table_number, kind, created_at')
+    .is('done_at', null).gte('created_at', new Date(Date.now() - LIFE_MS).toISOString()).order('id');
+  if (error) return;
+  calls = mine ? data.filter((c) => mine.includes(c.kind)) : data;
+  if (calls.some((c) => !seen.has(c.id))) { beep(3); if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([200, 100, 200]); }
+  calls.forEach((c) => seen.add(c.id));
+  render();
+}
+
+function render() {
+  const box = $('#list');
+  if (!box) return;
+  const live = calls.filter((c) => Date.now() - Date.parse(c.created_at) < LIFE_MS);
+  setHTML(box, live.length ? html`${live.map((c) => html`<article class="w-call">
+      <div><b>طاولة ${c.table_number}</b><span>${CALL[c.kind]}</span>
+        <small class="num">${fmtTime(c.created_at)} · من ${Math.max(0, Math.floor(minutesSince(c.created_at)))} د</small></div>
+      <button class="btn btn-gold" data-done="${c.id}" type="button">✓ تمّ</button></article>`)}`
+    : html`<div class="state"><h3>ما في نداءات هلق</h3><p>لما حدا يطلب من طاولته بيوصلك هون.</p></div>`);
+}
+
+// ---------- الإشعارات ----------
+const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const toBytes = (b64) => {
+  const raw = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+async function subscribe() {
+  const { data, error } = await sb.functions.invoke('notify-waiters', { body: { action: 'key' } });
+  if (error || !data) throw new Error('تعذّر الاتصال بخدمة الإشعارات.');
+  if (!data.publicKey) throw new Error('هاي نسخة تجريبية: الإشعارات بتشتغل بعد ربط القاعدة الحقيقية.');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription()
+    || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(data.publicKey) });
+  const j = sub.toJSON();
+  const saved = await sb.rpc('save_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  if (saved.error) throw new Error(errMsg(saved.error));
+}
+
+async function paintPush() {
+  const box = $('#push');
+  if (!box) return;
+  let on = false;
+  if (supported() && Notification.permission === 'granted') {
+    const reg = await navigator.serviceWorker.getRegistration();
+    on = !!(await reg?.pushManager.getSubscription());
+  }
+  if (on) { setHTML(box, html`<p class="w-on">✅ الإشعارات شغّالة: بتوصلك حتى والتطبيق مسكّر.</p>`); return; }
+  const help = !supported()
+    ? (isIOS && !installed() ? 'على الآيفون: اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من الأيقونة ثم فعّل الإشعارات.' : 'هذا المتصفح ما بيدعم الإشعارات. استعمل كروم.')
+    : Notification.permission === 'denied' ? 'الإشعارات ممنوعة من إعدادات الموبايل. اسمح بها لهذا التطبيق ثم ارجع.' : 'فعّلها مرة وحدة على هالموبايل.';
+  setHTML(box, html`<div class="card w-enable"><p>${help}</p>
+    ${supported() && Notification.permission !== 'denied' ? html`<button class="btn btn-gold" data-enable type="button">🔔 فعّل الإشعارات</button>` : ''}</div>`);
+}
+
+staffGate({
+  root,
+  allowed: ['waiter', 'shisha', 'manager', 'cashier'],
+  title: '🛎️ دخول الصالة (كرسون / أراكيل)',
+  onReady: async (profile) => {
+    setHTML(root, html`
+      <header class="topbar"><div class="topbar-in">
+        <span class="brand">Daily Dose<small>CAFE & MORE</small></span>
+        <span class="spacer"></span>${themeButtonTpl()}
+        <button class="btn btn-sm" id="sound-btn" type="button">🔔</button>
+        <button class="btn btn-sm btn-ghost" id="logout" type="button">خروج</button>
+      </div></header>
+      <main class="w-main"><p class="muted">${profile.full_name} · <span id="mine"></span></p><div id="push"></div><div id="list" role="alert"></div></main>`);
+    $('#logout').onclick = async () => {
+      // موبايل خرج منه صاحبه ما بيضل يستقبل إشعارات
+      try {
+        const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+        if (sub) { await sb.rpc('remove_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
+      } catch { /* تجاهل */ }
+      signOut();
+    };
+    soundButton($('#sound-btn'));
+    root.addEventListener('click', async (e) => {
+      const en = e.target.closest('[data-enable]');
+      if (en) {
+        return withBusy(en, async () => {
+          try {
+            if (await Notification.requestPermission() !== 'granted') { paintPush(); return; }
+            await subscribe(); toast('تفعّلت الإشعارات', 'success');
+          } catch (err) { toast(err.message || 'تعذّر تفعيل الإشعارات.', 'error', 7000); }
+          paintPush();
+        });
+      }
+      const done = e.target.closest('[data-done]');
+      if (done) {
+        return withBusy(done, async () => {
+          const { error } = await sb.rpc('resolve_call', { p_id: Number(done.dataset.done) });
+          if (error) toast(errMsg(error), 'error');
+          await load();
+        });
+      }
+      return undefined;
+    });
+    sb.channel('waiter-calls').on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'service_calls' }, load).subscribe();
+    setInterval(load, 15000);
+    setInterval(render, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); paintPush(); } });
+    sb.rpc('my_call_kinds').then(({ data }) => {
+      const el = $('#mine');
+      if (!el || !data) return;
+      mine = data;
+      el.textContent = data.length ? `بتوصلك: ${data.map((k) => (k === 'waiter' ? 'نداء الكرسون' : 'طلب الفحم')).join(' و')}` : 'ما بتوصلك نداءات: اطلب من صاحب المحل يحدد وظيفتك';
+      load();
+    });
+    load();
+    paintPush();
+    // الاشتراك السابق بيتجدّد على السيرفر (إذا تبدّل الحساب على نفس الموبايل)
+    if (supported() && Notification.permission === 'granted') subscribe().then(paintPush).catch(() => {});
+  },
+});

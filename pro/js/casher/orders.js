@@ -59,8 +59,8 @@ export function mount(el, ctx) {
     renderActive();
   }
 
-  // الكاشير بيحذف مباشرة قبل الجاهزية وقبل الفاتورة؛ غير هيك بيتبعت طلب حذف لصاحب المحل
-  const direct = (o) => !o.paid_at && !o.printed_at && ['new', 'preparing'].includes(o.status);
+  // الكاشير بيحذف مباشرة خلال ربع ساعة، قبل الجاهزية وقبل الفاتورة؛ غير هيك بيتبعت طلب حذف لصاحب المحل
+  const direct = (o) => !o.paid_at && !o.printed_at && ['new', 'preparing'].includes(o.status) && minutesSince(o.created_at) < 15;
   function removeTpl(o) {
     if (o.status === 'cancelled') return '';
     if (!ctx.isManager && requests.some((r) => r.order_id === o.id)) return html`<span class="badge badge-warn">🕒 الحذف ناطر موافقة صاحب المحل</span>`;
@@ -189,7 +189,7 @@ export function mount(el, ctx) {
     if (e.target.closest('[data-print]')) { await printInvoice(o, ctx); return; }
     const rm = e.target.closest('[data-remove]');
     if (rm) {
-      if (!ctx.isManager && !direct(o)) {   // جاهز أو مطبوع أو مدفوع: بدو موافقة
+      if (!ctx.isManager && !direct(o)) {   // مرّ ربع ساعة، أو جاهز أو مطبوع أو مدفوع: بدو موافقة
         const why = await askReason(`حذف الطلب #${id} بدو موافقة صاحب المحل`, 'سبب الحذف', 'إرسال لصاحب المحل');
         if (!why) return;
         await withBusy(rm, async () => {

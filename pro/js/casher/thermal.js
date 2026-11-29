@@ -21,7 +21,19 @@ const CSS = `
   .end { text-align: center; margin-top: 3mm; padding-top: 2mm; border-top: 1px dashed #000; }
 `;
 
+const queue = [];
+let busy = false;
+
+/** كل طباعة بتنطر اللي قبلها، حتى ما تضيع ورقة المطبخ لما تجي معها فاتورة أو طلب تاني */
 export function printThermal(tpl) {
+  queue.push(tpl);
+  if (!busy) next();
+}
+
+function next() {
+  const tpl = queue.shift();
+  if (!tpl) { busy = false; return; }
+  busy = true;
   document.getElementById('print-frame')?.remove();
   const frame = document.createElement('iframe');
   frame.id = 'print-frame';
@@ -42,5 +54,8 @@ export function printThermal(tpl) {
   const page = doc.createElement('style');
   page.textContent = `@page { size: 80mm ${height}mm; margin: 0; }`;
   doc.head.appendChild(page);
-  setTimeout(() => { frame.contentWindow.focus(); frame.contentWindow.print(); }, 150);
+  setTimeout(() => {
+    try { frame.contentWindow.focus(); frame.contentWindow.print(); }   // نافذة الطباعة بتوقّف التنفيذ لحتى تتسكّر
+    finally { setTimeout(next, 700); }
+  }, 150);
 }

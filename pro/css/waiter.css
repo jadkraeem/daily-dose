@@ -1,0 +1,14 @@
+/* Daily Dose — تطبيق الكرسون (موبايل أولاً) */
+.w-main { max-width: 640px; margin: auto; padding: 14px; display: grid; gap: 12px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.w-call { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--card); border: 2px solid var(--warn); border-radius: 18px; padding: 16px; margin-bottom: 10px; }
+.w-call b { display: block; font-size: 26px; font-weight: 900; color: var(--gold); }
+.w-call span { display: block; font-size: 18px; font-weight: 800; }
+.w-call small { color: var(--muted); }
+.w-call .btn { min-height: 54px; min-width: 90px; font-size: 17px; }
+.w-enable { display: grid; gap: 10px; }
+.w-on { font-weight: 800; font-size: 14px; }
+#mine { font-weight: 800; }
+/* الشريط العلوي بسطر واحد على الموبايل */
+.topbar-in { flex-wrap: nowrap; gap: 6px; padding-inline: 10px; }
+.topbar .brand { font-size: 17px; white-space: nowrap; }
+.topbar .btn { white-space: nowrap; font-size: 12px; padding-inline: 8px; }

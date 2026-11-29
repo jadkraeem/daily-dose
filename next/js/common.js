@@ -104,7 +104,7 @@ export function addDays(ymd, n) {
 // ---------------------------------------------------------
 // تسميات
 // ---------------------------------------------------------
-export const ROLE_LABELS = { manager: 'صاحب المحل', cashier: 'كاشير', kitchen: 'مطبخ' };
+export const ROLE_LABELS = { manager: 'صاحب المحل', cashier: 'كاشير', kitchen: 'مطبخ', waiter: 'كرسون', shisha: 'مسؤول أراكيل' };
 export const STATUS_LABELS = {
   new: 'جديد', preparing: 'قيد التحضير', ready: 'جاهز', served: 'تم التسليم', cancelled: 'ملغى',
 };

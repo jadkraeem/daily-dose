@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const DB_KEY = 'ddpro-db-v2';
+  const DB_KEY = 'ddpro-db-v5';
   const GUIDE_KEY = 'ddpro-guide';
   const SESSION_PREFIX = 'ddpro-session:';
   const DEMO_IP = '203.0.113.25';
@@ -17,8 +17,10 @@
     'cashier1@dd.local': { id: 'd0000000-0000-4000-8000-000000000002', role: 'cashier', full_name: 'كاشير ١' },
     'cashier2@dd.local': { id: 'd0000000-0000-4000-8000-000000000004', role: 'cashier', full_name: 'كاشير ٢' },
     'kitchen@dd.local': { id: 'd0000000-0000-4000-8000-000000000003', role: 'kitchen', full_name: 'المطبخ' },
+    'waiter@dd.local': { id: 'd0000000-0000-4000-8000-000000000005', role: 'waiter', full_name: 'الكرسون' },
+    'shisha@dd.local': { id: 'd0000000-0000-4000-8000-000000000006', role: 'shisha', full_name: 'مسؤول الأراكيل' },
   };
-  const ROLE_EMAIL = { manager: 'owner@dd.local', cashier: 'cashier1@dd.local', cashier2: 'cashier2@dd.local', kitchen: 'kitchen@dd.local' };
+  const ROLE_EMAIL = { manager: 'owner@dd.local', cashier: 'cashier1@dd.local', cashier2: 'cashier2@dd.local', kitchen: 'kitchen@dd.local', waiter: 'waiter@dd.local', shisha: 'shisha@dd.local' };
 
   const STATUS_ORDER = ['new', 'preparing', 'ready', 'served', 'cancelled'];
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -44,14 +46,14 @@
         id: 1, cafe_name: 'Daily Dose', currency: 'ل.س', tax_percent: 0, service_percent: 0, late_minutes: 15,
         timezone: 'Asia/Damascus', tagline: 'أكثر من مجرد قهوة ..', about: 'مشروبات مميزة، حلويات طازجة، وأجواء مريحة.',
         address: null, phone: '0962375457', opening_hours: '9 صباحًا – 12 منتصف الليل',
-        wifi_lock: false, allowed_networks: [], updated_at: nowISO(),
+        wifi_lock: false, allowed_networks: [], wa_summary: false, owner_whatsapp: null, updated_at: nowISO(),
       }],
       profiles: Object.entries(USERS).map(([email, u]) => ({ id: u.id, full_name: u.full_name, role: u.role, active: true, email, created_at: nowISO() })),
       categories: [{ id: 1, name: 'المشروبات الساخنة', sort: 1, active: true, created_at: nowISO() }, { id: 2, name: 'المشروبات الباردة', sort: 2, active: true, created_at: nowISO() }, { id: 3, name: 'الحلويات', sort: 3, active: true, created_at: nowISO() }, { id: 4, name: 'الأراكيل', sort: 4, active: true, created_at: nowISO() }],
       menu_items: [], cafe_tables: [], offers: [], events: [], orders: [], order_items: [], stock_movements: [], shifts: [], expenses: [],
       menu_style: [{ id: 1, tape_speed: 4, tape_color: '#064e3b', tape_bright: 0, tape_glow: 0 }],
       loyalty_settings: [{ id: 1, stamps_needed: 8, reward: 'قهوة مجانية', active: true, welcome_stamps: 0, daily_limit: 0, allow_signup: true, card_note: '' }],
-      loyalty_cards: [], loyalty_events: [], employees: [], salary_payments: [], cancel_requests: [], audit_log: [],
+      loyalty_cards: [], loyalty_events: [], employees: [], salary_payments: [], cancel_requests: [], audit_log: [], service_calls: [],
     };
     const items = [[1, "قهوة تركية", "Turkish Coffee", "", 150, 1], [1, "ميلو", "Milo", "", 180, 2], [1, "نسكافيه جولد وكافي ميت", "Nescafe Gold & Coffee Mate", "", 180, 3], [1, "نسكافيه 3 في 1", "Nescafe 3 in 1", "", 150, 4], [1, "نسكافيه جولد وحليب", "Nescafe Gold with Milk", "", 180, 5], [1, "اسبريسو نسله", "Nescafe Espresso", "", 180, 6], [1, "ميكاتو", "Macchiato", "", 180, 7], [1, "أمريكانو", "Americano", "", 250, 8], [1, "اسبريسو دبل", "Espresso Doppio", "", 250, 9], [1, "اسبريسو لونقو", "Espresso Lungo", "", 150, 10], [1, "اسبريسو سنقل", "Espresso Single", "", 150, 11], [1, "زنجبيل وعسل مع برتقال", "Ginger & Honey with Orange", "", 220, 12], [1, "زنجبيل وعسل", "Ginger & Honey", "", 150, 13], [1, "شاي كرك", "Karak Tea", "", 200, 14], [1, "شاي أخضر", "Green Tea", "", 120, 15], [1, "شاي مع قرفة", "Cinnamon Tea", "", 140, 16], [1, "شاي مع نعناع", "Mint Tea", "", 140, 17], [1, "شاي", "Black Tea", "", 120, 18], [1, "بابونج", "Chamomile", "", 120, 19], [1, "كمون وليمون", "Cumin & Lemon", "", 120, 20], [1, "زهورات شامية", "Chamomile Flowers", "", 120, 21], [1, "كابتشينو كراميل", "Cappuccino Caramel", "", 270, 22], [1, "كابتشينو بندق", "Cappuccino Hazelnut", "", 270, 23], [1, "كابتشينو فانيلا", "Cappuccino Vanilla", "", 270, 24], [1, "كابتشينو", "Cappuccino", "", 200, 25], [1, "هوت شوكلت أفتر إيت", "Hot Chocolate After Eight", "", 200, 26], [1, "هوت شوكلت سبايسي", "Hot Chocolate Spicy", "", 200, 27], [1, "هوت شوكلت لوتس", "Hot Chocolate Lotus", "", 200, 28], [1, "هوت شوكلت", "Hot Chocolate", "", 180, 29], [1, "جيلاتو كافي", "Gelato Coffee", "", 300, 30], [1, "بيستاشيو لاتيه", "Pistachio Latte", "", 300, 31], [1, "موكا لاتيه", "Mocha Latte", "", 300, 32], [1, "لوتس لاتيه", "Lotus Latte", "", 300, 33], [1, "بندق لاتيه", "Hazelnut Latte", "", 300, 34], [1, "كراميل لاتيه", "Caramel Latte", "", 300, 35], [1, "سبانش لاتيه", "Spanish Latte", "", 300, 36], [1, "سنيكرز لاتيه", "Snickers Latte", "", 300, 37], [1, "كلاسيك لاتيه", "Classic Latte", "", 300, 38], [2, "ايس امريكانو", "Iced Americano", "", 300, 1], [2, "ايس كافي سنيكرز", "Iced Coffee Snickers", "", 300, 2], [2, "آيس بندق", "Iced Hazelnut", "", 300, 3], [2, "ايس سبانش لاتيه", "Iced Spanish Latte", "", 300, 4], [2, "أيس كراميل", "Iced Caramel", "", 300, 5], [2, "آيس موكا لاتيه", "Iced Mocha Latte", "", 300, 6], [2, "آيس كلاسيك", "Iced Classic", "", 300, 7], [2, "فراب أوريو", "Frappe Oreo", "", 320, 8], [2, "فراب كراميل", "Frappe Caramel", "", 320, 9], [2, "فراب موكا", "Frappe Mocha", "", 320, 10], [2, "فراب ديلي دوز", "Frappe Daily Dose", "", 320, 11], [2, "موهيتو مسكه", "Mohito Musk", "", 280, 12], [2, "موهيتو ديلي دوز", "Mohito Daily Dose", "", 280, 13], [2, "موهيتو كلاسيك", "Mohito Classic", "", 280, 14], [2, "موهيتو بلو بيري", "Mohito Blueberry", "", 280, 15], [2, "موهيتو ستروبيري", "Mohito Strawberry", "", 280, 16], [2, "آيس تي ستروبيري", "Ice Tea Strawberry", "", 280, 17], [2, "آيس تي دراق", "Ice Tea Peach", "", 280, 18], [2, "اينيرجي باشن فروت", "Energy Passion Fruit", "", 280, 19], [2, "اينيرجي بلو", "Energy Blue", "", 280, 20], [2, "اينيرجي ميكس بيري", "Energy Mix Berry", "", 280, 21], [2, "سموذي هاشتاق بلو", "Smoothie Hashtag Blue", "", 300, 22], [2, "سموذي بلو ليمون", "Smoothie Blue Lemon", "", 300, 23], [2, "ميلك شيك سنيكرز", "Milkshake Snickers", "", 320, 24], [2, "شيك ديلي دوز", "Daily Dose Shake", "", 320, 25], [2, "ميلك شيك لوتس", "Milkshake Lotus", "", 320, 26], [2, "ميلك شيك أوريو", "Milkshake Oreo", "", 350, 27], [2, "ميلك شيك فريز", "Milkshake Strawberry", "", 320, 28], [2, "ميلك شيك فانيلا", "Milkshake Vanilla", "", 320, 29], [2, "ميلك شيك نوتيلا", "Milkshake Nutella", "", 350, 30], [2, "ميلك شيك شوكولا", "Milkshake Chocolate", "", 320, 31], [2, "بلو بينا", "Blue Pina", "", 340, 32], [2, "بيناكولادا دوز", "Pinacolada Dose", "", 340, 33], [2, "بلوكلادا", "Bluecolada", "", 300, 34], [2, "بيناكولادا فراولة", "Pinacolada Strawberry", "", 340, 35], [2, "موز وحليب مانغا", "Banana Milk Mango", "", 340, 36], [2, "تانغو مانغو", "Tango Mango", "", 340, 37], [2, "فواكه", "Fruits Cocktail", "", 340, 38], [2, "فريز مانغا", "Frazs & Mango", "", 340, 39], [2, "كوكتيل فريز وأناناس", "Cocktail Frazs & Pineapple", "", 340, 40], [2, "كوكتيل مانغا", "Cocktail Mango", "", 340, 41], [2, "كوكتيل فريز", "Cocktail Frazs", "", 340, 42], [2, "كوكتيل ديلي دوز", "Cocktail Daily Dose", "", 340, 43], [2, "موز وحليب", "Banana Milk", "", 250, 44], [2, "أفوكادو", "Avocado", "", 420, 45], [2, "موز وحليب شوكولا", "Banana Milk Chocolate", "", 340, 46], [2, "موز وحليب وفريز", "Banana Milk Strawberry", "", 340, 47], [2, "عصير كيوي وأناناس", "Kiwi & Pineapple Juice", "", 340, 48], [2, "عصير كيوي", "Kiwi Juice", "", 340, 49], [2, "عصير ليمون وبرتقال", "Lemon & Orange Juice", "", 280, 50], [2, "عصير ليمون", "Lemon Juice", "", 280, 51], [2, "عصير برتقال", "Orange Juice", "", 280, 52], [2, "عصير بولو", "Polo Juice", "", 280, 53], [2, "عصير توت وكرز", "Berry & Cherry Juice", "", 340, 54], [2, "عصير فريز وأناناس", "Strawberry & Pineapple Juice", "", 340, 55], [2, "عصير فريز ومنغا", "Strawberry & Mango Juice", "", 340, 56], [2, "عصير أناناس", "Pineapple Juice", "", 300, 57], [2, "عصير مانغا", "Mango Juice", "", 340, 58], [2, "عصير توت", "Berry Juice", "", 340, 59], [2, "عصير فريز", "Strawberry Juice", "", 340, 60], [3, "بان كيك", "Pancake", "", 350, 1], [3, "بان كيك فواكه", "Pancake Fruits", "", 420, 2], [3, "بان كيك ميكس", "Pancake Mix", "", 400, 3], [3, "بان كيك لوتس", "Pancake Lotus", "", 350, 4], [3, "وافل بستاشيو", "Waffle Pistachio", "", 420, 5], [3, "وافل فواكه", "Waffle Fruits", "", 480, 6], [3, "وافل ميكس", "Waffle Mix", "", 420, 7], [3, "وافل لوتس", "Waffle Lotus", "", 420, 8], [3, "وافل شوكلا", "Waffle Chocolate", "", 420, 9], [3, "براونيز", "Brownies", "", 380, 10], [3, "براونيز فوتشيني", "Brownies Fettuccine", "", 520, 11], [3, "كريب فوتشيني بستاشيو", "Crepe Fettuccine Pistachio", "", 520, 12], [3, "كريب ميكس", "Crepe Mix", "", 450, 13], [3, "كريب بستاشيو", "Crepe Pistachio", "", 450, 14], [3, "كريب فواكه", "Crepe Fruits", "", 500, 15], [3, "كريب اوريو", "Crepe Oreo", "", 450, 16], [3, "كريب لوتس", "Crepe Lotus", "", 450, 17], [3, "كريب شوكولا", "Crepe Chocolate", "", 450, 18], [4, "أركيلة لوف", "Shisha Love", "", 300, 1], [4, "أركيلة عنب ونعنع", "Shisha Grape & Mint", "", 300, 2], [4, "أركيلة بولو", "Shisha Bolu", "", 300, 3], [4, "أركيلة كاندي", "Shisha Candy", "", 300, 4], [4, "أركيلة بلو بيري", "Shisha Blueberry", "", 300, 5], [4, "أركيلة مسكه وقرفه", "Shisha Musk & Cinnamon", "", 300, 6], [4, "أركيلة مسكه ونعنع", "Shisha Musk & Mint", "", 300, 7], [4, "أركيلة نخله", "Shisha Nakhla", "", 350, 8], [4, "أركيلة فاخر", "Shisha Fakher", "", 350, 9]];
     items.forEach(([cat, name, en, desc, price, sort], i) => {
@@ -59,7 +61,7 @@
         available: true, track_stock: false, stock_qty: 0, low_stock_threshold: 5, sort, created_at: nowISO(), updated_at: nowISO() });
     });
     for (let n = 1; n <= 20; n++) db.cafe_tables.push({ id: n, number: n, label: null, active: true, created_at: nowISO() });
-    db.seq = { categories: 4, menu_items: items.length, cafe_tables: 20, offers: 0, events: 0, orders: 0, order_items: 0, stock_movements: 0, shifts: 0, expenses: 0, loyalty_cards: 0, loyalty_events: 0, employees: 0, salary_payments: 0, cancel_requests: 0, audit_log: 0 };
+    db.seq = { categories: 4, menu_items: items.length, cafe_tables: 20, offers: 0, events: 0, orders: 0, order_items: 0, stock_movements: 0, shifts: 0, expenses: 0, loyalty_cards: 0, loyalty_events: 0, employees: 0, salary_payments: 0, cancel_requests: 0, audit_log: 0, service_calls: 0 };
     return db;
   }
 
@@ -167,7 +169,16 @@
     const mask = m === 0 ? 0 : (~0 << (32 - m)) >>> 0;
     return (toInt(ip) & mask) === (toInt(net) & mask);
   }
-  const isStaff = (r) => !!r;
+  const floorOnly = (r) => r === 'waiter' || r === 'shisha';
+  const isStaff = (r) => !!r && !floorOnly(r);
+  // شو بيوصل كل حساب: من وظيفة الموظف المربوط فيه، وإلا من دوره
+  function callKinds(db, uid) {
+    const e = db.employees.find((x) => x.account_id === uid && x.active);
+    if (e) return [e.recv_waiter && 'waiter', e.recv_charcoal && 'charcoal'].filter(Boolean);
+    const r = (db.profiles.find((p) => p.id === uid && p.active) || {}).role;
+    return r === 'waiter' ? ['waiter'] : r === 'shisha' ? ['charcoal'] : till(r) ? ['waiter', 'charcoal'] : [];
+  }
+  const seesCall = (db, ctx, kind) => isStaff(ctx.role) || callKinds(db, ctx.uid).includes(kind);
   const till = (r) => r === 'manager' || r === 'cashier';
 
   function canRead(db, table, row, ctx) {
@@ -188,6 +199,7 @@
       case 'profiles': return row.id === ctx.uid || r === 'manager';
       case 'shifts': case 'expenses': case 'loyalty_cards': case 'loyalty_settings': case 'loyalty_events': case 'cancel_requests': return till(r);
       case 'employees': case 'salary_payments': case 'audit_log': return r === 'manager';
+      case 'service_calls': return !!r && seesCall(db, ctx, row.kind);
       case 'stock_movements': return till(r);
       default: return isStaff(r);
     }
@@ -301,7 +313,7 @@
     cafe_tables: () => ({ label: null, active: true, created_at: nowISO() }),
     offers: () => ({ description: null, item_id: null, category_id: null, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
     events: () => ({ description: null, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
-    employees: () => ({ job: null, phone: null, salary: 0, pay_day: 1, shift_hours: null, hired_at: null, note: null, active: true, created_at: nowISO() }),
+    employees: () => ({ account_id: null, recv_waiter: false, recv_charcoal: false, job: null, phone: null, salary: 0, pay_day: 1, shift_hours: null, hired_at: null, note: null, active: true, created_at: nowISO() }),
   };
 
   function validate(db, table, row, op) {
@@ -330,12 +342,14 @@
     }
     if (table === 'expenses' && !(row.amount > 0)) throw bad();
     if (table === 'employees') {
+      if (row.account_id && db.employees.some((e) => e.id !== row.id && e.account_id === row.account_id)) throw err('duplicate key value', '23505');
       if (txt(row.name, 60, true) || txt(row.job, 40) || txt(row.phone, 20) || txt(row.shift_hours, 60) || txt(row.note, 200)) throw bad();
       if (!(Number.isInteger(row.salary) && row.salary >= 0 && row.salary <= 1e10)) throw bad();
       if (!(Number.isInteger(row.pay_day) && row.pay_day >= 1 && row.pay_day <= 31)) throw bad();
     }
     if (table === 'settings') {
       if (txt(row.cafe_name, 60, true) || txt(row.currency, 10, true)) throw bad();
+      if (row.owner_whatsapp != null && !/^\d{7,15}$/.test(row.owner_whatsapp)) throw bad();
       if (!(row.tax_percent >= 0 && row.tax_percent <= 100) || !(row.service_percent >= 0 && row.service_percent <= 100)) throw bad();
     }
     if (table === 'profiles' && op === 'update') {
@@ -715,7 +729,7 @@
       return { order_id: o.id, total: o.total, received: recv, change: recv - o.total, method: p.p_method };
     },
     set_order_status(db, ctx, p, events) {
-      need(ctx.role, 'غير مصرّح. سجّل الدخول بحساب موظف فعّال.', '42501');
+      need(isStaff(ctx.role), 'غير مصرّح. سجّل الدخول بحساب موظف فعّال.', '42501');
       const o = db.orders.find((x) => x.id === Number(p.p_order_id));
       need(o, 'الطلب غير موجود.');
       need(!['served', 'cancelled'].includes(o.status), 'لا يمكن تعديل طلب مُسلَّم أو ملغى.');
@@ -759,7 +773,7 @@
       return mi.stock_qty;
     },
     set_item_available(db, ctx, p, events) {
-      need(ctx.role, 'غير مصرّح.', '42501');
+      need(isStaff(ctx.role), 'غير مصرّح.', '42501');
       const mi = db.menu_items.find((m) => m.id === Number(p.p_item_id));
       need(mi, 'الصنف غير موجود.');
       mi.available = !!p.p_available;
@@ -865,6 +879,27 @@
           .map((s) => ({ id: s.id, opened_at: s.opened_at, closed_at: s.closed_at, opening_cash: s.opening_cash, expected_cash: s.expected_cash, counted_cash: s.counted_cash, difference: s.difference })),
       };
     },
+    call_service(db, ctx, p, events) {
+      need(networkOk(db), 'هالخدمة متاحة من شبكة واي فاي الكافيه.');
+      need(['waiter', 'charcoal'].includes(p.p_kind), 'طلب غير صالح.');
+      const n = Number(p.p_table);
+      need(db.cafe_tables.some((t) => t.number === n && t.active), 'رقم الطاولة غير صالح. امسح رمز QR الموجود على طاولتك مرة أخرى.');
+      if (db.service_calls.some((c) => c.table_number === n && c.kind === p.p_kind && !c.done_at && Date.parse(c.created_at) > Date.now() - 3e5)) return 'pending';
+      need(db.service_calls.filter((c) => c.table_number === n && Date.parse(c.created_at) > Date.now() - 6e4).length < 3, 'انبعتت نداءات كتيرة. انتظر دقيقة.');
+      const row = { id: ++db.seq.service_calls, table_number: n, kind: p.p_kind, created_at: nowISO(), done_at: null, done_by: null };
+      db.service_calls.push(row);
+      events.push({ kind: 'pg', table: 'service_calls', event: 'INSERT', new: clone(row) });
+      return 'sent';
+    },
+    resolve_call(db, ctx, p, events) {
+      need(ctx.role, 'غير مصرّح.', '42501');
+      const c = db.service_calls.find((x) => x.id === Number(p.p_id));
+      if (!c || c.done_at || !seesCall(db, ctx, c.kind)) return null;
+      Object.assign(c, { done_at: nowISO(), done_by: ctx.uid });
+      events.push({ kind: 'pg', table: 'service_calls', event: 'UPDATE', new: clone(c) });
+      return null;
+    },
+    my_call_kinds(db, ctx) { need(ctx.role, 'غير مصرّح.', '42501'); return callKinds(db, ctx.uid); },
     mark_printed(db, ctx, p, events) {
       requireTill(ctx);
       const o = db.orders.find((x) => x.id === Number(p.p_order_id));
@@ -879,12 +914,13 @@
       requireTill(ctx);
       const o = db.orders.find((x) => x.id === Number(p.p_order_id));
       need(o && o.status !== 'cancelled', 'الطلب غير موجود أو محذوف من قبل.');
-      let reason = 'حذف قبل الجاهزية وقبل طباعة الفاتورة', owner = ctx.role === 'manager';
+      let reason = 'حذف خلال ربع ساعة، قبل الجاهزية وقبل الفاتورة', owner = ctx.role === 'manager';
       if (owner) reason = needReason(p.p_reason);
       else {
         need(!['ready', 'served'].includes(o.status), 'الطلب صار جاهز: حذفه بدو موافقة صاحب المحل.');
         need(!o.paid_at, 'ممنوع حذف طلب مدفوع.');
         need(!o.printed_at, 'انطبعتله فاتورة: حذفه بدو موافقة صاحب المحل.');
+        need(Date.now() - Date.parse(o.created_at) <= 15 * 6e4, 'مرّ أكتر من ربع ساعة: حذفه بدو موافقة صاحب المحل مع السبب.');
       }
       cancelNow(db, ctx, o, events, reason, owner ? `حذف طلب (${o.paid_at ? 'مدفوع' : 'غير مدفوع'})` : 'حذف طلب');
       o.deleted_at = nowISO();
@@ -1150,7 +1186,7 @@
       const box = document.createElement('div');
       box.className = 'pvd-quick';
       box.innerHTML = '<p>نسخة تجريبية — اضغط للدخول مباشرة</p><div>'
-        + '<button type="button" data-as="manager">👔 صاحب المحل</button><button type="button" data-as="cashier">💵 كاشير ١</button><button type="button" data-as="cashier2">💵 كاشير ٢</button><button type="button" data-as="kitchen">👨‍🍳 مطبخ</button></div>';
+        + '<button type="button" data-as="manager">👔 صاحب المحل</button><button type="button" data-as="cashier">💵 كاشير ١</button><button type="button" data-as="cashier2">💵 كاشير ٢</button><button type="button" data-as="kitchen">👨‍🍳 مطبخ</button><button type="button" data-as="waiter">🛎️ كرسون</button><button type="button" data-as="shisha">🔥 أراكيل</button></div>';
       box.addEventListener('click', (e) => {
         const b = e.target.closest('[data-as]');
         if (!b) return;
@@ -1175,7 +1211,8 @@
     channel,
     removeChannel: (ch) => { channels.delete(ch); return Promise.resolve('ok'); },
     functions: {
-      async invoke() {
+      async invoke(name) {
+        if (name === 'notify-waiters') return { data: { publicKey: null }, error: null };
         await delay(200);
         const msg = 'إضافة الموظفين وكلمات السر بتشتغل لما نربط القاعدة الحقيقية.';
         return { data: null, error: { message: msg, context: { json: async () => ({ error: msg }) } } };

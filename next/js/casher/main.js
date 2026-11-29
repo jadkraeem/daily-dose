@@ -4,10 +4,12 @@
 import { DB_SCHEMA } from '../config.js';
 import {
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
-  toast, toastError, ROLE_LABELS, themeButtonTpl,
+  toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
 } from '../common.js';
 import { startOrdersFeed, orderPlace } from '../orders-feed.js';
 import { mountAssistant } from '../assistant.js';
+import { printThermal } from './thermal.js';
+import { kitchenTpl } from './receipt.js';
 import * as dashboardTab from './dashboard.js';
 import * as posTab from './pos.js';
 import * as ordersTab from './orders.js';
@@ -111,15 +113,107 @@ staffGate({
             <span class="shift-chip" id="shift-chip"></span>
             ${themeButtonTpl()}
             <button class="btn btn-sm" id="sound-btn" type="button">🔔 الصوت شغّال</button>
+            <button class="btn btn-sm" id="auto-print" type="button" title="طباعة ورقة المطبخ تلقائيًا لطلبات الزبائن على هذا الجهاز">🎫</button>
             <a class="btn btn-sm" href="kitchen.html">👨‍🍳 المطبخ</a>
           </div></header>
-          <main class="page" id="tab-root"></main>
+          <div class="work">
+            <main class="page" id="tab-root"></main>
+            <aside class="alerts no-print" id="alerts" aria-label="التنبيهات" aria-live="assertive"></aside>
+          </div>
         </div>
       </div>`);
 
     $('#logout').onclick = () => signOut();
     const soundBtn = $('#sound-btn');
     soundButton(soundBtn);
+
+    // ---------- طباعة ورقة المطبخ تلقائيًا (الطبعة الأولى) ----------
+    // شغّالة افتراضيًا على جهاز الكاشير، ومطفية لصاحب المحل (حتى ما تفتح طباعة على جواله)
+    const AUTO_KEY = 'ddpro-auto-print';
+    const autoPrint = () => { try { const v = localStorage.getItem(AUTO_KEY); return v ? v === 'on' : !ctx.isManager; } catch { return !ctx.isManager; } };
+    const autoBtn = $('#auto-print');
+    const paintAuto = () => {
+      autoBtn.textContent = autoPrint() ? '🎫 طباعة تلقائية' : '🎫 الطباعة يدوية';
+      autoBtn.classList.toggle('btn-gold', autoPrint());
+      autoBtn.setAttribute('aria-pressed', String(autoPrint()));
+    };
+    autoBtn.onclick = () => { try { localStorage.setItem(AUTO_KEY, autoPrint() ? 'off' : 'on'); } catch { /* تجاهل */ } paintAuto(); };
+    paintAuto();
+    const PRINTED_KEY = 'ddpro-printed-tickets';   // حتى ما تنطبع الورقة مرتين بنفس الجهاز
+    function printNewTickets(list, ids) {
+      if (!autoPrint()) return;
+      let done = [];
+      try { done = JSON.parse(localStorage.getItem(PRINTED_KEY) || '[]'); } catch { /* تجاهل */ }
+      ids.forEach((id) => {
+        const o = list.find((x) => x.id === id);
+        if (!o || o.created_by || done.includes(id)) return;   // طلبات الكاشير بتنطبع من نقطة البيع
+        done.push(id);
+        printThermal(kitchenTpl(o));
+      });
+      try { localStorage.setItem(PRINTED_KEY, JSON.stringify(done.slice(-200))); } catch { /* تجاهل */ }
+    }
+
+    // ---------- عمود التنبيهات: نداءات الطاولات وطلبات الزبائن ----------
+    // كل تنبيه بينمسح لحاله بعد ٥ دقايق، أو بكبسة «تم»
+    const LIFE_MS = 5 * 60000;
+    const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم' };
+    const DISMISS_KEY = 'ddpro-dismissed-alerts';
+    let calls = [];
+    const orderAlerts = new Map();   // رقم الطلب ← { at, place }
+    const seenCalls = new Set();
+    const fresh = (t) => Date.now() - t < LIFE_MS;
+    const dismissed = () => { try { return JSON.parse(localStorage.getItem(DISMISS_KEY) || '[]'); } catch { return []; } };
+    function paintAlerts() {
+      const hidden = dismissed();
+      const list = [
+        ...calls.filter((c) => fresh(Date.parse(c.created_at))).map((c) => ({ key: `c${c.id}`, id: c.id, kind: 'call', at: Date.parse(c.created_at), title: `طاولة ${c.table_number}`, text: CALL[c.kind] })),
+        ...[...orderAlerts].filter(([id, o]) => fresh(o.at) && !hidden.includes(id)).map(([id, o]) => ({ key: `o${id}`, id, kind: 'order', at: o.at, title: o.place, text: `🛒 طلب جديد #${id}` })),
+      ].sort((x, y) => y.at - x.at);
+      setHTML($('#alerts'), list.length ? html`<h2>التنبيهات <span class="num">(${list.length})</span></h2>
+        ${list.map((n) => html`<article class="alert-card ${n.kind}" data-key="${n.key}">
+          <b>${n.title}</b><span>${n.text}</span>
+          <small class="num">${fmtTime(n.at)} · بينمسح بعد ${Math.max(1, Math.ceil((LIFE_MS - (Date.now() - n.at)) / 60000))} د</small>
+          <button class="btn btn-sm btn-gold" data-done="${n.id}" data-kind="${n.kind}" type="button">✓ تم</button></article>`)}` : '');
+    }
+    async function loadCalls() {
+      const { data, error } = await sb.from('service_calls').select('id, table_number, kind, created_at')
+        .is('done_at', null).gte('created_at', new Date(Date.now() - LIFE_MS).toISOString()).order('id');
+      if (error) return;
+      calls = data;
+      if (calls.some((c) => !seenCalls.has(c.id))) beep(3);
+      calls.forEach((c) => seenCalls.add(c.id));
+      paintAlerts();
+    }
+    function trackOrderAlerts(list) {
+      const open = new Set(list.filter((o) => o.status === 'new' && !o.created_by).map((o) => o.id));
+      list.forEach((o) => { if (open.has(o.id)) orderAlerts.set(o.id, { at: Date.parse(o.created_at), place: orderPlace(o) }); });
+      [...orderAlerts.keys()].forEach((id) => { if (!open.has(id)) orderAlerts.delete(id); });
+      paintAlerts();
+    }
+    $('#alerts').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-done]');
+      if (!b) return;
+      const id = Number(b.dataset.done);
+      if (b.dataset.kind === 'order') {
+        try { localStorage.setItem(DISMISS_KEY, JSON.stringify([...dismissed(), id].slice(-200))); } catch { /* تجاهل */ }
+        orderAlerts.delete(id);
+        paintAlerts();
+        return;
+      }
+      b.disabled = true;
+      const { error } = await sb.rpc('resolve_call', { p_id: id });
+      if (error) toastError(error);
+      loadCalls();
+    });
+    sb.channel('service-calls').on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'service_calls' }, loadCalls).subscribe();
+    let ticks = 0;
+    setInterval(() => {
+      ticks += 1;
+      paintAlerts();   // يمسح اللي صار عمره خمس دقايق
+      if (ticks % 2 === 0) { loadCalls(); if (calls.some((c) => fresh(Date.parse(c.created_at)))) beep(2); }
+    }, 10000);
+    loadCalls();
+
     const sidebar = $('#sidebar');
     const closeSide = () => document.body.classList.remove('side-open');
     $('#burger').onclick = () => document.body.classList.toggle('side-open');
@@ -206,7 +300,9 @@ staffGate({
           const t = list.find((o) => o.id === newIds[0]);
           toast(newIds.length > 1 ? `${newIds.length} طلبات جديدة` : `طلب جديد #${newIds[0]} — ${t ? orderPlace(t) : ''}`);
           if (soundOn() && !audioReady()) toast('اضغط بأي مكان ليشتغل صوت التنبيه.', 'error');
+          printNewTickets(list, newIds);
         }
+        trackOrderAlerts(list);
         ctx.ordersListeners.forEach((fn) => fn(list, allNew));
       },
       onConn: (s) => { const c = $('#conn'); if (c) c.className = `conn ${s}`; },
