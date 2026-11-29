@@ -11,6 +11,7 @@ import { openPayment } from './payment.js';
 const MAX_NOTE = 200;
 
 export function mount(el, ctx) {
+  document.body.classList.add('pos-open');   // يخفي الأزرار العائمة حتى ما تغطي زر الإرسال
   let cats = [];
   let items = [];
   let tables = [];
@@ -66,8 +67,8 @@ export function mount(el, ctx) {
           <div class="ticket-lines" data-lines></div>
           <div data-totals></div>
           <p class="form-error" data-err></p>
-        <label class="check" style="margin-bottom:8px"><input type="checkbox" data-paper ${kitchenPaper() ? html`checked` : ''}> 🎫 اطبع ورقة المطبخ</label>
-          <div class="row">
+        <label class="check paper"><input type="checkbox" data-paper ${kitchenPaper() ? html`checked` : ''}> 🎫 اطبع ورقة المطبخ</label>
+          <div class="row send-row">
             <button class="btn btn-gold" data-send-pay type="button" style="flex:1;min-height:48px">💵 إرسال وتحصيل</button>
             <button class="btn" data-send type="button" style="min-height:48px">إرسال للمطبخ</button>
           </div>
@@ -205,4 +206,5 @@ export function mount(el, ctx) {
   });
 
   load();
+  return () => document.body.classList.remove('pos-open');
 }

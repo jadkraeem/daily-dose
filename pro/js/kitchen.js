@@ -3,7 +3,7 @@
 // =========================================================
 import {
   sb, html, setHTML, $, staffGate, signOut, elapsed, minutesSince, fmtTime,
-  unlockAudio, audioReady, beep, toast, toastError, withBusy, ROLE_LABELS, themeButtonTpl,
+  soundButton, soundOn, audioReady, beep, toast, toastError, withBusy, ROLE_LABELS, themeButtonTpl,
 } from './common.js';
 import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js';
 import { mountAssistant } from './assistant.js';
@@ -74,7 +74,7 @@ function renderShell(profile) {
       <span class="conn" id="conn" title="الاتصال اللحظي"></span>
       <span class="spacer"></span>
       ${themeButtonTpl()}
-      <button class="btn btn-sm" id="sound-btn" type="button">🔔 تفعيل الصوت</button>
+      <button class="btn btn-sm" id="sound-btn" type="button">🔔 الصوت شغّال</button>
       ${profile.role !== 'kitchen' ? html`<a class="btn btn-sm" href="casher.html">لوحة الكاشير</a>` : ''}
       <span class="user-chip">${profile.full_name} · ${ROLE_LABELS[profile.role]}</span>
       <button class="btn btn-sm btn-ghost" id="logout" type="button">خروج</button>
@@ -83,13 +83,7 @@ function renderShell(profile) {
 
   $('#logout').onclick = () => signOut();
   const soundBtn = $('#sound-btn');
-  soundBtn.onclick = () => {
-    unlockAudio();
-    setTimeout(() => {
-      if (audioReady()) { soundBtn.textContent = '🔔 الصوت مفعّل'; soundBtn.classList.add('btn-gold'); beep(1); }
-      else toast('تعذّر تفعيل الصوت في هذا المتصفح.', 'error');
-    }, 100);
-  };
+  soundButton(soundBtn);
 
   $('#board').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-to]');
@@ -124,7 +118,7 @@ staffGate({
         if (newIds.length) {
           beep(3);
           toast(newIds.length > 1 ? `${newIds.length} طلبات جديدة` : `طلب جديد — ${orderPlace(list.find((o) => o.id === newIds[0]) || {})}`);
-          if (!audioReady()) toast('فعّل الصوت من الزر أعلى الشاشة لسماع التنبيهات.', 'error');
+          if (soundOn() && !audioReady()) toast('اضغط بأي مكان ليشتغل صوت التنبيه.', 'error');
           setTimeout(() => newIds.forEach((id) => freshIds.delete(id)), 6000);
         }
         render();

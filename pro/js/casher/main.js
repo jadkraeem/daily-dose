@@ -2,7 +2,7 @@
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
 import {
-  sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, unlockAudio, audioReady, beep,
+  sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl,
 } from '../common.js';
 import { startOrdersFeed, orderPlace } from '../orders-feed.js';
@@ -109,7 +109,7 @@ staffGate({
             <span class="spacer"></span>
             <span class="shift-chip" id="shift-chip"></span>
             ${themeButtonTpl()}
-            <button class="btn btn-sm" id="sound-btn" type="button">🔔 الصوت</button>
+            <button class="btn btn-sm" id="sound-btn" type="button">🔔 الصوت شغّال</button>
             <a class="btn btn-sm" href="kitchen.html">👨‍🍳 المطبخ</a>
           </div></header>
           <main class="page" id="tab-root"></main>
@@ -118,13 +118,7 @@ staffGate({
 
     $('#logout').onclick = () => signOut();
     const soundBtn = $('#sound-btn');
-    soundBtn.onclick = () => {
-      unlockAudio();
-      setTimeout(() => {
-        if (audioReady()) { soundBtn.textContent = '🔔 مفعّل'; soundBtn.classList.add('btn-gold'); beep(1); }
-        else toast('تعذّر تفعيل الصوت في هذا المتصفح.', 'error');
-      }, 100);
-    };
+    soundButton(soundBtn);
     const sidebar = $('#sidebar');
     const closeSide = () => document.body.classList.remove('side-open');
     $('#burger').onclick = () => document.body.classList.toggle('side-open');
@@ -186,7 +180,7 @@ staffGate({
           beep(3);
           const t = list.find((o) => o.id === newIds[0]);
           toast(newIds.length > 1 ? `${newIds.length} طلبات جديدة` : `طلب جديد #${newIds[0]} — ${t ? orderPlace(t) : ''}`);
-          if (!audioReady()) toast('فعّل الصوت من زر 🔔 أعلى الشاشة لسماع التنبيهات.', 'error');
+          if (soundOn() && !audioReady()) toast('اضغط بأي مكان ليشتغل صوت التنبيه.', 'error');
         }
         ctx.ordersListeners.forEach((fn) => fn(list, allNew));
       },
@@ -196,7 +190,7 @@ staffGate({
 
     if (ctx.isManager) {
       sb.channel('cancel-alerts').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cancel_requests' }, (p) => {
-        beep(2); toast(`طلب إلغاء للطلب #${p.new.order_id}: وافق أو ارفض من «الطلبات»`, 'error', 7000);
+        beep(2); toast(`طلب حذف للطلب #${p.new.order_id}: وافق أو ارفض من «الطلبات الواردة»`, 'error', 7000);
       }).subscribe();
     }
 

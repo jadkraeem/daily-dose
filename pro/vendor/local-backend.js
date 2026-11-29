@@ -879,9 +879,9 @@
       let reason = 'حذف قبل الجاهزية وقبل طباعة الفاتورة', owner = ctx.role === 'manager';
       if (owner) reason = needReason(p.p_reason);
       else {
-        need(!['ready', 'served'].includes(o.status), 'ممنوع حذف طلب صار جاهز ونزل بالجرد.');
+        need(!['ready', 'served'].includes(o.status), 'الطلب صار جاهز: حذفه بدو موافقة صاحب المحل.');
         need(!o.paid_at, 'ممنوع حذف طلب مدفوع.');
-        need(!o.printed_at, 'انطبعتله فاتورة: ما بينحذف. ابعت طلب إلغاء لصاحب المحل.');
+        need(!o.printed_at, 'انطبعتله فاتورة: حذفه بدو موافقة صاحب المحل.');
       }
       cancelNow(db, ctx, o, events, reason, owner ? `حذف طلب (${o.paid_at ? 'مدفوع' : 'غير مدفوع'})` : 'حذف طلب');
       o.deleted_at = nowISO();
@@ -892,12 +892,12 @@
       requireTill(ctx);
       const o = db.orders.find((x) => x.id === Number(p.p_order_id));
       need(o, 'الطلب غير موجود.');
-      need(!o.paid_at && !['ready', 'served', 'cancelled'].includes(o.status), 'ممنوع إلغاء طلب صار جاهز أو اندفع.');
-      need(!db.cancel_requests.some((r) => r.order_id === o.id && r.status === 'pending'), 'في طلب إلغاء بانتظار الموافقة لهالطلب.');
+      need(o.status !== 'cancelled', 'الطلب محذوف من قبل.');
+      need(!db.cancel_requests.some((r) => r.order_id === o.id && r.status === 'pending'), 'طلب الحذف مبعوت وناطر موافقة صاحب المحل.');
       const reason = needReason(p.p_reason);
       const r = { id: ++db.seq.cancel_requests, order_id: o.id, total: o.total, reason, status: 'pending', requested_by: ctx.uid, requested_by_name: db.profiles.find((x) => x.id === ctx.uid).full_name, requested_at: nowISO(), decided_by: null, decided_at: null };
       db.cancel_requests.push(r);
-      audit(db, ctx, 'طلب إلغاء', `طلب #${o.id} (${o.total})`, `السبب: ${reason}`);
+      audit(db, ctx, 'طلب حذف', `طلب #${o.id} (${o.total})`, `السبب: ${reason}`);
       events.push({ kind: 'pg', table: 'cancel_requests', event: 'INSERT', new: clone(r) });
       return r.id;
     },
@@ -909,8 +909,8 @@
       const ok = !!p.p_approve;
       if (ok) need(o && o.status !== 'cancelled', 'الطلب محذوف من قبل. ارفض طلب الإلغاء.');
       Object.assign(r, { status: ok ? 'approved' : 'rejected', decided_by: ctx.uid, decided_at: nowISO() });
-      if (ok) cancelNow(db, ctx, o, events, r.reason);
-      else audit(db, ctx, 'رفض إلغاء', `طلب #${r.order_id}`, `طلبه: ${r.requested_by_name}`);
+      if (ok) { cancelNow(db, ctx, o, events, r.reason, `موافقة على حذف (طلبه ${r.requested_by_name})`); o.deleted_at = nowISO(); }
+      else audit(db, ctx, 'رفض حذف', `طلب #${r.order_id}`, `طلبه: ${r.requested_by_name}`);
       events.push({ kind: 'pg', table: 'cancel_requests', event: 'UPDATE', new: clone(r) });
       return null;
     },

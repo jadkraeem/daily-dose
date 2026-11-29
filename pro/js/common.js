@@ -220,8 +220,47 @@ export function unlockAudio() {
   } catch { return false; }
 }
 export const audioReady = () => !!audioCtx && audioCtx.state === 'running';
+
+// الصوت شغّال دايمًا إلا إذا انطفى من الزر (الاختيار بينحفظ على الجهاز)
+const SOUND_KEY = 'ddpro-sound';
+export function soundOn() { try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; } }
+function setSound(on) { try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* تجاهل */ } }
+const soundViews = new Set();
+const paintSound = () => soundViews.forEach((fn) => fn());
+// المتصفح بيشغّل الصوت بعد أول لمسة للصفحة: منفعّله لحاله بدون ما يحتاج كبسة خاصة
+function wake() {
+  if (!soundOn() || audioReady()) return;
+  unlockAudio();
+  setTimeout(paintSound, 150);
+}
+document.addEventListener('pointerdown', wake, true);
+document.addEventListener('keydown', wake, true);
+
+/** زر تشغيل/إطفاء الصوت */
+export function soundButton(btn) {
+  const paint = () => {
+    if (!btn.isConnected) { soundViews.delete(paint); return; }
+    const on = soundOn();
+    btn.textContent = !on ? '🔕 الصوت مطفي' : audioReady() ? '🔔 الصوت شغّال' : '🔔 اضغط لتشغيل الصوت';
+    btn.classList.toggle('btn-gold', on && audioReady());
+    btn.setAttribute('aria-pressed', String(on));
+  };
+  soundViews.add(paint);
+  // إذا الصوت شغّال بس لسا المتصفح ما سمح فيه، أول كبسة بتشغّله (ما بتطفيه)
+  let wasWaiting = false;
+  btn.addEventListener('pointerdown', () => { wasWaiting = soundOn() && !audioReady(); }, true);
+  btn.onclick = () => {
+    setSound(wasWaiting || !soundOn());
+    wasWaiting = false;
+    if (soundOn()) { unlockAudio(); setTimeout(() => { paint(); beep(1); }, 150); } else paint();
+  };
+  unlockAudio();   // بيشتغل فورًا إذا المتصفح سامح (تطبيق مثبّت أو زيارة متكررة)
+  paint();
+  setTimeout(paint, 300);
+}
+
 export function beep(times = 3) {
-  if (!audioReady()) return;
+  if (!soundOn() || !audioReady()) return;
   const now = audioCtx.currentTime;
   for (let i = 0; i < times; i++) {
     [880, 1320].forEach((f, j) => {

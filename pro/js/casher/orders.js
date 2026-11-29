@@ -49,23 +49,21 @@ export function mount(el, ctx) {
     if (error) return;
     requests = data;
     setHTML(cancelBox, requests.length ? html`<div class="card cancel-box" role="status">
-      <h3>⚠️ طلبات إلغاء بانتظار موافقة صاحب المحل</h3>
+      <h3>⚠️ طلبات حذف بانتظار موافقة صاحب المحل</h3>
       ${requests.map((r) => html`<div class="cancel-row" data-req="${r.id}">
         <span><b class="num">#${r.order_id}</b> · ${money(r.total)} · ${r.requested_by_name}: ${r.reason}</span>
-        ${ctx.isManager ? html`<span class="row"><button class="btn btn-sm btn-danger" data-decide="1" type="button">موافقة على الإلغاء</button>
+        ${ctx.isManager ? html`<span class="row"><button class="btn btn-sm btn-danger" data-decide="1" type="button">موافقة على الحذف</button>
           <button class="btn btn-sm" data-decide="0" type="button">رفض</button></span>` : ''}</div>`)}
     </div>` : '');
     renderActive();
   }
 
-  // حذف (قبل الجاهزية وقبل الفاتورة) · إلغاء بموافقة (انطبعت فاتورته) · ولا شي (جاهز أو مدفوع)
+  // الكاشير بيحذف مباشرة قبل الجاهزية وقبل الفاتورة؛ غير هيك بيتبعت طلب حذف لصاحب المحل
+  const direct = (o) => !o.paid_at && !o.printed_at && ['new', 'preparing'].includes(o.status);
   function removeTpl(o) {
-    if (ctx.isManager) return o.status === 'cancelled' ? '' : html`<button class="btn btn-sm btn-danger" data-remove type="button">🗑 حذف</button>`;
-    if (o.paid_at || !['new', 'preparing'].includes(o.status)) return '';
-    if (!o.printed_at) return html`<button class="btn btn-sm btn-danger" data-remove type="button">🗑 حذف</button>`;
-    return requests.some((r) => r.order_id === o.id)
-      ? html`<span class="badge badge-warn">بانتظار الإلغاء</span>`
-      : html`<button class="btn btn-sm btn-danger" data-to="cancelled" type="button">${ctx.isManager ? 'إلغاء' : 'طلب إلغاء'}</button>`;
+    if (o.status === 'cancelled') return '';
+    if (!ctx.isManager && requests.some((r) => r.order_id === o.id)) return html`<span class="badge badge-warn">🕒 الحذف ناطر موافقة صاحب المحل</span>`;
+    return html`<button class="btn btn-sm btn-danger" data-remove type="button">🗑 حذف</button>`;
   }
 
   function cardTpl(o) {
@@ -154,7 +152,7 @@ export function mount(el, ctx) {
           <td>${o.status === 'cancelled' ? '—' : payBadge(o)}</td>
           <td><div class="row">${!o.paid_at && o.status !== 'cancelled' ? html`<button class="btn btn-sm btn-ok" data-pay type="button">تحصيل</button>` : ''}
             <button class="btn btn-sm btn-ghost" data-print type="button">🖨</button>
-            ${ctx.isManager ? removeTpl(o) : ''}</div></td></tr>`)}
+            ${removeTpl(o)}</div></td></tr>`)}
         </tbody></table></div>`);
   }
 
@@ -175,7 +173,7 @@ export function mount(el, ctx) {
       await withBusy(dec, async () => {
         const { error } = await sb.rpc('decide_cancel', { p_id: Number(dec.closest('[data-req]').dataset.req), p_approve: dec.dataset.decide === '1' });
         if (error) toast(errMsg(error), 'error');
-        else toast(dec.dataset.decide === '1' ? 'انلغى الطلب' : 'انرفض طلب الإلغاء', 'success');
+        else toast(dec.dataset.decide === '1' ? 'انحذف الطلب' : 'انرفض طلب الحذف', 'success');
         loadRequests();
       });
       return;
@@ -190,6 +188,18 @@ export function mount(el, ctx) {
     if (e.target.closest('[data-print]')) { await printInvoice(o, ctx); return; }
     const rm = e.target.closest('[data-remove]');
     if (rm) {
+      if (!ctx.isManager && !direct(o)) {   // جاهز أو مطبوع أو مدفوع: بدو موافقة
+        const why = await askReason(`حذف الطلب #${id} بدو موافقة صاحب المحل`, 'سبب الحذف', 'إرسال لصاحب المحل');
+        if (!why) return;
+        await withBusy(rm, async () => {
+          const { error } = await sb.rpc('request_cancel', { p_order_id: id, p_reason: why });
+          if (error) toast(errMsg(error), 'error', 6000);
+          else toast('انبعت لصاحب المحل. الطلب ما بينحذف لحتى يوافق.', 'success', 6000);
+        });
+        await loadRequests();
+        if (mode === 'history') renderHistory();
+        return;
+      }
       let reason = null;
       if (ctx.isManager) {
         reason = await askReason(`حذف الطلب #${id}${o.paid_at ? ' (مدفوع: بينشال من المبيعات)' : ''}`, 'سبب الحذف', 'حذف الطلب');
@@ -212,22 +222,6 @@ export function mount(el, ctx) {
     const btn = e.target.closest('[data-to]');
     if (!btn) return;
     const to = btn.dataset.to;
-    if (to === 'cancelled') {
-      const reason = await askReason(`إلغاء الطلب #${id}`, 'سبب الإلغاء', ctx.isManager ? 'إلغاء الطلب' : 'إرسال لصاحب المحل');
-      if (!reason) return;
-      await withBusy(btn, async () => {
-        try {
-          if (ctx.isManager) { await changeStatus(id, to, reason); ctx.feed.patch(id, { status: to }); toast(`انلغى الطلب #${id}`, 'success'); }
-          else {
-            const { error } = await sb.rpc('request_cancel', { p_order_id: id, p_reason: reason });
-            if (error) throw error;
-            toast('انبعت طلب الإلغاء لصاحب المحل', 'success');
-          }
-        } catch (err) { toastError(err); }
-      });
-      loadRequests();
-      return;
-    }
     await withBusy(btn, async () => {
       try {
         await changeStatus(id, to);
