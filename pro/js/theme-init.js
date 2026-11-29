@@ -9,7 +9,8 @@
   } catch (e) { /* تجاهل */ }
   if (!t) {
     var h = new Date().getHours();
-    t = h >= 6 && h < 18 ? 'light' : 'dark';
+    // الكاشير بيج مريح دايمًا (إلا إذا اختار الليلي بإيده)، وباقي الصفحات تلقائي
+    t = /casher\.html$/.test(location.pathname) || (h >= 6 && h < 18) ? 'light' : 'dark';
   }
   document.documentElement.setAttribute('data-theme', t);
 })();

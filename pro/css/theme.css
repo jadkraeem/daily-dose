@@ -27,6 +27,15 @@
   --font-head: 'Cairo', system-ui, sans-serif;
   --font-logo: 'Playfair Display', Georgia, serif;
   --pill: 30px;
+  --accent: #c9a45c;
+  --accent-2: #e0bd7c;
+  --accent-text: #032e24;
+  --side-bg: #032e24;
+  --side-hover: #064e3b;
+  --side-line: rgba(247, 241, 231, .18);
+  --side-text: #f7f1e7;
+  --side-muted: #a9bdb2;
+  --side-gold: #c9a45c;
   color-scheme: dark;
 }
 

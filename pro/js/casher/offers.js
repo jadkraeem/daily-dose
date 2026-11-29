@@ -1,6 +1,6 @@
 // تبويب العروض (المدير)
 import { sb, html, setHTML, $, money, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js';
-import { loadingTpl, errorTpl, emptyTpl, switchTpl } from './util.js';
+import { errorTpl, emptyTpl } from './util.js';
 import { mountTapePanel } from './tape-panel.js';
 
 /** تحويل timestamptz إلى قيمة datetime-local (بتوقيت المتصفح) */
@@ -10,55 +10,88 @@ function toLocalInput(ts) {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-export function mount(root, ctx) {
-  const el = document.createElement('div');
+export function mount(el, ctx) {
   const tape = document.createElement('div');
-  root.append(el, tape);
-  if (ctx.isManager) mountTapePanel(tape);
+  const body = document.createElement('div');
+  setHTML(el, html`<div class="page-head"><h2>إدارة العروض الإعلانية</h2>
+    ${ctx.isManager ? html`<button class="btn" data-add type="button">% عرض بخصم</button>` : ''}</div>`);
+  const panel = document.createElement('form');
+  panel.className = 'panel';
+  panel.noValidate = true;
+  setHTML(panel, html`<div class="field"><label for="of-new">نص العرض الإعلاني الجديد</label>
+      <input class="input" id="of-new" name="title" maxlength="80" placeholder="مثال: خصم 20% على الموهيتو اليوم!"></div>
+    <button class="btn btn-add" type="submit">نشر العرض الجديد</button><p class="form-error" role="alert"></p>`);
+  el.append(tape, panel, body);
+  mountTapePanel(tape);
   let offers = [];
   let cats = [];
   let items = [];
 
   async function load() {
-    setHTML(el, loadingTpl());
     const [o, c, i] = await Promise.all([
-      sb.from('offers').select('*').order('created_at', { ascending: false }),
+      sb.from('offers').select('*').order('id', { ascending: false }),
       sb.from('categories').select('id, name').order('sort'),
       sb.from('menu_items').select('id, name').order('name'),
     ]);
     const err = o.error || c.error || i.error;
-    if (err) { setHTML(el, errorTpl(err)); return; }
+    if (err) { setHTML(body, errorTpl(err)); return; }
     [offers, cats, items] = [o.data, c.data, i.data];
     render();
   }
 
   const target = (o) => o.item_id ? `الصنف: ${items.find((x) => x.id === o.item_id)?.name ?? '—'}`
     : o.category_id ? `القسم: ${cats.find((x) => x.id === o.category_id)?.name ?? '—'}` : 'كل المنيو';
-  const value = (o) => o.discount_type === 'none' ? 'بدون خصم' : o.discount_type === 'percent' ? `${Number(o.discount_value)}%` : money(o.discount_value);
+  const value = (o) => o.discount_type === 'percent' ? `${Number(o.discount_value)}%` : money(o.discount_value);
   function liveBadge(o) {
     const now = Date.now();
-    if (!o.active) return html`<span class="badge">موقوف</span>`;
+    if (!o.active) return html`<span class="badge badge-danger">متوقف</span>`;
     if (o.starts_at && new Date(o.starts_at) > now) return html`<span class="badge badge-warn">لم يبدأ</span>`;
     if (o.ends_at && new Date(o.ends_at) <= now) return html`<span class="badge badge-danger">منتهي</span>`;
-    return html`<span class="badge badge-ok">فعّال الآن</span>`;
+    return html`<span class="badge badge-ok">فعّال حالياً</span>`;
   }
+  const canEdit = (o) => ctx.isManager || o.discount_type === 'none';
 
   function render() {
-    setHTML(el, html`
-      <div class="page-head"><h2>العروض</h2><button class="btn btn-gold" data-add type="button">+ عرض</button></div>
-      <p class="muted" style="margin-bottom:12px">العروض الفعّالة تظهر للزبائن داخل الشريط المائل بصفحة المنيو. إذا انطبق أكثر من خصم على صنف يُطبَّق الأكبر فقط، والخصم يُحسب على السيرفر. نوع "إعلان بدون خصم" يظهر للزبائن فقط ولا يغيّر الأسعار.</p>
-      ${offers.length ? html`<div class="table-wrap"><table class="data">
-        <thead><tr><th>العرض</th><th>الخصم</th><th>يُطبَّق على</th><th>الفترة</th><th>الحالة</th><th>تفعيل</th><th></th></tr></thead>
-        <tbody>${offers.map((o) => html`<tr data-id="${o.id}">
-          <td class="wrap"><b>${o.title}</b>${o.description ? html`<div class="muted" style="font-size:12px">${o.description}</div>` : ''}</td>
-          <td class="num">${value(o)}</td><td>${target(o)}</td>
-          <td class="num" style="font-size:12px">${o.starts_at ? fmtDateTime(o.starts_at) : 'الآن'}<br>${o.ends_at ? `حتى ${fmtDateTime(o.ends_at)}` : 'بدون نهاية'}</td>
-          <td>${liveBadge(o)}</td>
-          <td>${switchTpl(html`data-active`, o.active, false, 'تفعيل')}</td>
-          <td><div class="row"><button class="btn btn-sm" data-edit type="button">تعديل</button>
-            <button class="btn btn-sm btn-danger" data-del type="button">حذف</button></div></td></tr>`)}
-        </tbody></table></div>` : emptyTpl('لا توجد عروض', 'أنشئ عرضاً بنسبة أو مبلغ ثابت على صنف أو قسم أو كل المنيو.')}`);
+    setHTML(body, html`<h3 class="list-title">العروض الحالية والسابقة</h3>
+      ${offers.length ? html`<div class="cards">${offers.map((o) => html`
+        <article class="tile" data-offer="${o.id}">
+          <header><b>${o.discount_type === 'none' ? '📢 عرض إعلاني' : `🏷️ خصم ${value(o)}`}</b>${liveBadge(o)}</header>
+          <p class="offer-text">${o.title}</p>
+          ${o.discount_type === 'none' ? '' : html`<p class="muted">${target(o)}${o.ends_at ? ` · حتى ${fmtDateTime(o.ends_at)}` : ''}</p>`}
+          ${canEdit(o) ? html`<footer>
+            <button class="btn btn-sm ${o.active ? 'btn-warn' : 'btn-ok'}" data-toggle type="button">${o.active ? 'إيقاف' : 'تفعيل'}</button>
+            <button class="btn btn-sm btn-soft" data-edit type="button">تعديل ✏️</button>
+            <button class="btn btn-sm btn-red" data-del type="button">حذف 🗑️</button></footer>`
+          : html`<p class="muted">عروض الخصم بيتحكم فيها صاحب المحل.</p>`}
+        </article>`)}</div>` : emptyTpl('لا توجد عروض مسجلة')}`);
   }
+
+  function editNotice(o) {
+    const m = openModal('تعديل الإعلان', html`<form novalidate><div class="field"><label for="of-edit">نص الإعلان</label>
+      <input class="input" id="of-edit" name="title" maxlength="80" value="${o.title}"></div><p class="form-error" role="alert"></p>
+      <button class="btn btn-gold" type="submit">حفظ</button></form>`);
+    const f = $('form', m.body);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = String(formData(f).title || '').trim();
+      if (!title) { $('.form-error', f).textContent = 'اكتب نص الإعلان.'; return; }
+      const { error } = await sb.from('offers').update({ title }).eq('id', o.id);
+      if (error) { $('.form-error', f).textContent = errMsg(error); return; }
+      m.close(); toast('تم الحفظ', 'success'); load();
+    });
+  }
+
+  panel.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('.form-error', panel);
+    const title = String(formData(panel).title || '').trim();
+    if (!title) { err.textContent = 'اكتب نص العرض.'; return; }
+    await withBusy(panel.querySelector('[type=submit]'), async () => {
+      const { error } = await sb.from('offers').insert({ title, discount_type: 'none', discount_value: 1 });
+      if (error) { err.textContent = errMsg(error); return; }
+      err.textContent = ''; panel.reset(); toast('انتشر العرض على المنيو', 'success'); load();
+    });
+  });
 
   function form(o = null) {
     const scope = o?.item_id ? 'item' : o?.category_id ? 'category' : 'all';
@@ -134,25 +167,21 @@ export function mount(root, ctx) {
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-add]')) return form();
-    const row = e.target.closest('[data-id]');
-    if (!row) return;
-    const o = offers.find((x) => x.id === Number(row.dataset.id));
-    if (e.target.closest('[data-edit]')) return form(o);
+    const card = e.target.closest('[data-offer]');
+    if (!card) return;
+    const o = offers.find((x) => x.id === Number(card.dataset.offer));
+    if (e.target.closest('[data-edit]')) return o.discount_type === 'none' ? editNotice(o) : form(o);
+    if (e.target.closest('[data-toggle]')) {
+      const { error } = await sb.from('offers').update({ active: !o.active }).eq('id', o.id);
+      if (error) return toastError(error);
+      return load();
+    }
     if (e.target.closest('[data-del]')) {
-      if (!(await confirmDialog(`حذف العرض "${o.title}"؟`, { danger: true, okLabel: 'حذف' }))) return;
+      if (!(await confirmDialog(`حذف العرض «${o.title}»؟`, { danger: true, okLabel: 'حذف' }))) return;
       const { error } = await sb.from('offers').delete().eq('id', o.id);
       if (error) return toastError(error);
       toast('تم حذف العرض', 'success'); load();
     }
-  });
-  el.addEventListener('change', async (e) => {
-    if (!e.target.matches('[data-active]')) return;
-    const id = Number(e.target.closest('[data-id]').dataset.id);
-    const val = e.target.checked;
-    const { error } = await sb.from('offers').update({ active: val }).eq('id', id);
-    if (error) { e.target.checked = !val; toastError(error); return; }
-    offers.find((x) => x.id === id).active = val;
-    render();
   });
 
   load();

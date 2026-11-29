@@ -29,30 +29,28 @@ import * as loyaltyTab from './loyalty.js';
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
 const GROUPS = [
-  { title: 'العمليات اليومية', tabs: [
-    { key: 'dashboard', icon: '🏠', label: 'الرئيسية', mod: dashboardTab, roles: MC },
-    { key: 'pos', icon: '🧾', label: 'نقطة البيع', mod: posTab, roles: MC },
-    { key: 'orders', icon: '🔔', label: 'الطلبات', mod: ordersTab, roles: MC, badge: true },
+  { title: 'الشغل اليومي', tabs: [
+    { key: 'orders', icon: '🛒', label: 'الطلبات الواردة', mod: ordersTab, roles: MC, badge: true },
+    { key: 'pos', icon: '🧾', label: 'طلب جديد (بيع)', mod: posTab, roles: MC },
     { key: 'shifts', icon: '💵', label: 'الوردية والصندوق', mod: shiftsTab, roles: MC },
-  ] },
-  { title: 'المالية', tabs: [
-    { key: 'expenses', icon: '💸', label: 'المصاريف', mod: expensesTab, roles: MC },
-    { key: 'employees', icon: '👥', label: 'الموظفون والرواتب', mod: employeesTab, roles: M },
-    { key: 'reports', icon: '📊', label: 'التقارير والأرباح', mod: reportsTab, roles: M },
-    { key: 'stocktake', icon: '📋', label: 'الجرد', mod: stocktakeTab, roles: M },
-  ] },
-  { title: 'المنيو والمحل', tabs: [
-    { key: 'menu', icon: '☕', label: 'المنيو', mod: menuTab, roles: MC },
-    { key: 'inventory', icon: '📦', label: 'المخزون', mod: inventoryTab, roles: M },
-    { key: 'tables', icon: '🪑', label: 'الطاولات و QR', mod: tablesTab, roles: M },
-    { key: 'offers', icon: '🏷️', label: 'العروض', mod: offersTab, roles: M },
-    { key: 'events', icon: '🎉', label: 'الفعاليات', mod: eventsTab, roles: MC },
     { key: 'loyalty', icon: '🎁', label: 'بطاقات الولاء', mod: loyaltyTab, roles: MC },
   ] },
-  { title: 'النظام', tabs: [
+  { title: 'المحل', tabs: [
+    { key: 'menu', icon: '🍔', label: 'إدارة المنيو والمخزون', mod: menuTab, roles: MC },
+    { key: 'tables', icon: '🪑', label: 'إدارة الطاولات', mod: tablesTab, roles: MC },
+    { key: 'offers', icon: '📢', label: 'إدارة العروض', mod: offersTab, roles: MC },
+    { key: 'events', icon: '📅', label: 'إدارة الفعاليات', mod: eventsTab, roles: MC },
+    { key: 'wifi', icon: '🛜', label: 'تتبع الشبكة (Wi-Fi)', mod: wifiTab, roles: MC },
+    { key: 'expenses', icon: '💸', label: 'المصاريف', mod: expensesTab, roles: MC },
+  ] },
+  { title: 'صاحب المحل', tabs: [
+    { key: 'dashboard', icon: '🏠', label: 'نظرة عامة', mod: dashboardTab, roles: MC },
+    { key: 'reports', icon: '📊', label: 'التقارير والمبيعات', mod: reportsTab, roles: M },
+    { key: 'stocktake', icon: '📋', label: 'الجرد (يومي/أسبوعي/شهري)', mod: stocktakeTab, roles: M },
+    { key: 'inventory', icon: '📦', label: 'كميات المخزون', mod: inventoryTab, roles: M },
+    { key: 'employees', icon: '👥', label: 'الموظفين والرواتب', mod: employeesTab, roles: M },
     { key: 'staff', icon: '🔑', label: 'حسابات الدخول', mod: staffTab, roles: M },
     { key: 'audit', icon: '🕵️', label: 'سجل التتبع', mod: auditTab, roles: M },
-    { key: 'wifi', icon: '📶', label: 'الشبكة', mod: wifiTab, roles: MC },
     { key: 'settings', icon: '⚙️', label: 'الإعدادات', mod: settingsTab, roles: M },
   ] },
 ];
@@ -81,7 +79,7 @@ staffGate({
     };
     try { await ctx.loadSettings(); } catch (e) { toastError(e); ctx.settings = { late_minutes: 15, currency: 'ل.س' }; }
 
-    const groups = GROUPS.map((g) => ({ ...g, tabs: g.tabs.filter((t) => t.roles.includes(profile.role)) }))
+    const groups = GROUPS.map((g) => ({ ...g, title: g.title === 'صاحب المحل' && profile.role !== 'manager' ? 'ملخّص' : g.title, tabs: g.tabs.filter((t) => t.roles.includes(profile.role)) }))
       .filter((g) => g.tabs.length);
     const tabs = groups.flatMap((g) => g.tabs);
 
@@ -202,7 +200,7 @@ staffGate({
       }).subscribe();
     }
 
-    show(location.hash.slice(1) || 'dashboard');
+    show(location.hash.slice(1) || (ctx.isManager ? 'dashboard' : 'orders'));
     mountAssistant(profile);
   },
 });

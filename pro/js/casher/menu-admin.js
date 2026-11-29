@@ -1,237 +1,179 @@
-// تبويب المنيو: الأقسام والأصناف (المدير) + توفر الأصناف (كل الموظفين)
-import {
-  sb, html, setHTML, $, money, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl,
-} from '../common.js';
-import { loadingTpl, errorTpl, emptyTpl, switchTpl, intOr } from './util.js';
+// إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
 
 export function mount(el, ctx) {
-  const M = ctx.isManager;
   let cats = [];
   let items = [];
   let filterCat = 'all';
   let search = '';
+  let editing = null;
+
+  setHTML(el, html`
+    <div class="page-head"><h2>إضافة / تعديل عنصر في المنيو</h2>
+      <button class="btn" data-cats type="button">🗂️ الأقسام</button></div>
+    <div class="edit-bar hidden" data-editbar role="status"><span>✏️ عم تعدّل: <strong data-editname></strong></span>
+      <button type="button" class="btn btn-sm" data-cancel>إلغاء التعديل</button></div>
+    <form class="panel" data-form novalidate>
+      <div class="field"><label for="mi-name">اسم الصنف</label><input class="input" id="mi-name" name="name" maxlength="80" placeholder="مثال: سبانيش لاتيه"></div>
+      <div class="field"><label for="mi-en">الاسم بالإنكليزي</label><input class="input" id="mi-en" name="name_en" maxlength="80" dir="ltr" placeholder="Spanish Latte"></div>
+      <div class="field"><label for="mi-cat">القسم</label><select class="input" id="mi-cat" name="category_id"></select></div>
+      <div class="field"><label for="mi-price">السعر</label><input class="input num" id="mi-price" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="مثال: 250"></div>
+      <div class="field"><label for="mi-img">رابط الصورة (اختياري)</label><input class="input" id="mi-img" name="image_url" type="url" dir="ltr" maxlength="500" placeholder="https://..."></div>
+      ${ctx.isManager ? html`<label class="check"><input type="checkbox" name="track_stock"> تتبّع الكمية بالمخزون</label>` : ''}
+      <button class="btn btn-add" type="submit" data-save>+ إضافة للمنيو</button>
+      <p class="form-error" role="alert"></p>
+    </form>
+    <div class="page-head"><h2>عناصر المنيو الحالية والمخزون</h2>
+      <div class="row">
+        <input class="input" type="search" data-search placeholder="ابحث عن صنف…" aria-label="بحث عن صنف" style="width:200px">
+        <select class="input" data-filter aria-label="القسم" style="width:auto"></select>
+      </div></div>
+    <div data-list>${loadingTpl()}</div>`);
+
+  const form = $('[data-form]', el);
+  const err = $('.form-error', form);
+  const list = $('[data-list]', el);
+  const field = (n) => form.elements.namedItem(n);
 
   async function load() {
-    setHTML(el, loadingTpl());
     const [c, i] = await Promise.all([
       sb.from('categories').select('*').order('sort').order('id'),
       sb.from('menu_items').select('*').order('sort').order('id'),
     ]);
-    if (c.error || i.error) { setHTML(el, errorTpl(c.error || i.error)); return; }
+    if (c.error || i.error) { setHTML(list, errorTpl(c.error || i.error)); return; }
     cats = c.data;
-    items = i.data;
+    const rank = new Map(cats.map((x, n) => [x.id, n]));
+    items = i.data.sort((a, b) => rank.get(a.category_id) - rank.get(b.category_id) || a.sort - b.sort || a.id - b.id);
+    fillCats();
     render();
   }
 
-  const catName = (id) => cats.find((c) => c.id === id)?.name ?? '—';
+  function fillCats() {
+    const keep = field('category_id').value;
+    setHTML(field('category_id'), html`<option value="">-- اختر القسم --</option>${cats.map((c) => html`<option value="${c.id}">${c.name}</option>`)}`);
+    field('category_id').value = cats.some((c) => String(c.id) === keep) ? keep : '';
+    setHTML($('[data-filter]', el), html`<option value="all">كل الأقسام</option>${cats.map((c) => html`<option value="${c.id}">${c.name}</option>`)}`);
+    $('[data-filter]', el).value = filterCat;
+  }
 
   function render() {
-    const shown = items.filter((it) =>
-      (filterCat === 'all' || it.category_id === Number(filterCat)) &&
-      (!search || it.name.includes(search)));
-
-    setHTML(el, html`
-      <div class="page-head">
-        <h2>المنيو</h2>
-        ${M ? html`<div class="row">
-          <button class="btn" data-add-cat type="button">+ قسم</button>
-          <button class="btn btn-gold" data-add-item type="button" ${cats.length ? '' : html`disabled`}>+ صنف</button></div>` : ''}
-      </div>
-
-      ${M ? html`<div class="section"><h3>الأقسام</h3>
-        ${cats.length ? html`<div class="cat-list">${cats.map((c) => html`
-          <span class="cat-pill ${c.active ? '' : 'off'}" data-cat-id="${c.id}">
-            <span>${c.name}</span><span class="muted num" style="font-size:12px">(${items.filter((i) => i.category_id === c.id).length})</span>
-            <button class="btn btn-sm btn-ghost" data-edit-cat type="button" aria-label="تعديل">✎</button>
-          </span>`)}</div>` : emptyTpl('لا توجد أقسام', 'ابدأ بإضافة قسم مثل "قهوة ساخنة".')}
-      </div>` : html`<p class="muted" style="margin-bottom:12px">عند إيقاف صنف يبقى ظاهراً في منيو الزبائن مكتوباً عليه "نفد حالياً" ولا يمكن طلبه.</p>`}
-
-      <div class="filters">
-        <input class="input" type="search" placeholder="بحث عن صنف…" value="${search}" data-search style="max-width:240px">
-        <select class="input" data-filter style="width:auto">
-          <option value="all">كل الأقسام</option>
-          ${cats.map((c) => html`<option value="${c.id}" ${String(c.id) === String(filterCat) ? html`selected` : ''}>${c.name}</option>`)}
-        </select>
-      </div>
-
-      ${shown.length ? html`<div class="table-wrap"><table class="data">
-        <thead><tr><th>الصنف</th><th>القسم</th><th>السعر</th><th>المخزون</th><th>متوفر</th>${M ? html`<th></th>` : ''}</tr></thead>
-        <tbody>${shown.map((it) => html`<tr data-item-id="${it.id}">
-          <td class="wrap"><b>${it.name}</b>${it.name_en ? html` <span class="muted" dir="ltr" style="font-size:12px">${it.name_en}</span>` : ''}${it.sold_out ? html` <span class="badge badge-danger">نفد</span>` : ''}${it.description ? html`<div class="muted" style="font-size:12px">${it.description}</div>` : ''}</td>
-          <td>${catName(it.category_id)}</td>
-          <td class="num">${money(it.price)}</td>
-          <td class="num">${it.track_stock
-            ? html`<span class="badge ${it.stock_qty <= 0 ? 'badge-danger' : it.stock_qty <= it.low_stock_threshold ? 'badge-warn' : ''}">${it.stock_qty}</span>`
-            : html`<span class="muted">—</span>`}</td>
-          <td>${switchTpl(html`data-avail`, it.available, false, 'متوفر')}</td>
-          ${M ? html`<td><div class="row">
-            <button class="btn btn-sm" data-edit-item type="button">تعديل</button>
-            <button class="btn btn-sm btn-danger" data-del-item type="button">حذف</button></div></td>` : ''}
-        </tr>`)}</tbody></table></div>`
-        : emptyTpl(items.length ? 'لا توجد نتائج' : 'لا توجد أصناف بعد')}`);
+    const shown = items.filter((it) => (filterCat === 'all' || it.category_id === Number(filterCat))
+      && (!search || it.name.includes(search) || (it.name_en || '').toLowerCase().includes(search.toLowerCase())));
+    setHTML(list, shown.length ? html`<div class="cards">${shown.map((it) => html`
+      <article class="tile" data-item="${it.id}">
+        <header><b>${it.name}</b><span class="badge ${it.sold_out ? 'badge-danger' : 'badge-ok'}">${it.sold_out ? 'نفد من المخزون' : 'متوفر'}</span></header>
+        <p class="muted">القسم: <strong>${cats.find((c) => c.id === it.category_id)?.name ?? '—'}</strong>${it.track_stock ? ` · الكمية: ${it.stock_qty}` : ''}</p>
+        <p class="price num">السعر: ${money(it.price)}</p>
+        <footer>
+          <button class="btn btn-sm ${it.available ? 'btn-warn' : 'btn-ok'}" data-toggle type="button">${it.available ? 'إيقاف' : 'تفعيل'}</button>
+          <button class="btn btn-sm btn-soft" data-edit type="button">تعديل ✏️</button>
+          <button class="btn btn-sm btn-red" data-del type="button">حذف 🗑️</button>
+        </footer>
+      </article>`)}</div>` : emptyTpl(items.length ? 'لا توجد نتائج' : 'لا توجد أصناف بعد'));
   }
 
-  // ---------- نموذج القسم ----------
-  function catForm(cat = null) {
-    const m = openModal(cat ? 'تعديل القسم' : 'قسم جديد', html`
-      <form novalidate>
-        <div class="field"><label for="c-name">اسم القسم</label>
-          <input class="input" id="c-name" name="name" maxlength="60" required value="${cat?.name ?? ''}"></div>
-        <div class="field"><label for="c-sort">ترتيب الظهور (الأصغر أولاً)</label>
-          <input class="input" id="c-sort" name="sort" type="number" step="1" value="${cat?.sort ?? cats.length + 1}"></div>
-        <label class="check" style="margin-bottom:14px"><input type="checkbox" name="active" ${cat?.active === false ? '' : html`checked`}> القسم ظاهر للزبائن</label>
-        <p class="form-error" role="alert"></p>
-        <div class="row">
-          <button class="btn btn-gold" type="submit">حفظ</button>
-          ${cat ? html`<button class="btn btn-danger" type="button" data-del>حذف القسم</button>` : ''}
-        </div>
-      </form>`);
-    const form = $('form', m.body);
-    const err = $('.form-error', form);
-    form.addEventListener('submit', async (e) => {
+  function startEdit(it) {
+    editing = it;
+    field('name').value = it.name;
+    field('name_en').value = it.name_en || '';
+    field('category_id').value = String(it.category_id);
+    field('price').value = it.price;
+    field('image_url').value = it.image_url || '';
+    if (field('track_stock')) field('track_stock').checked = !!it.track_stock;
+    err.textContent = '';
+    $('[data-editname]', el).textContent = it.name;
+    $('[data-editbar]', el).classList.remove('hidden');
+    $('[data-save]', el).textContent = '✓ حفظ التعديل';
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    field('price').focus({ preventScroll: true });
+  }
+  function reset() {
+    editing = null;
+    form.reset(); err.textContent = '';
+    $('[data-editbar]', el).classList.add('hidden');
+    $('[data-save]', el).textContent = '+ إضافة للمنيو';
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = formData(form);
+    const row = {
+      name: (f.name || '').trim(), name_en: (f.name_en || '').trim() || null,
+      category_id: intOr(f.category_id), price: intOr(f.price), image_url: (f.image_url || '').trim() || null,
+    };
+    if (field('track_stock')) row.track_stock = !!f.track_stock;
+    if (!row.name) { err.textContent = 'اكتب اسم الصنف.'; return; }
+    if (!row.category_id) { err.textContent = 'اختر القسم.'; return; }
+    if (row.price === null || row.price < 0) { err.textContent = 'اكتب سعراً صحيحاً.'; return; }
+    if (row.image_url && !safeUrl(row.image_url)) { err.textContent = 'رابط الصورة لازم يبدأ بـ https://'; return; }
+    if (!editing) row.sort = Math.max(0, ...items.filter((x) => x.category_id === row.category_id).map((x) => x.sort)) + 1;
+    await withBusy($('[data-save]', el), async () => {
+      const res = editing ? await sb.from('menu_items').update(row).eq('id', editing.id).select('id') : await sb.from('menu_items').insert(row).select('id');
+      if (res.error || !res.data?.length) { err.textContent = res.error ? errMsg(res.error) : 'ما انحفظ. جرّب مرة تانية.'; return; }
+      toast(editing ? 'انحفظ التعديل' : 'انضاف الصنف', 'success');
+      reset(); load();
+    });
+  });
+
+  function catsModal() {
+    const m = openModal('أقسام المنيو', html`
+      <div>${cats.map((c) => html`<form class="row cat-row" data-cat="${c.id}">
+        <input class="input" name="name" maxlength="60" value="${c.name}" aria-label="اسم القسم" style="flex:1;min-width:160px">
+        <button class="btn btn-sm" type="submit">حفظ</button>
+        <button class="btn btn-sm btn-red" type="button" data-catdel>حذف</button></form>`)}</div>
+      <form class="row cat-row" data-cat="new"><input class="input" name="name" maxlength="60" placeholder="قسم جديد" aria-label="قسم جديد" style="flex:1;min-width:160px">
+        <button class="btn btn-sm btn-gold" type="submit">+ إضافة</button></form>
+      <p class="form-error" role="alert"></p>`);
+    const msg = $('.form-error', m.body);
+    m.body.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const f = formData(form);
-      const row = { name: (f.name || '').trim(), sort: intOr(f.sort, 0), active: !!f.active };
-      if (!row.name) { err.textContent = 'اسم القسم مطلوب.'; return; }
-      await withBusy(form.querySelector('[type=submit]'), async () => {
-        const q = cat ? sb.from('categories').update(row).eq('id', cat.id) : sb.from('categories').insert(row);
-        const { error } = await q;
-        if (error) { err.textContent = errMsg(error); return; }
-        m.close(); toast('تم حفظ القسم', 'success'); load();
-      });
+      const name = String(formData(e.target).name || '').trim();
+      if (!name) { msg.textContent = 'اكتب اسم القسم.'; return; }
+      const id = e.target.dataset.cat;
+      const { error } = id === 'new'
+        ? await sb.from('categories').insert({ name, sort: cats.length + 1 })
+        : await sb.from('categories').update({ name }).eq('id', Number(id));
+      if (error) { msg.textContent = errMsg(error); return; }
+      m.close(); toast('انحفظ القسم', 'success'); load();
     });
-    $('[data-del]', form)?.addEventListener('click', async () => {
-      if (!(await confirmDialog(`حذف قسم "${cat.name}"؟ لا يمكن حذف قسم يحتوي أصنافاً.`, { danger: true, okLabel: 'حذف' }))) return;
-      const { error } = await sb.from('categories').delete().eq('id', cat.id);
-      if (error) { toast(error.code === '23503' ? 'لا يمكن حذف قسم يحتوي أصنافاً. انقل الأصناف أو احذفها أولاً، أو أخفِ القسم.' : errMsg(error), 'error'); return; }
-      m.close(); toast('تم حذف القسم', 'success'); load();
-    });
-  }
-
-  // ---------- نموذج الصنف ----------
-  function itemForm(it = null) {
-    const m = openModal(it ? 'تعديل الصنف' : 'صنف جديد', html`
-      <form novalidate>
-        <div class="field"><label for="i-name">اسم الصنف</label>
-          <input class="input" id="i-name" name="name" maxlength="80" required value="${it?.name ?? ''}"></div>
-        <div class="field"><label for="i-en">الاسم بالإنكليزي (اختياري، يظهر تحت الاسم)</label>
-          <input class="input" id="i-en" name="name_en" maxlength="80" dir="ltr" value="${it?.name_en ?? ''}"></div>
-        <div class="grid-2">
-          <div class="field"><label for="i-cat">القسم</label>
-            <select class="input" id="i-cat" name="category_id">${cats.map((c) =>
-              html`<option value="${c.id}" ${(it?.category_id ?? (filterCat !== 'all' ? Number(filterCat) : cats[0]?.id)) === c.id ? html`selected` : ''}>${c.name}</option>`)}</select></div>
-          <div class="field"><label for="i-price">السعر (${ctx.settings.currency})</label>
-            <input class="input" id="i-price" name="price" type="number" min="0" step="1" inputmode="numeric" required value="${it?.price ?? ''}"></div>
-        </div>
-        <div class="field"><label for="i-desc">الوصف (اختياري)</label>
-          <textarea class="input" id="i-desc" name="description" maxlength="300">${it?.description ?? ''}</textarea></div>
-        <div class="field"><label for="i-img">رابط صورة (اختياري، يبدأ بـ https://)</label>
-          <input class="input" id="i-img" name="image_url" type="url" dir="ltr" maxlength="500" value="${it?.image_url ?? ''}"></div>
-        <div class="grid-2">
-          <div class="field"><label for="i-sort">ترتيب الظهور</label>
-            <input class="input" id="i-sort" name="sort" type="number" step="1" value="${it?.sort ?? 0}"></div>
-          <div class="field"><label for="i-low">تنبيه المخزون المنخفض عند</label>
-            <input class="input" id="i-low" name="low_stock_threshold" type="number" min="0" step="1" value="${it?.low_stock_threshold ?? 5}"></div>
-        </div>
-        <label class="check" style="margin-bottom:8px"><input type="checkbox" name="available" ${it?.available === false ? '' : html`checked`}> متوفر للطلب (إذا أُلغي التحديد يظهر "نفد حالياً")</label><br>
-        <label class="check" style="margin-bottom:8px"><input type="checkbox" name="track_stock" data-track ${it?.track_stock ? html`checked` : ''}> تتبّع المخزون لهذا الصنف</label>
-        ${!it ? html`<div class="field hidden" data-initial><label for="i-qty">الكمية الافتتاحية</label>
-          <input class="input" id="i-qty" name="initial_qty" type="number" min="0" step="1" value="0"></div>` : ''}
-        ${it?.track_stock ? html`<p class="muted" style="font-size:13px">لتعديل الكمية استخدم تبويب "المخزون" (حتى تُسجَّل كل حركة في الجرد).</p>` : ''}
-        <p class="form-error" role="alert" style="margin-top:10px"></p>
-        <button class="btn btn-gold" type="submit">حفظ</button>
-      </form>`);
-    const form = $('form', m.body);
-    const err = $('.form-error', form);
-    const initial = $('[data-initial]', form);
-    $('[data-track]', form).addEventListener('change', (e) => initial?.classList.toggle('hidden', !e.target.checked));
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const f = formData(form);
-      const row = {
-        name: (f.name || '').trim(),
-        name_en: (f.name_en || '').trim() || null,
-        category_id: intOr(f.category_id),
-        price: intOr(f.price),
-        description: (f.description || '').trim() || null,
-        image_url: (f.image_url || '').trim() || null,
-        sort: intOr(f.sort, 0),
-        low_stock_threshold: intOr(f.low_stock_threshold, 5),
-        available: !!f.available,
-        track_stock: !!f.track_stock,
-      };
-      if (!row.name) { err.textContent = 'اسم الصنف مطلوب.'; return; }
-      if (row.price === null || row.price < 0) { err.textContent = 'أدخل سعراً صحيحاً (رقم بدون كسور).'; return; }
-      if (row.image_url && !safeUrl(row.image_url)) { err.textContent = 'رابط الصورة يجب أن يبدأ بـ https://'; return; }
-      if (row.low_stock_threshold === null || row.low_stock_threshold < 0) { err.textContent = 'حد التنبيه غير صالح.'; return; }
-      const initQty = intOr(f.initial_qty, 0);
-
-      await withBusy(form.querySelector('[type=submit]'), async () => {
-        let saved;
-        if (it) {
-          const { error } = await sb.from('menu_items').update(row).eq('id', it.id);
-          if (error) { err.textContent = errMsg(error); return; }
-        } else {
-          const { data, error } = await sb.from('menu_items').insert(row).select('id').single();
-          if (error) { err.textContent = errMsg(error); return; }
-          saved = data;
-          if (row.track_stock && initQty > 0) {
-            const { error: sErr } = await sb.rpc('adjust_stock', { p_item_id: saved.id, p_change: initQty, p_reason: 'restock', p_note: 'رصيد افتتاحي' });
-            if (sErr) toast(`تم حفظ الصنف لكن تعذّر تسجيل الكمية: ${errMsg(sErr)}`, 'error');
-          }
-        }
-        m.close(); toast('تم حفظ الصنف', 'success'); load();
-      });
+    m.body.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-catdel]');
+      if (!b) return;
+      const c = cats.find((x) => x.id === Number(b.closest('[data-cat]').dataset.cat));
+      if (items.some((x) => x.category_id === c.id)) { msg.textContent = 'القسم فيه أصناف: انقلها أو احذفها أولاً.'; return; }
+      if (!(await confirmDialog(`حذف قسم «${c.name}»؟`, { danger: true, okLabel: 'حذف' }))) return;
+      const { error } = await sb.from('categories').delete().eq('id', c.id);
+      if (error) { msg.textContent = errMsg(error); return; }
+      m.close(); toast('انحذف القسم', 'success'); load();
     });
   }
 
-  // ---------- الأحداث ----------
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) return load();
-    if (e.target.closest('[data-add-cat]')) return catForm();
-    if (e.target.closest('[data-add-item]')) return itemForm();
-    const catEl = e.target.closest('[data-cat-id]');
-    if (catEl && e.target.closest('[data-edit-cat]')) return catForm(cats.find((c) => c.id === Number(catEl.dataset.catId)));
-    const row = e.target.closest('[data-item-id]');
-    if (!row) return;
-    const it = items.find((x) => x.id === Number(row.dataset.itemId));
-    if (e.target.closest('[data-edit-item]')) return itemForm(it);
-    if (e.target.closest('[data-del-item]')) {
-      if (!(await confirmDialog(`حذف "${it.name}" نهائياً؟ الطلبات السابقة تبقى محفوظة في التقارير. يُفضَّل إيقافه بدلاً من حذفه.`, { danger: true, okLabel: 'حذف' }))) return;
+    if (e.target.closest('[data-cancel]')) return reset();
+    if (e.target.closest('[data-cats]')) return catsModal();
+    const card = e.target.closest('[data-item]');
+    if (!card) return;
+    const it = items.find((x) => x.id === Number(card.dataset.item));
+    if (e.target.closest('[data-edit]')) return startEdit(it);
+    const tg = e.target.closest('[data-toggle]');
+    if (tg) {
+      return withBusy(tg, async () => {
+        const { error } = await sb.rpc('set_item_available', { p_item_id: it.id, p_available: !it.available });
+        if (error) { toast(errMsg(error), 'error'); return; }
+        toast(it.available ? `«${it.name}» صار «نفد»` : `«${it.name}» متوفر`, 'success'); load();
+      });
+    }
+    if (e.target.closest('[data-del]')) {
+      if (!(await confirmDialog(`حذف «${it.name}» من المنيو؟ الطلبات القديمة بتضل متل ما هي.`, { danger: true, okLabel: 'حذف' }))) return;
       const { error } = await sb.from('menu_items').delete().eq('id', it.id);
-      if (error) return toastError(error);
-      toast('تم حذف الصنف', 'success'); load();
+      if (error) return toast(errMsg(error), 'error');
+      if (editing?.id === it.id) reset();
+      toast('انحذف الصنف', 'success'); load();
     }
   });
-
-  el.addEventListener('change', async (e) => {
-    if (e.target.matches('[data-filter]')) { filterCat = e.target.value; render(); return; }
-    if (e.target.matches('[data-avail]')) {
-      const id = Number(e.target.closest('[data-item-id]').dataset.itemId);
-      const val = e.target.checked;
-      e.target.disabled = true;
-      const { error } = await sb.rpc('set_item_available', { p_item_id: id, p_available: val });
-      e.target.disabled = false;
-      if (error) { e.target.checked = !val; toastError(error); return; }
-      const it = items.find((x) => x.id === id);
-      if (it) { it.available = val; it.sold_out = !val || (it.track_stock && it.stock_qty <= 0); }
-      toast(val ? `"${it?.name}" متوفر الآن` : `"${it?.name}" يظهر الآن للزبائن: نفد حالياً`, 'success');
-      render();
-    }
-  });
-
-  let searchTimer;
-  el.addEventListener('input', (e) => {
-    if (!e.target.matches('[data-search]')) return;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      search = e.target.value.trim();
-      render();
-      const s = $('[data-search]', el);
-      s.focus(); s.setSelectionRange(s.value.length, s.value.length);
-    }, 250);
-  });
-
+  el.addEventListener('change', (e) => { if (e.target.matches('[data-filter]')) { filterCat = e.target.value; render(); } });
+  el.addEventListener('input', (e) => { if (e.target.matches('[data-search]')) { search = e.target.value.trim(); render(); } });
   load();
 }

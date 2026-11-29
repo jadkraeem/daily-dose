@@ -14,26 +14,14 @@ export const emptyTpl = (title, sub = '') =>
 export const switchTpl = (attrs, checked, disabled = false, label = '') =>
   html`<label class="switch" title="${label}"><input type="checkbox" ${attrs} ${checked ? html`checked` : ''} ${disabled ? html`disabled` : ''} aria-label="${label}"><span></span></label>`;
 
-/** طباعة محتوى محدد فقط (إيصال، رموز QR) */
+/** طباعة على ورق عادي (رموز QR). الفواتير: thermal.js */
 export function printTpl(tpl) {
   const area = document.getElementById('print-area');
   setHTML(area, tpl);
-  // فاتورة حرارية 80mm: المتصفح ما بيحسب طول الورقة لحاله، فمنقيسه ومنحدده
-  document.getElementById('page-size')?.remove();
-  if (area.querySelector('.receipt')) {
-    area.style.cssText = 'display:block;position:fixed;inset-inline-start:0;top:0;width:80mm;visibility:hidden';
-    const mm = Math.max(81, Math.ceil(area.querySelector('.receipt').getBoundingClientRect().height * 25.4 / 96) + 6);
-    area.style.cssText = '';
-    const st = document.createElement('style');
-    st.id = 'page-size';
-    st.textContent = `@page { size: 80mm ${mm}mm; margin: 0; }`;
-    document.head.appendChild(st);
-  }
   document.body.classList.add('printing');
   const done = () => {
     document.body.classList.remove('printing');
     setHTML(area, '');
-    document.getElementById('page-size')?.remove();
     window.removeEventListener('afterprint', done);
   };
   window.addEventListener('afterprint', done);

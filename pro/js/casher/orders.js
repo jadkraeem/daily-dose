@@ -4,8 +4,9 @@ import {
   withBusy, errMsg, confirmDialog, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
 } from '../common.js';
 import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js';
-import { loadingTpl, errorTpl, emptyTpl, printTpl } from './util.js';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js';
 import { printInvoice, kitchenTpl } from './receipt.js';
+import { printThermal } from './thermal.js';
 import { askReason } from './reason.js';
 import { openPayment } from './payment.js';
 
@@ -59,6 +60,7 @@ export function mount(el, ctx) {
 
   // حذف (قبل الجاهزية وقبل الفاتورة) · إلغاء بموافقة (انطبعت فاتورته) · ولا شي (جاهز أو مدفوع)
   function removeTpl(o) {
+    if (ctx.isManager) return o.status === 'cancelled' ? '' : html`<button class="btn btn-sm btn-danger" data-remove type="button">🗑 حذف</button>`;
     if (o.paid_at || !['new', 'preparing'].includes(o.status)) return '';
     if (!o.printed_at) return html`<button class="btn btn-sm btn-danger" data-remove type="button">🗑 حذف</button>`;
     return requests.some((r) => r.order_id === o.id)
@@ -151,7 +153,8 @@ export function mount(el, ctx) {
           <td><span class="badge ${STATUS_BADGE[o.status]}">${o.deleted_at ? 'محذوف' : STATUS_LABELS[o.status]}</span></td>
           <td>${o.status === 'cancelled' ? '—' : payBadge(o)}</td>
           <td><div class="row">${!o.paid_at && o.status !== 'cancelled' ? html`<button class="btn btn-sm btn-ok" data-pay type="button">تحصيل</button>` : ''}
-            <button class="btn btn-sm btn-ghost" data-print type="button">🖨</button></div></td></tr>`)}
+            <button class="btn btn-sm btn-ghost" data-print type="button">🖨</button>
+            ${ctx.isManager ? removeTpl(o) : ''}</div></td></tr>`)}
         </tbody></table></div>`);
   }
 
@@ -187,15 +190,20 @@ export function mount(el, ctx) {
     if (e.target.closest('[data-print]')) { await printInvoice(o, ctx); return; }
     const rm = e.target.closest('[data-remove]');
     if (rm) {
-      if (!(await confirmDialog(`حذف الطلب #${id}؟`, { okLabel: 'حذف', danger: true }))) return;
+      let reason = null;
+      if (ctx.isManager) {
+        reason = await askReason(`حذف الطلب #${id}${o.paid_at ? ' (مدفوع: بينشال من المبيعات)' : ''}`, 'سبب الحذف', 'حذف الطلب');
+        if (!reason) return;
+      } else if (!(await confirmDialog(`حذف الطلب #${id}؟`, { okLabel: 'حذف', danger: true }))) return;
       await withBusy(rm, async () => {
-        const { error } = await sb.rpc('delete_order', { p_order_id: id });
+        const { error } = await sb.rpc('delete_order', { p_order_id: id, p_reason: reason });
         if (error) toast(errMsg(error), 'error', 6000);
-        else { ctx.feed.patch(id, { status: 'cancelled' }); toast(`انحذف الطلب #${id}`, 'success'); }
+        else { ctx.feed.patch(id, { status: 'cancelled' }); toast(`انحذف الطلب #${id}`, 'success'); ctx.refreshShift?.(); }
       });
+      if (mode === 'history') renderHistory();
       return;
     }
-    if (e.target.closest('[data-ticket]')) { printTpl(kitchenTpl(o)); return; }
+    if (e.target.closest('[data-ticket]')) { printThermal(kitchenTpl(o)); return; }
     if (e.target.closest('[data-pay]')) {
       const r = await openPayment(o, ctx);
       if (r && mode === 'history') renderHistory();

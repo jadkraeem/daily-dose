@@ -1,6 +1,7 @@
 // الوردية والصندوق: فتح وردية، متابعة الصندوق، إغلاق بعدّ الكاش
 import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js';
-import { loadingTpl, errorTpl, emptyTpl, intOr, printTpl } from './util.js';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
+import { printThermal } from './thermal.js';
 
 export function mount(el, ctx) {
   let history = [];
@@ -123,19 +124,19 @@ export function mount(el, ctx) {
   }
 
   function printShift(s) {
-    printTpl(html`<div class="receipt">
-      <h2>تقرير وردية #${s.id}</h2>
-      <div class="r-line"><span>الفتح</span><span>${fmtDateTime(s.opened_at)}</span></div>
-      <div class="r-line"><span>الإغلاق</span><span>${s.closed_at ? fmtDateTime(s.closed_at) : '—'}</span></div>
+    printThermal(html`<div class="receipt">
+      <h1>تقرير وردية #${s.id}</h1>
+      <div class="line"><span>الفتح</span><span>${fmtDateTime(s.opened_at)}</span></div>
+      <div class="line"><span>الإغلاق</span><span>${s.closed_at ? fmtDateTime(s.closed_at) : '—'}</span></div>
       <hr>
-      <div class="r-line"><span>بداية الصندوق</span><span>${money(s.opening_cash)}</span></div>
-      <div class="r-line"><span>مبيعات كاش</span><span>${money(s.cash_sales)}</span></div>
-      <div class="r-line"><span>مبيعات بطاقة</span><span>${money(s.card_sales)}</span></div>
-      <div class="r-line"><span>مصاريف من الصندوق</span><span>${money(s.cash_expenses)}</span></div>
+      <div class="line"><span>بداية الصندوق</span><span>${money(s.opening_cash)}</span></div>
+      <div class="line"><span>مبيعات كاش</span><span>${money(s.cash_sales)}</span></div>
+      <div class="line"><span>مبيعات بطاقة</span><span>${money(s.card_sales)}</span></div>
+      <div class="line"><span>مصاريف من الصندوق</span><span>${money(s.cash_expenses)}</span></div>
       <hr>
-      <div class="r-line"><span>المتوقع</span><span>${money(s.expected_cash)}</span></div>
-      <div class="r-line"><span>المعدود</span><span>${s.counted_cash != null ? money(s.counted_cash) : '—'}</span></div>
-      <div class="r-line" style="font-weight:bold"><span>الفرق</span><span>${s.difference != null ? money(s.difference) : '—'}</span></div>
+      <div class="line"><span>المتوقع</span><span>${money(s.expected_cash)}</span></div>
+      <div class="line"><span>المعدود</span><span>${s.counted_cash != null ? money(s.counted_cash) : '—'}</span></div>
+      <div class="line total"><span>الفرق</span><span>${s.difference != null ? money(s.difference) : '—'}</span></div>
       ${s.note ? html`<p>ملاحظة: ${s.note}</p>` : ''}
     </div>`);
   }

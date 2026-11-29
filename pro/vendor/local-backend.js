@@ -195,8 +195,9 @@
   function canWrite(table, op, ctx) {
     const r = ctx.role;
     switch (table) {
-      case 'categories': case 'menu_items': case 'cafe_tables': case 'offers': return r === 'manager';
-      case 'settings': case 'menu_style': return op === 'update' && r === 'manager';
+      case 'categories': case 'menu_items': case 'cafe_tables': case 'offers': return till(r);   // عروض الخصم: فحص إضافي لكل سطر
+      case 'settings': return op === 'update' && r === 'manager';
+      case 'menu_style': return op === 'update' && till(r);
       case 'employees': return (op === 'insert' || op === 'update') && r === 'manager';   // الموظف ما بينحذف: بينوقف
       case 'profiles': return (op === 'update' || op === 'delete') && r === 'manager';
       case 'events': return till(r);
@@ -204,6 +205,11 @@
     }
   }
   const denied = (table) => err(`permission denied for table ${table}`, '42501');
+  function cashierLimits(table, ctx, row) {
+    if (ctx.role === 'manager') return;
+    if (table === 'offers' && row.discount_type !== 'none') throw err('عروض الخصم لصاحب المحل فقط.', '42501');
+    if (table === 'menu_items' && row.stock_qty < 0) throw err('كمية غير صالحة.', '23514');
+  }
 
   // أعمدة محسوبة
   function decorate(table, row) {
@@ -423,6 +429,7 @@
           if (row.category_id != null) row.category_id = Number(row.category_id);
           if (row.item_id != null) row.item_id = Number(row.item_id);
           row.id = ++db.seq[T];
+          cashierLimits(T, ctx, row);
           validate(db, T, row, 'insert');
           db[T].push(row);
           changed.push(row);
@@ -435,6 +442,7 @@
           const next = Object.assign(clone(r), vals);
           if (T === 'menu_items' || T === 'settings') next.updated_at = nowISO();
           if (next.category_id != null) next.category_id = Number(next.category_id);
+          cashierLimits(T, ctx, r); cashierLimits(T, ctx, next);
           validate(db, T, next, 'update');
           Object.assign(r, next);
           changed.push(r);
@@ -443,8 +451,8 @@
       } else if (this.op === 'delete') {
         const victims = db[T].filter((r) => canRead(db, T, decorate(T, clone(r)), ctx)).filter((r) => match(decorate(T, clone(r))));
         victims.forEach((r) => {
+          cashierLimits(T, ctx, r);
           if (T === 'categories' && db.menu_items.some((m) => m.category_id === r.id)) throw err('foreign key violation', '23503');
-          if (T === 'cafe_tables' && db.orders.some((o) => o.table_id === r.id)) throw err('foreign key violation', '23503');
           if (T === 'profiles' && r.id === ctx.uid) throw denied(T);
         });
         victims.forEach((r) => {
@@ -454,6 +462,8 @@
             db.order_items.forEach((oi) => { if (oi.item_id === r.id) oi.item_id = null; });
           }
           if (T === 'categories') db.offers = db.offers.filter((o) => o.category_id !== r.id);
+          // الطلبات القديمة بتحتفظ برقم الطاولة، وبس بينفك الربط
+          if (T === 'cafe_tables') db.orders.forEach((o) => { if (o.table_id === r.id) o.table_id = null; });
           db[T] = db[T].filter((x) => x !== r);
           changed.push(r);
           events.push({ kind: 'pg', table: T, event: 'DELETE', old: { id: r.id } });
@@ -485,7 +495,9 @@
   }
   function cancelNow(db, ctx, o, events, reason, action) {
     // الجاهز والمسلّم والمدفوع ما بينلغى من أي حساب
-    need(!o.paid_at && !['ready', 'served', 'cancelled'].includes(o.status), 'ممنوع حذف أو إلغاء طلب صار جاهز أو اندفع.');
+    need(o.status !== 'cancelled', 'الطلب محذوف من قبل.');
+    // الجاهز والمسلّم والمدفوع: لصاحب المحل فقط
+    need(ctx.role === 'manager' || (!o.paid_at && !['ready', 'served'].includes(o.status)), 'ممنوع حذف أو إلغاء طلب صار جاهز أو اندفع.');
     const t = nowISO();
     Object.assign(o, { status: 'cancelled', cancelled_at: t, cancel_reason: reason, cancelled_by: ctx.uid, updated_by: ctx.uid });
     const back = {};
@@ -499,7 +511,7 @@
       if (wasOut && mi.track_stock) events.push(menuSignal('menu_items'));
     });
     events.push({ kind: 'pg', table: 'orders', event: 'UPDATE', new: clone(o) });
-    audit(db, ctx, action || 'إلغاء طلب', `طلب #${o.id} (${o.total})`, action ? '' : `السبب: ${reason}`);
+    audit(db, ctx, action || 'إلغاء طلب', `طلب #${o.id} (${o.total})`, `السبب: ${reason}`);
   }
   const needReason = (r) => { const v = String(r || '').trim(); need(v.length >= 3 && v.length <= 200, 'اكتب سبب الإلغاء (3 أحرف على الأقل).'); return v; };
 
@@ -615,7 +627,7 @@
   function shiftSummary(db, id) {
     const s = db.shifts.find((x) => x.id === (id ?? currentShift(db)));
     if (!s) return null;
-    const paid = db.orders.filter((o) => o.shift_id === s.id && o.paid_at);
+    const paid = db.orders.filter((o) => o.shift_id === s.id && o.paid_at && o.status !== 'cancelled');
     const cash = paid.filter((o) => o.payment_method === 'cash').reduce((a, o) => a + o.total, 0);
     const card = paid.filter((o) => o.payment_method === 'card').reduce((a, o) => a + o.total, 0);
     const exp = db.expenses.filter((e) => e.shift_id === s.id && e.from_drawer).reduce((a, e) => a + e.amount, 0);
@@ -864,11 +876,15 @@
       requireTill(ctx);
       const o = db.orders.find((x) => x.id === Number(p.p_order_id));
       need(o && o.status !== 'cancelled', 'الطلب غير موجود أو محذوف من قبل.');
-      need(!['ready', 'served'].includes(o.status), 'ممنوع حذف طلب صار جاهز ونزل بالجرد.');
-      need(!o.paid_at, 'ممنوع حذف طلب مدفوع.');
-      need(!o.printed_at, 'انطبعتله فاتورة: ما بينحذف. ابعت طلب إلغاء لصاحب المحل.');
+      let reason = 'حذف قبل الجاهزية وقبل طباعة الفاتورة', owner = ctx.role === 'manager';
+      if (owner) reason = needReason(p.p_reason);
+      else {
+        need(!['ready', 'served'].includes(o.status), 'ممنوع حذف طلب صار جاهز ونزل بالجرد.');
+        need(!o.paid_at, 'ممنوع حذف طلب مدفوع.');
+        need(!o.printed_at, 'انطبعتله فاتورة: ما بينحذف. ابعت طلب إلغاء لصاحب المحل.');
+      }
+      cancelNow(db, ctx, o, events, reason, owner ? `حذف طلب (${o.paid_at ? 'مدفوع' : 'غير مدفوع'})` : 'حذف طلب');
       o.deleted_at = nowISO();
-      cancelNow(db, ctx, o, events, 'حذف قبل الجاهزية وقبل طباعة الفاتورة', 'حذف طلب');
       db.cancel_requests.filter((r) => r.order_id === o.id && r.status === 'pending').forEach((r) => Object.assign(r, { status: 'approved', decided_by: ctx.uid, decided_at: nowISO() }));
       return null;
     },
@@ -891,7 +907,7 @@
       need(r && r.status === 'pending', 'هذا الطلب انحسم من قبل.');
       const o = db.orders.find((x) => x.id === r.order_id);
       const ok = !!p.p_approve;
-      if (ok) need(o && !o.paid_at && !['ready', 'served', 'cancelled'].includes(o.status), 'ما عاد ينلغى: الطلب صار جاهز أو اندفع. ارفض الطلب.');
+      if (ok) need(o && o.status !== 'cancelled', 'الطلب محذوف من قبل. ارفض طلب الإلغاء.');
       Object.assign(r, { status: ok ? 'approved' : 'rejected', decided_by: ctx.uid, decided_at: nowISO() });
       if (ok) cancelNow(db, ctx, o, events, r.reason);
       else audit(db, ctx, 'رفض إلغاء', `طلب #${r.order_id}`, `طلبه: ${r.requested_by_name}`);
@@ -903,7 +919,6 @@
       const e = db.expenses.find((x) => x.id === Number(p.p_id));
       need(e && !e.voided_at, 'المصروف غير موجود أو ملغى.');
       need(!db.salary_payments.some((x) => x.expense_id === e.id), 'هذا المصروف دفعة راتب: ألغيه من تبويب «الرواتب».');
-      need(!e.shift_id || (db.shifts.find((x) => x.id === e.shift_id) || {}).status === 'open', 'ورديته مسكّرة: ما بيتغيّر حساب وردية انجردت.');
       const reason = needReason(p.p_reason);
       audit(db, ctx, 'إلغاء مصروف', `${e.amount}`, `السبب: ${reason}`);
       Object.assign(e, { voided_at: nowISO(), voided_by: ctx.uid, void_reason: reason, original_amount: e.amount, amount: 0 });
@@ -937,7 +952,6 @@
       const reason = needReason(p.p_reason);
       const e = db.expenses.find((x) => x.id === row.expense_id);
       if (e) {
-        need(!e.shift_id || (db.shifts.find((x) => x.id === e.shift_id) || {}).status === 'open', 'انصرفت من وردية مسكّرة: سجّل خصم بدل الإلغاء.');
         Object.assign(e, { voided_at: nowISO(), voided_by: ctx.uid, void_reason: reason, original_amount: e.amount, amount: 0 });
       }
       Object.assign(row, { voided_at: nowISO(), void_reason: reason });
