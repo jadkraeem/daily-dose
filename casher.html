@@ -17,6 +17,7 @@
 <!-- استدعاء مكتبة Supabase والخطوط -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="qrcode.js"></script>
+<script src="tape-style.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
@@ -422,6 +423,27 @@ html, body { font-weight: 500; }
 .badge { font-weight: 600; }
 .input-group label { font-weight: 800; }
 .save-btn, .action-btn, .chip { font-weight: 800; }
+
+/* ===== مظهر شريط الإعلانات ===== */
+.tp-prev { overflow: hidden; padding: 34px 0; background: var(--cream); border: 1px solid #d8cbb8; border-radius: 16px; margin-bottom: 16px; }
+.tp-tape { transform: rotate(-1.5deg) scale(1.04); padding-block: 12px; overflow: hidden; background: #064e3b; }
+.tp-track { display: flex; gap: 40px; width: max-content; animation: tpMove var(--dur, 40s) linear infinite; }
+.tp-track span { font-weight: 800; font-size: 17px; white-space: nowrap; color: var(--tape-text, #f7f1e7); }
+.tp-track span::after { content: "✦"; margin-inline-start: 40px; color: var(--tape-star, #e0bd7c); }
+@keyframes tpMove { to { transform: translateX(50%); } }
+.tp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.tp-grid label { display: grid; gap: 6px; font-weight: 800; color: var(--green); }
+.tp-grid label span { display: flex; justify-content: space-between; align-items: center; }
+.tp-grid output { font-family: var(--mono); font-weight: 600; color: var(--text); direction: ltr; }
+.tp-grid input[type=range] { width: 100%; height: 34px; accent-color: var(--green); cursor: pointer; }
+.tp-label { display: block; margin: 16px 0 8px; font-weight: 800; color: var(--green); }
+.tp-colors { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tp-sw { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #d8cbb8; cursor: pointer; }
+.tp-sw.on { box-shadow: 0 0 0 3px var(--gold); }
+.tp-custom { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed var(--gold); border-radius: 30px; padding: 4px 14px 4px 6px; font-weight: 700; color: var(--green); cursor: pointer; }
+.tp-custom input { width: 38px; height: 38px; border: 0; background: none; padding: 0; cursor: pointer; }
+#tp-msg { min-height: 1.4em; margin-top: 10px; font-weight: 700; color: var(--green); }
+#tp-msg.bad { color: var(--danger); }
 </style>
 <meta name="robots" content="noindex">
 </head>
@@ -643,6 +665,22 @@ html, body { font-weight: 500; }
         <!-- 4. إدارة العروض الإعلانية (promotions) -->
         <div id="promos" class="section">
             <h2 class="section-title">إدارة العروض الإعلانية (البانر)</h2>
+            <div class="panel" id="tape-panel">
+                <h3>🎨 مظهر شريط الإعلانات والفعاليات بالمنيو</h3>
+                <div class="tp-prev" aria-hidden="true"><div class="tp-tape" id="tp-tape"><div class="tp-track" id="tp-track"></div></div></div>
+                <div class="tp-grid">
+                    <label for="tp-speed"><span>سرعة الحركة <output id="tp-speed-v"></output></span><input type="range" id="tp-speed" min="1" max="10" step="1"></label>
+                    <label for="tp-bright"><span>إضاءة اللون <output id="tp-bright-v"></output></span><input type="range" id="tp-bright" min="-30" max="30" step="5"></label>
+                    <label for="tp-glow"><span>التوهّج حول الشريط <output id="tp-glow-v"></output></span><input type="range" id="tp-glow" min="0" max="100" step="10"></label>
+                </div>
+                <span class="tp-label">لون الشريط</span>
+                <div class="tp-colors" id="tp-colors"></div>
+                <div class="actions-row" style="margin-top:16px">
+                    <button class="save-btn" id="tp-save" onclick="saveTapeStyle()">حفظ ونشر على المنيو</button>
+                    <button class="action-btn btn-print" style="flex:0 0 auto" onclick="resetTapeStyle()">رجّع الافتراضي</button>
+                </div>
+                <p id="tp-msg" role="status"></p>
+            </div>
             <div class="control-panel">
                 <div class="input-group">
                     <label>نص العرض الإعلاني الجديد:</label>
@@ -828,8 +866,8 @@ html, body { font-weight: 500; }
         if(tabId === 'orders') loadOrders();
         if(tabId === 'menu') loadMenu();
         if(tabId === 'tables') loadTables();
-        if(tabId === 'promos') loadPromos();
-        if(tabId === 'events') loadEvents();
+        if(tabId === 'promos') { loadPromos(); showTapePanel('promos'); }
+        if(tabId === 'events') { loadEvents(); showTapePanel('events'); }
         if(tabId === 'wifi') loadWifiSettings();
         if(tabId === 'reports') loadReports();
         if(tabId === 'jard') loadJard();
@@ -1300,16 +1338,22 @@ html, body { font-weight: 500; }
         if (!job) return;
         // رقم الطاولة والوقت نهرّبهما (قد يحتوي رقم الطاولة على نص من الزبون)؛ عناصر الطلب مُهرّبة مسبقاً أثناء بنائها
         const printWindow = window.open('', '_blank', 'width=300,height=500');
-        printWindow.document.write(`
+        printWindow.document.write(`<!DOCTYPE html>
             <html dir="rtl">
             <head>
                 <title>إيصال ديلي دوز</title>
                 <style>
-                    body { font-family: Tahoma, sans-serif; text-align: center; margin: 20px; color: black; }
+                    * { box-sizing: border-box; }
+                    body { font-family: Tahoma, sans-serif; text-align: center; width: 72mm; margin: 0 auto; padding: 2mm 0 4mm; color: black; display: flow-root; overflow-wrap: anywhere; }
                     h2 { margin: 5px 0; font-size: 24px; }
                     .table-num { font-size: 20px; font-weight: bold; margin: 10px 0; border-bottom: 1px dashed black; padding-bottom: 10px;}
                     .items { text-align: right; margin: 15px 0; font-size: 16px; line-height: 1.6; }
                     .footer { margin-top: 20px; font-size: 14px; border-top: 1px dashed black; padding-top: 10px;}
+                    /* معيار الطباعة المعتمد: طابعة حرارية 80mm */
+                    @media print {
+                      @page { size: 80mm auto; margin: 0mm; }
+                      body { width: 72mm; margin: 0 auto; }
+                    }
                 </style>
             </head>
             <body>
@@ -1322,6 +1366,13 @@ html, body { font-weight: 500; }
         `);
         printWindow.document.close();
         printWindow.focus();
+        // المتصفح بيتجاهل «80mm auto»، فمنحسب طول الإيصال ومنحدد قياس الصفحة بالضبط: 80mm × الطول
+        const doc = printWindow.document;
+        const bottomPx = doc.querySelector('.footer').getBoundingClientRect().bottom;   // آخر عنصر بالإيصال
+        const heightMm = Math.max(81, Math.ceil(bottomPx * 25.4 / 96) + 6);
+        const page = doc.createElement('style');
+        page.textContent = '@media print { @page { size: 80mm ' + heightMm + 'mm; margin: 0mm; } }';
+        doc.head.appendChild(page);
         setTimeout(() => { printWindow.print(); printWindow.close(); }, 500);
     };
 
@@ -1537,6 +1588,67 @@ html, body { font-weight: 500; }
         await db.from('tables').delete().eq('id', id);
         loadTables();
     };
+
+    /* ================= مظهر شريط الإعلانات ================= */
+    let tpState = DDTape.DEFAULT, tpReady = false;
+    const tp = (id) => document.getElementById(id);
+    function tpMsg(text, bad) { tp('tp-msg').textContent = text; tp('tp-msg').classList.toggle('bad', !!bad); }
+    function tpDraw() {
+        const s = tpState = DDTape.clean(tpState);
+        tp('tp-speed').value = s.tape_speed; tp('tp-bright').value = s.tape_bright; tp('tp-glow').value = s.tape_glow;
+        tp('tp-speed-v').textContent = s.tape_speed + ' / 10';
+        tp('tp-bright-v').textContent = (s.tape_bright > 0 ? '+' : '') + s.tape_bright;
+        tp('tp-glow-v').textContent = s.tape_glow + '%';
+        tp('tp-colors').querySelectorAll('.tp-sw').forEach(b => { const on = b.dataset.c === s.tape_color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+        tp('tp-custom').value = s.tape_color;
+        DDTape.apply(tp('tp-tape'), tp('tp-track'), s);
+    }
+    function tpBuild() {
+        if (tpReady) return; tpReady = true;
+        const box = tp('tp-colors');
+        DDTape.PRESETS.forEach(([name, color]) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'tp-sw'; b.dataset.c = color; b.style.background = color; b.title = name; b.setAttribute('aria-label', name);
+            b.addEventListener('click', () => { tpState = { ...tpState, tape_color: color }; tpDraw(); tpMsg('اضغط «حفظ ونشر» ليظهر على المنيو.'); });
+            box.appendChild(b);
+        });
+        const lab = document.createElement('label'); lab.className = 'tp-custom';
+        const inp = document.createElement('input'); inp.type = 'color'; inp.id = 'tp-custom';
+        lab.append(inp, 'لون من اختيارك'); box.appendChild(lab);
+        inp.addEventListener('input', () => { tpState = { ...tpState, tape_color: inp.value }; tpDraw(); tpMsg('اضغط «حفظ ونشر» ليظهر على المنيو.'); });
+        [['tp-speed', 'tape_speed'], ['tp-bright', 'tape_bright'], ['tp-glow', 'tape_glow']].forEach(([id, key]) =>
+            tp(id).addEventListener('input', () => { tpState = { ...tpState, [key]: Number(tp(id).value) }; tpDraw(); tpMsg('اضغط «حفظ ونشر» ليظهر على المنيو.'); }));
+    }
+    // لوحة المظهر بتظهر تحت عنوان القسم المفتوح (العروض أو الفعاليات)
+    function showTapePanel(section) {
+        const title = document.querySelector('#' + section + ' .section-title');
+        title.after(tp('tape-panel'));
+        loadTapeStyle();
+    }
+    async function loadTapeStyle() {
+        tpBuild();
+        const db = getDB();
+        // معاينة بنفس نصوص الإعلانات الفعالة
+        const { data: promos } = await db.from('promotions').select('title').eq('restaurant_id', restaurantId).eq('is_active', true);
+        const { data: evs } = await db.from('events').select('event_title, description, event_date').eq('restaurant_id', restaurantId).order('event_date', { ascending: false });
+        const words = (promos || []).map(p => p.title).concat((evs || []).map(e => e.event_title + (e.description || e.event_date ? ' · ' + (e.description || e.event_date) : ''))).filter(Boolean);
+        let loop = words.length ? words.slice() : ['Daily Dose', 'CAFE & MORE', 'أكثر من مجرد قهوة'];
+        while (loop.length < 6) loop = loop.concat(loop);
+        tp('tp-track').replaceChildren(...loop.concat(loop).map(t => { const s = document.createElement('span'); s.textContent = t; return s; }));
+        const { data, error } = await db.from('menu_style').select('tape_speed, tape_color, tape_bright, tape_glow').eq('restaurant_id', restaurantId).maybeSingle();
+        if (error) { tpDraw(); tp('tp-save').disabled = true; return tpMsg('لسا ما تفعّل الحفظ: لازم تشغّل أمر القاعدة (dd_0004) مرة وحدة.', true); }
+        tp('tp-save').disabled = false; tpState = DDTape.clean(data); tpDraw(); tpMsg('');
+    }
+    window.saveTapeStyle = async function() {
+        const btn = tp('tp-save'); btn.disabled = true; tpMsg('عم نحفظ…');
+        const { data, error } = await getDB().from('menu_style')
+            .upsert({ restaurant_id: restaurantId, ...DDTape.clean(tpState), updated_at: new Date().toISOString() }, { onConflict: 'restaurant_id' })
+            .select('restaurant_id');
+        btn.disabled = false;
+        if (error || !data || !data.length) return tpMsg('ما انحفظ. تأكد إنك داخل بحساب موظف وجرّب مرة تانية.', true);
+        tpMsg('✓ انحفظ، وبيظهر على المنيو خلال ثواني.');
+    };
+    window.resetTapeStyle = function() { tpState = DDTape.DEFAULT; tpDraw(); tpMsg('رجع الافتراضي بالمعاينة. اضغط «حفظ ونشر» لتأكيده.'); };
 
     /* ================= 4. إدارة العروض ================= */
     async function loadPromos() {

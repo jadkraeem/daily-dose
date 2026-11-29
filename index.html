@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Daily Dose">
 <script src="pwa.js" defer></script>
+<script src="tape-style.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -81,11 +82,11 @@ a { color: inherit; }
 .infobar div:last-child { border: 0; }
 
 /* اللاصق المايل: العروض والفعاليات */
-.tape-wrap { overflow: hidden; padding: 28px 0; background: var(--cream); }
+.tape-wrap { overflow: hidden; padding: 38px 0; background: var(--cream); }
 .tape { background: var(--green); transform: rotate(-1.5deg) scale(1.04); padding-block: 14px; overflow: hidden; }
 .tape-track { display: flex; gap: 40px; width: max-content; animation: tape var(--dur, 40s) linear infinite; }
-.tape-track span { font: 800 clamp(16px, 2vw, 20px) var(--head); color: var(--cream); white-space: nowrap; }
-.tape-track span::after { content: "✦"; margin-inline-start: 40px; color: var(--gold); }
+.tape-track span { font: 800 clamp(16px, 2vw, 20px) var(--head); color: var(--tape-text, var(--cream)); white-space: nowrap; }
+.tape-track span::after { content: "✦"; margin-inline-start: 40px; color: var(--tape-star, var(--gold)); }
 @keyframes tape { to { transform: translateX(50%); } }
 
 /* تبويبات الأقسام */
@@ -521,8 +522,17 @@ footer .copy { font: 400 11.5px var(--mono); opacity: .55; }
   function renderTape(words) {
     let loop = words.slice(); while (loop.length < 8) loop = loop.concat(words);
     $('tape').replaceChildren(...loop.concat(loop).map((t) => h('span', { text: t })));
-    const chars = loop.reduce((n, t) => n + t.length, 0);
-    $('tape').style.setProperty('--dur', Math.max(30, Math.round(chars * 0.22)) + 's');
+    DDTape.speed($('tape'), tapeStyle.tape_speed);
+  }
+
+  // مظهر الشريط من الكاشير: السرعة واللون والإضاءة (إذا الجدول لسا ما انعمل منضل على الافتراضي)
+  let tapeStyle = DDTape.DEFAULT, styleSig = '';
+  async function loadTapeStyle() {
+    const { data, error } = await dbClient.from('menu_style').select('tape_speed, tape_color, tape_bright, tape_glow').eq('restaurant_id', restaurantId).maybeSingle();
+    if (error) return;
+    const next = DDTape.clean(data), sig = JSON.stringify(next); if (sig === styleSig) return;
+    styleSig = sig; tapeStyle = next;
+    DDTape.apply($('tape').parentElement, $('tape'), tapeStyle);
   }
   let tapeSig = '';
   async function loadTape() {
@@ -613,16 +623,22 @@ footer .copy { font: 400 11.5px var(--mono); opacity: .55; }
       const { data: ok } = await dbClient.rpc('check_access', { p_restaurant: restaurantId });
       if (ok === false) { $('access-denied').classList.add('on'); return; }
     } catch (e) { /* إذا فشل الفحص بيضل المنيو مفتوح، والسيرفر بيرفض الطلب من برّا */ }
-    const refresh = () => { loadMenu().catch(() => {}); loadTape().catch(() => {}); };
+    const refresh = () => { loadMenu().catch(() => {}); loadTape().catch(() => {}); loadTapeStyle().catch(() => {}); };
     // أول تحميل. إذا فشل منكمّل التحديث لحتى يرجع النت
     try { await loadMenu(); }
     catch (e) { if ($('menuState')) $('menuState').textContent = 'ما قدرنا نحمّل المنيو. تأكد من الإنترنت وحدّث الصفحة.'; }
     loadTape().catch(() => {});
+    loadTapeStyle().catch(() => {});
+    document.fonts && document.fonts.ready.then(() => DDTape.speed($('tape'), tapeStyle.tape_speed));
 
     // 1) لحظي: أي تعديل من الكاشير (سعر، «نفد»، صنف جديد، إعلان، فعالية) بيوصل فورًا
-    let live = null, retry;
+    let live = null, retry, styleLive = null;
     function subscribeLive() {
       if (live) dbClient.removeChannel(live);
+      if (styleLive) dbClient.removeChannel(styleLive);
+      styleLive = dbClient.channel('menu_style_' + Date.now())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_style' }, () => loadTapeStyle().catch(() => {}))
+        .subscribe();
       live = dbClient.channel('menu_live_' + Date.now())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => loadMenu().catch(() => {}))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, () => loadMenu().catch(() => {}))
