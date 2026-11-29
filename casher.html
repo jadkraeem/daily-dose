@@ -424,6 +424,8 @@ html, body { font-weight: 500; }
 .input-group label { font-weight: 800; }
 .save-btn, .action-btn, .chip { font-weight: 800; }
 
+.edit-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--white); border: 2px solid var(--warning); border-radius: 16px; padding: 12px 18px; margin-bottom: 14px; font-weight: 800; color: var(--green); }
+.edit-bar[hidden] { display: none; }
 /* ===== مظهر شريط الإعلانات ===== */
 .tp-prev { overflow: hidden; padding: 34px 0; background: var(--cream); border: 1px solid #d8cbb8; border-radius: 16px; margin-bottom: 16px; }
 .tp-tape { transform: rotate(-1.5deg) scale(1.04); padding-block: 12px; overflow: hidden; background: #064e3b; }
@@ -611,6 +613,10 @@ html, body { font-weight: 500; }
 
         <div id="menu" class="section">
             <h2 class="section-title">إضافة / تعديل عنصر في المنيو</h2>
+            <div class="edit-bar" id="edit-bar" role="status" hidden>
+                <span>✏️ عم تعدّل: <strong id="edit-name"></strong></span>
+                <button type="button" class="action-btn btn-print" style="flex:0 0 auto" onclick="cancelMenuEdit()">إلغاء التعديل</button>
+            </div>
             <div class="control-panel">
                 <div class="input-group">
                     <label>اسم الصنف:</label>
@@ -1386,6 +1392,7 @@ html, body { font-weight: 500; }
         const selectEl = document.getElementById('item-category-select');
         const filterEl = document.getElementById('menu-category-filter');
         
+        const keepSelect = selectEl.value, keepFilter = filterEl.value;
         selectEl.innerHTML = '<option value="">-- اختر القسم --</option>';
         filterEl.innerHTML = '<option value="all">كل الأقسام</option>';
 
@@ -1396,18 +1403,24 @@ html, body { font-weight: 500; }
                 filterEl.innerHTML += `<option value="${c.id}">${esc(c.name)}</option>`;
             });
         }
+        if (categoriesMap[keepSelect]) selectEl.value = keepSelect;
+        if (categoriesMap[keepFilter]) filterEl.value = keepFilter;
     }
 
     async function loadMenu() {
         const db = getDB();
-        document.getElementById('menu-container').innerHTML = 'جاري جلب عناصر المنيو...';
+        const box = document.getElementById('menu-container');
+        if (!cachedProducts.length) box.innerHTML = 'جاري جلب عناصر المنيو...';
         await loadCategories();
 
         const { data: items, error } = await db.from('products').select('*').eq('restaurant_id', restaurantId);
         if (error) return console.error('Error loading products:', error);
 
-        cachedProducts = items || [];
+        // ترتيب ثابت (القسم ثم الاسم): بدونه البطاقات بتتبدّل أماكنها بعد كل تعديل
+        cachedProducts = (items || []).sort((a, b) => String(categoriesMap[a.category_id] || '').localeCompare(String(categoriesMap[b.category_id] || ''), 'ar') || String(a.name).localeCompare(String(b.name), 'ar') || String(a.id).localeCompare(String(b.id)));
+        const scroller = document.querySelector('.main-content'), top = scroller.scrollTop;
         renderFilteredProducts();
+        scroller.scrollTop = top;
     }
 
     window.renderFilteredProducts = function() {
@@ -1461,8 +1474,30 @@ html, body { font-weight: 500; }
         btn.innerHTML = '💾 حفظ التعديلات';
         btn.style.background = 'var(--warning)';
         
-        window.scrollTo({ top: 0, behavior: 'smooth' }); // تمرير للأعلى
+        document.getElementById('edit-name').textContent = item.name || '';
+        document.getElementById('edit-bar').hidden = false;
+        document.querySelector('.main-content').scrollTop = 0;   // دغري للفورم (التمرير الناعم كان يوقف بنص الطريق عالموبايل)
     };
+
+    function resetMenuForm() {
+        ['item-name', 'item-price', 'item-image'].forEach(f => { document.getElementById(f).value = ''; });
+        document.getElementById('item-category-select').value = '';
+        document.getElementById('edit-bar').hidden = true;
+        currentEditProductId = null;
+        const btn = document.getElementById('save-menu-btn');
+        btn.innerHTML = '+ إضافة للمنيو';
+        btn.style.background = 'var(--gold)';
+    }
+    window.cancelMenuEdit = resetMenuForm;
+
+    // كل كتابة لازم ترجع السطر المتأثر، وإلا منخبّر الكاشير إنو ما انحفظ (بدل ما يفشل بصمت)
+    function writeFailed(res, what) {
+        if (!res.error && res.data && res.data.length) return false;
+        if (res.error && res.error.code === '23503') alert('ما انحذف: هالصنف مرتبط بطلبات سابقة. اضغط «إيقاف» ليختفي من الطلب، أو شغّل أمر تحديث القاعدة (dd_0005).');
+        else if (res.error) alert(what + ' ما تم: ' + res.error.message);
+        else alert(what + ' ما تم. سجّل خروج وادخل من جديد بحساب الإدارة، وجرّب مرة تانية.');
+        return true;
+    }
 
     window.addOrUpdateMenuItem = async function() {
         const name = document.getElementById('item-name').value.trim();
@@ -1473,52 +1508,37 @@ html, body { font-weight: 500; }
         if(!name || !category_id || !price) return alert('يرجى إدخال اسم الصنف، اختيار القسم، والسعر!');
 
         const db = getDB();
-        const payload = {
-            restaurant_id: restaurantId,
-            category_id,
-            name,
-            price: Number(price),
-            is_available: true
-        };
-        if (image_url) payload.image_url = image_url;
+        const payload = { restaurant_id: restaurantId, category_id, name, price: Number(price) };
+        if (!(payload.price >= 0)) return alert('السعر لازم يكون رقم.');
 
-        let errorObj;
-        
+        let res;
         if (currentEditProductId) {
-            // عملية تعديل
-            const { error } = await db.from('products').update(payload).eq('id', currentEditProductId);
-            errorObj = error;
+            // عملية تعديل: حالة «نفد» بتضل متل ما هي، ومسح رابط الصورة بيشيلها
+            payload.image_url = image_url || null;
+            res = await db.from('products').update(payload).eq('id', currentEditProductId).select('id');
         } else {
             // عملية إضافة جديدة
-            const { error } = await db.from('products').insert([payload]);
-            errorObj = error;
+            payload.is_available = true;
+            if (image_url) payload.image_url = image_url;
+            res = await db.from('products').insert([payload]).select('id');
         }
-
-        if(errorObj) return alert('حدث خطأ: ' + errorObj.message);
-
-        // إعادة تفريغ الحقول وإرجاع الزر لوضعه الطبيعي
-        document.getElementById('item-name').value = '';
-        document.getElementById('item-price').value = '';
-        document.getElementById('item-image').value = '';
-        currentEditProductId = null;
-        
-        const btn = document.getElementById('save-menu-btn');
-        btn.innerHTML = '+ إضافة للمنيو';
-        btn.style.background = 'var(--gold)';
-        
+        if (writeFailed(res, 'الحفظ')) return;
+        resetMenuForm();
         loadMenu();
     };
 
     window.toggleItemAvailability = async function(id, currentStatus) {
-        const db = getDB();
-        await db.from('products').update({ is_available: !currentStatus }).eq('id', id);
+        const res = await getDB().from('products').update({ is_available: !currentStatus }).eq('id', id).select('id');
+        if (writeFailed(res, 'تغيير الحالة')) return;
         loadMenu();
     };
 
     window.deleteMenuItem = async function(id) {
-        if(!confirm('هل أنت متأكد من حذف هذا الصنف من المنيو؟')) return;
-        const db = getDB();
-        await db.from('products').delete().eq('id', id);
+        const item = cachedProducts.find(p => p.id === id);
+        if(!confirm('حذف «' + (item ? item.name : 'هذا الصنف') + '» من المنيو؟')) return;
+        const res = await getDB().from('products').delete().eq('id', id).select('id');
+        if (writeFailed(res, 'الحذف')) return;
+        if (currentEditProductId === id) resetMenuForm();
         loadMenu();
     };
 
