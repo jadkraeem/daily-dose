@@ -1,6 +1,7 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
+import { DB_SCHEMA } from '../config.js';
 import {
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl,
@@ -213,7 +214,7 @@ staffGate({
     });
 
     if (ctx.isManager) {
-      sb.channel('cancel-alerts').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cancel_requests' }, (p) => {
+      sb.channel('cancel-alerts').on('postgres_changes', { event: 'INSERT', schema: DB_SCHEMA, table: 'cancel_requests' }, (p) => {
         beep(2); toast(`طلب حذف للطلب #${p.new.order_id}: وافق أو ارفض من «الطلبات الواردة»`, 'error', 7000);
       }).subscribe();
     }

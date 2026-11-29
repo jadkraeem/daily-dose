@@ -1,0 +1,19 @@
+{
+  "id": "./kitchen.html",
+  "name": "Daily Dose — المطبخ",
+  "short_name": "جديد · مطبخ Daily Dose",
+  "description": "نظام Daily Dose للمقاهي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./kitchen.html",
+  "scope": "./kitchen.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#032e24",
+  "theme_color": "#032e24",
+  "icons": [
+    { "src": "icons/kitchen-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/kitchen-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/kitchen-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

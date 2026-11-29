@@ -8,6 +8,7 @@ const MAX_Q = 1000;      // نفس الحد المفروض في الـ Worker
 const MAX_HISTORY = 10;  // آخر 10 رسائل فقط تُرسل
 
 export function mountAssistant(profile) {
+  if (!AI_WORKER_URL) return;   // المساعد مو مفعّل لهالمحل
   const history = [];
 
   const fab = document.createElement('button');

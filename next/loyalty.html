@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://zvwhiqjmydyyswwqmcwy.supabase.co wss://zvwhiqjmydyyswwqmcwy.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>بطاقة الولاء | Daily Dose</title>
+<link rel="manifest" href="app-loyalty.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="theme-color" content="#032e24">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بطاقة Daily Dose">
+<script src="js/pwa.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="css/loyalty.css">
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode-global.js"></script>
+<script type="module" src="js/loyalty.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="./">← المنيو</a>
+    <div class="logo">Daily Dose<small>CAFE &amp; MORE</small></div>
+  </div>
+
+  <div id="loading" class="panel" style="text-align:center;color:var(--green);font-weight:700">جاري التحميل…</div>
+
+  <!-- الانضمام -->
+  <form id="join" class="panel hidden" novalidate>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab on" data-mode="new" aria-selected="true">✨ بطاقة جديدة</button>
+      <button type="button" role="tab" class="tab" data-mode="have" aria-selected="false">🔑 عندي بطاقة</button>
+    </div>
+    <h1 id="join-title">🎁 بطاقة الولاء</h1>
+    <p class="lead" id="join-lead">اجمع الأختام مع كل طلب، وخود هديتك.</p>
+    <div class="perks" id="perks">
+      <div>☕ ختم مع كل طلب</div>
+      <div>🎁 كمّل الأختام وخود هديتك مجاناً</div>
+      <div>📲 البطاقة على جوالك، بلا ورق</div>
+    </div>
+    <label>اسمك<input name="name" required maxlength="60" autocomplete="name" placeholder="مثلاً: أحمد"></label>
+    <label>رقم جوالك<input name="phone" required inputmode="tel" autocomplete="tel" dir="ltr" placeholder="09xx xxx xxx"></label>
+    <p class="err" id="join-err" role="alert"></p>
+    <button class="btn" type="submit" id="join-btn">افتح بطاقتي</button>
+    <p class="note" id="join-note">رقمك ما بيشوفه إلا الكاشير، وبتستعمله مع اسمك لترجّع بطاقتك إذا غيّرت جوالك.</p>
+  </form>
+
+  <!-- البطاقة -->
+  <div id="view" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <div class="logo">Daily Dose<small>CAFE &amp; MORE</small></div>
+        <div class="hello">أهلاً<b id="c-name"></b></div>
+      </div>
+      <div class="stamps" id="stamps"></div>
+      <div class="progress-text" id="progress"></div>
+      <div class="reward-ready hidden" id="reward-ready"></div>
+      <p class="cafe-note" id="c-note" hidden></p>
+      <div class="meta"><span id="c-redeemed"></span><span>بطاقة الولاء</span></div>
+    </div>
+    <div class="qr-box">
+      <h2>اعرض البطاقة للكاشير</h2>
+      <p>مع كل طلب، الكاشير بيمسح الرمز وبيضيفلك ختم</p>
+      <div class="qr" id="qr"></div>
+      <div class="code" id="c-code"></div>
+    </div>
+    <!-- حتى يلاقي الزبون بطاقته بسهولة: صورة بمعرض الصور + أيقونة على الشاشة -->
+    <button type="button" class="btn save-img" id="save-img">🖼️ احفظ البطاقة كصورة بجوالك</button>
+    <p class="save-note">الصورة فيها رمز الـ QR: بتفتحها من معرض الصور وبتعرضها للكاشير حتى بلا إنترنت</p>
+    <details class="howto" id="howto">
+      <summary>📲 حط بطاقتك على شاشة جوالك متل التطبيق</summary>
+      <div class="howto-body">
+        <p><b>آيفون (Safari):</b> اكبس زر المشاركة <span class="key">⬆️</span> تحت ← «إضافة إلى الشاشة الرئيسية» ← «إضافة».</p>
+        <p><b>أندرويد (Chrome):</b> اكبس <span class="key">⋮</span> فوق ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p>
+        <p>بتطلعلك أيقونة Daily Dose، بتكبسها بتفتح بطاقتك فوراً.</p>
+      </div>
+    </details>
+    <p class="renew">🔄 بعد ما تاخد هديتك، البطاقة بتبلّش من جديد لحالها</p>
+    <button type="button" class="other" id="other">👤 مو بطاقتك؟ افتح بطاقة لشخص تاني</button>
+  </div>
+</div>
+
+</body>
+</html>

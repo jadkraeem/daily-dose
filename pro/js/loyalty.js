@@ -1,13 +1,16 @@
 // بطاقة الولاء (الأختام)
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js';
 (function () {
   'use strict';
-  var STORE = 'ddpro-loyalty-code';
+  var STORE = LOYALTY_STORE;
   var CODE_RE = /^[A-HJ-NP-Z2-9]{10}$/;
   var $ = function (id) { return document.getElementById(id); };
   var cup = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 8h11v5a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V8z" stroke="#c9a45c" stroke-width="1.6"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" stroke="#c9a45c" stroke-width="1.6"/><ellipse cx="10.5" cy="20.5" rx="6.5" ry="1" fill="#c9a45c"/></svg>';
   var gift = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13" stroke="#c9a45c" stroke-width="1.6"/><path d="M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0" stroke="#c9a45c" stroke-width="1.6"/></svg>';
 
-  var client = window.supabase.createClient();   // عند ربط القاعدة الحقيقية: الرابط والمفتاح العام من js/config.js
+  var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-card' }
+  });
   function rpc(name, body) {
     return client.rpc(name, body).then(function (r) { if (r.error) throw new Error(r.error.message); return r.data; });
   }

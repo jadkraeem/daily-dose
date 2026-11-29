@@ -19,7 +19,7 @@ export function mount(el, ctx) {
   panel.className = 'panel';
   panel.noValidate = true;
   setHTML(panel, html`<div class="field"><label for="of-new">نص العرض الإعلاني الجديد</label>
-      <input class="input" id="of-new" name="title" maxlength="80" placeholder="مثال: خصم 20% على الموهيتو اليوم!"></div>
+      <input class="input" id="of-new" name="title" maxlength="200" placeholder="مثال: خصم 20% على الموهيتو اليوم!"></div>
     <button class="btn btn-add" type="submit">نشر العرض الجديد</button><p class="form-error" role="alert"></p>`);
   el.append(tape, panel, body);
   mountTapePanel(tape);
@@ -68,7 +68,7 @@ export function mount(el, ctx) {
 
   function editNotice(o) {
     const m = openModal('تعديل الإعلان', html`<form novalidate><div class="field"><label for="of-edit">نص الإعلان</label>
-      <input class="input" id="of-edit" name="title" maxlength="80" value="${o.title}"></div><p class="form-error" role="alert"></p>
+      <input class="input" id="of-edit" name="title" maxlength="200" value="${o.title}"></div><p class="form-error" role="alert"></p>
       <button class="btn btn-gold" type="submit">حفظ</button></form>`);
     const f = $('form', m.body);
     f.addEventListener('submit', async (e) => {
@@ -98,7 +98,7 @@ export function mount(el, ctx) {
     const m = openModal(o ? 'تعديل العرض' : 'عرض جديد', html`
       <form novalidate>
         <div class="field"><label for="of-title">عنوان العرض</label>
-          <input class="input" id="of-title" name="title" maxlength="80" required value="${o?.title ?? ''}"></div>
+          <input class="input" id="of-title" name="title" maxlength="200" required value="${o?.title ?? ''}"></div>
         <div class="field"><label for="of-desc">وصف (اختياري)</label>
           <input class="input" id="of-desc" name="description" maxlength="300" value="${o?.description ?? ''}"></div>
         <div class="grid-2">

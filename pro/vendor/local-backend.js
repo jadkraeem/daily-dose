@@ -318,7 +318,7 @@
       if (db.cafe_tables.some((t) => t.number === Number(row.number) && t.id !== row.id)) throw err('duplicate key value', '23505');
     }
     if (table === 'offers') {
-      if (txt(row.title, 80, true)) throw bad();
+      if (txt(row.title, 200, true)) throw bad();
       if (row.item_id && row.category_id) throw bad();
       if (row.discount_type === 'percent' && !(row.discount_value > 0 && row.discount_value <= 100)) throw bad();
       if (row.discount_type === 'fixed' && !(row.discount_value > 0)) throw bad();

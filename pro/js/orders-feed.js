@@ -4,6 +4,7 @@
 //   mode 'till'   : كل طلب لم يُغلق بعد = غير مُسلَّم، أو مُسلَّم وغير مدفوع
 //   بدون حدّ زمني: الطلب المعلّق يبقى ظاهراً حتى يُغلق مهما طال.
 // =========================================================
+import { DB_SCHEMA } from './config.js';
 import { sb } from './common.js';
 
 export const ORDER_SELECT = 'id, table_number, order_type, created_by, status, subtotal, discount, service, tax, total, created_at, started_at, ready_at, served_at, cancelled_at, printed_at, deleted_at, paid_at, payment_method, amount_received, change_due, order_items(id, item_name, qty, note, unit_price, unit_discount, line_total)';
@@ -47,8 +48,8 @@ export function startOrdersFeed({ mode = 'till', onChange, onConn, onError }) {
   }
 
   const channel = sb.channel(`orders-feed-${mode}-${Math.random().toString(36).slice(2, 8)}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, (p) => fetchOne(p.new.id))
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, (p) => {
+    .on('postgres_changes', { event: 'INSERT', schema: DB_SCHEMA, table: 'orders' }, (p) => fetchOne(p.new.id))
+    .on('postgres_changes', { event: 'UPDATE', schema: DB_SCHEMA, table: 'orders' }, (p) => {
       const cur = orders.get(p.new.id);
       const next = cur ? { ...cur, ...p.new } : null;
       if (next && !isOpen(next)) { orders.delete(p.new.id); emit(); }

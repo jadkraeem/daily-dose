@@ -1,7 +1,9 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js';
 
-const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
+});
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('en-US');
@@ -265,7 +267,7 @@ async function loadTape() {
 async function loadLoyalty() {
   const rc = $('loyRc');
   let c = null, code = null;
-  try { code = localStorage.getItem('ddpro-loyalty-code'); } catch (e) { /* تخزين محجوب */ }
+  try { code = localStorage.getItem(LOYALTY_STORE); } catch (e) { /* تخزين محجوب */ }
   if (code && /^[A-HJ-NP-Z2-9]{10}$/.test(code)) { try { const r = await dbClient.rpc('loyalty_card', { p_code: code }); c = r.data; } catch (e) { c = null; } }
   const needed = c ? c.needed : 8, have = c ? Math.min(c.stamps, c.needed) : 3, ready = c && c.stamps >= c.needed;
   const stamps = h('div', { class: 'rc-stamps' }); for (let i = 0; i < Math.min(needed, 15); i++) stamps.append(h('i', { class: i < have ? 'on' : '', text: i < have ? '☕' : '' }));

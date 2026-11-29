@@ -1,4 +1,5 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
+import { DB_SCHEMA } from '../config.js';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
   withBusy, errMsg, confirmDialog, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
@@ -237,6 +238,6 @@ export function mount(el, ctx) {
   render();
   loadRequests();
   const live = sb.channel('cancel-requests')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'cancel_requests' }, () => loadRequests()).subscribe();
+    .on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'cancel_requests' }, () => loadRequests()).subscribe();
   return () => { ctx.ordersListeners.delete(onOrders); clearInterval(timer); sb.removeChannel(live); };
 }
