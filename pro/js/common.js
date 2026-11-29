@@ -53,7 +53,8 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 // ---------------------------------------------------------
 let currency = 'ل.س';
 export const setCurrency = (c) => { if (c) currency = c; };
-export const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
+// علامة اتجاه قبل الرقم السالب، حتى تضل إشارة الناقص بمكانها بالنص العربي
+export const fmtNum = (n) => (Number(n) < 0 ? '‎' : '') + Number(n || 0).toLocaleString('en-US');
 export const money = (n) => `${fmtNum(n)} ${currency}`;
 
 export function fmtTime(ts) {

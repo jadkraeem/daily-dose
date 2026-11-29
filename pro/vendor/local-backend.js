@@ -188,7 +188,7 @@
       case 'profiles': return row.id === ctx.uid || r === 'manager';
       case 'shifts': case 'expenses': case 'loyalty_cards': case 'loyalty_settings': case 'loyalty_events': case 'cancel_requests': return till(r);
       case 'employees': case 'salary_payments': case 'audit_log': return r === 'manager';
-      case 'stock_movements': return r === 'manager';
+      case 'stock_movements': return till(r);
       default: return isStaff(r);
     }
   }
@@ -429,6 +429,7 @@
           if (row.category_id != null) row.category_id = Number(row.category_id);
           if (row.item_id != null) row.item_id = Number(row.item_id);
           row.id = ++db.seq[T];
+          if (T === 'menu_items') row.stock_qty = 0;
           cashierLimits(T, ctx, row);
           validate(db, T, row, 'insert');
           db[T].push(row);
@@ -437,12 +438,13 @@
         });
       } else if (this.op === 'update') {
         const vals = clone(this.vals);
-        delete vals.id; delete vals.sold_out;
+        delete vals.id; delete vals.sold_out; delete vals.stock_qty;   // الكمية بتتغيّر بس عبر adjust_stock
         db[T].filter((r) => canRead(db, T, decorate(T, clone(r)), ctx)).filter((r) => match(decorate(T, clone(r)))).forEach((r) => {
           const next = Object.assign(clone(r), vals);
           if (T === 'menu_items' || T === 'settings') next.updated_at = nowISO();
           if (next.category_id != null) next.category_id = Number(next.category_id);
           cashierLimits(T, ctx, r); cashierLimits(T, ctx, next);
+          if (T === 'menu_items' && ctx.role !== 'manager' && r.track_stock && !next.track_stock) throw err('إيقاف تتبّع المخزون لصاحب المحل فقط.', '42501');
           validate(db, T, next, 'update');
           Object.assign(r, next);
           changed.push(r);
@@ -487,7 +489,7 @@
   const currentShift = (db) => (db.shifts.find((s) => s.status === 'open') || {}).id || null;
 
   const TABLE_LABELS = { menu_items: 'صنف', categories: 'قسم', cafe_tables: 'طاولة', offers: 'عرض', events: 'فعالية', settings: 'الإعدادات', profiles: 'حساب موظف', employees: 'موظف', menu_style: 'مظهر الشريط' };
-  const FIELD_LABELS = { price: 'السعر', name: 'الاسم', available: 'متوفر', active: 'فعّال', role: 'الدور', salary: 'الراتب', pay_day: 'يوم القبض', discount_value: 'الخصم', tax_percent: 'الضريبة', service_percent: 'الخدمة' };
+  const FIELD_LABELS = { track_stock: 'تتبّع المخزون', low_stock_threshold: 'حد التنبيه', price: 'السعر', name: 'الاسم', available: 'متوفر', active: 'فعّال', role: 'الدور', salary: 'الراتب', pay_day: 'يوم القبض', discount_value: 'الخصم', tax_percent: 'الضريبة', service_percent: 'الخدمة' };
   // سجل ما بينمحى ولا بينعدّل من أي حساب
   function audit(db, ctx, action, subject, details) {
     const p = db.profiles.find((x) => x.id === ctx.uid);
@@ -738,7 +740,8 @@
       return null;
     },
     adjust_stock(db, ctx, p, events) {
-      need(ctx.role === 'manager', 'هذه العملية للمدير فقط.', '42501');
+      requireTill(ctx);
+      need(ctx.role === 'manager' || p.p_reason === 'restock', 'التالف وتصحيح الجرد لصاحب المحل فقط.', '42501');
       need(['restock', 'waste', 'adjust'].includes(p.p_reason), 'سبب الحركة غير صالح.');
       const ch = Number(p.p_change);
       need(Number.isInteger(ch) && ch !== 0 && Math.abs(ch) <= 100000, 'الكمية غير صالحة.');

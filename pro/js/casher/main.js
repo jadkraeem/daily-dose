@@ -36,7 +36,8 @@ const GROUPS = [
     { key: 'loyalty', icon: '🎁', label: 'بطاقات الولاء', mod: loyaltyTab, roles: MC },
   ] },
   { title: 'المحل', tabs: [
-    { key: 'menu', icon: '🍔', label: 'إدارة المنيو والمخزون', mod: menuTab, roles: MC },
+    { key: 'menu', icon: '🍔', label: 'إدارة المنيو', mod: menuTab, roles: MC },
+    { key: 'inventory', icon: '📦', label: 'المخزون والكميات', mod: inventoryTab, roles: MC, stock: true },
     { key: 'tables', icon: '🪑', label: 'إدارة الطاولات', mod: tablesTab, roles: MC },
     { key: 'offers', icon: '📢', label: 'إدارة العروض', mod: offersTab, roles: MC },
     { key: 'events', icon: '📅', label: 'إدارة الفعاليات', mod: eventsTab, roles: MC },
@@ -47,7 +48,6 @@ const GROUPS = [
     { key: 'dashboard', icon: '🏠', label: 'نظرة عامة', mod: dashboardTab, roles: MC },
     { key: 'reports', icon: '📊', label: 'التقارير والمبيعات', mod: reportsTab, roles: M },
     { key: 'stocktake', icon: '📋', label: 'الجرد (يومي/أسبوعي/شهري)', mod: stocktakeTab, roles: M },
-    { key: 'inventory', icon: '📦', label: 'كميات المخزون', mod: inventoryTab, roles: M },
     { key: 'employees', icon: '👥', label: 'الموظفين والرواتب', mod: employeesTab, roles: M },
     { key: 'staff', icon: '🔑', label: 'حسابات الدخول', mod: staffTab, roles: M },
     { key: 'audit', icon: '🕵️', label: 'سجل التتبع', mod: auditTab, roles: M },
@@ -91,7 +91,7 @@ staffGate({
             <div class="side-group"><div class="side-title">${g.title}</div>
               ${g.tabs.map((t) => html`<button class="side-link" data-tab="${t.key}" type="button">
                 <span class="side-ico" aria-hidden="true">${t.icon}</span><span>${t.label}</span>
-                ${t.badge ? html`<span class="count hidden" id="new-count">0</span>` : ''}</button>`)}
+                ${t.badge ? html`<span class="count hidden" id="new-count">0</span>` : ''}${t.stock ? html`<span class="count hidden" id="stock-count">0</span>` : ''}</button>`)}
             </div>`)}
           </nav>
           <div class="side-user">
@@ -164,6 +164,30 @@ staffGate({
       chip.onclick = () => show('shifts');
     };
     ctx.refreshShift();
+
+    // ---------- تنبيهات المخزون (من أي قسم) ----------
+    let stockSeen = null;   // رقم الصنف ← 'low' أو 'out'
+    ctx.checkStock = async () => {
+      const { data, error } = await sb.from('menu_items').select('id, name, track_stock, stock_qty, low_stock_threshold').eq('track_stock', true);
+      if (error) return;
+      const low = data.filter((i) => i.stock_qty <= i.low_stock_threshold);
+      const badge = $('#stock-count');
+      if (badge) { badge.textContent = low.length; badge.classList.toggle('hidden', !low.length); }
+      const level = (i) => (i.stock_qty <= 0 ? 'out' : 'low');
+      const fresh = low.filter((i) => stockSeen?.get(i.id) !== level(i));
+      const first = stockSeen === null;
+      stockSeen = new Map(low.map((i) => [i.id, level(i)]));
+      if (!fresh.length) return;
+      if (first || fresh.length > 1) toast(`⚠️ المخزون: ${fresh.length} ${fresh.length === 1 ? 'صنف بدو' : 'أصناف بدها'} توريد`, 'error', 7000);
+      else toast(fresh[0].stock_qty <= 0 ? `⛔ نفد «${fresh[0].name}»` : `⚠️ «${fresh[0].name}» قرّب يخلص: باقي ${fresh[0].stock_qty}`, 'error', 7000);
+      if (!first) beep(2);
+    };
+    let stockTimer;
+    const stockSoon = () => { clearTimeout(stockTimer); stockTimer = setTimeout(ctx.checkStock, 500); };
+    ctx.ordersListeners.add(stockSoon);
+    sb.channel('menu-updates').on('broadcast', { event: 'changed' }, stockSoon).subscribe();
+    setInterval(ctx.checkStock, 30000);
+    ctx.checkStock();
 
     // ---------- الطلبات اللحظية (تعمل في كل الأقسام) ----------
     ctx.feed = startOrdersFeed({

@@ -20,7 +20,6 @@ export function mount(el, ctx) {
       <div class="field"><label for="mi-cat">القسم</label><select class="input" id="mi-cat" name="category_id"></select></div>
       <div class="field"><label for="mi-price">السعر</label><input class="input num" id="mi-price" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="مثال: 250"></div>
       <div class="field"><label for="mi-img">رابط الصورة (اختياري)</label><input class="input" id="mi-img" name="image_url" type="url" dir="ltr" maxlength="500" placeholder="https://..."></div>
-      ${ctx.isManager ? html`<label class="check"><input type="checkbox" name="track_stock"> تتبّع الكمية بالمخزون</label>` : ''}
       <button class="btn btn-add" type="submit" data-save>+ إضافة للمنيو</button>
       <p class="form-error" role="alert"></p>
     </form>
