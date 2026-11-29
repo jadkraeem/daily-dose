@@ -1,9 +1,33 @@
-# Daily Dose ☕
+# Daily Dose ☕ — CAFE & MORE
 
-- [المنيو (للزبائن)](https://jadkraeem.github.io/daily-dose/)
-- [الكاشير](https://jadkraeem.github.io/daily-dose/casher.html)
-- [المطبخ](https://jadkraeem.github.io/daily-dose/kitchen.html)
-- [بطاقة الولاء (للزبائن)](https://jadkraeem.github.io/daily-dose/loyalty.html)
+## 🟢 الموقع الحي (الشغّال بالمحل)
+| الصفحة | الرابط |
+|---|---|
+| المنيو (للزبائن) | https://jadkraeem.github.io/daily-dose/ |
+| بطاقة الولاء (للزبائن) | https://jadkraeem.github.io/daily-dose/loyalty.html |
+| الكاشير | https://jadkraeem.github.io/daily-dose/casher.html |
+| المطبخ | https://jadkraeem.github.io/daily-dose/kitchen.html |
+
+## 🧪 النظام الكامل الجديد (نسخة تجريبية)
+بياناته تجريبية ومحفوظة بمتصفحك بس: **الطلبات منه ما بتوصل للمحل**. التفاصيل بملف [pro/README.md](pro/README.md).
+
+| الصفحة | الرابط |
+|---|---|
+| المنيو (طاولة 5) | https://jadkraeem.github.io/daily-dose/pro/index.html?table=5 |
+| بطاقة الولاء | https://jadkraeem.github.io/daily-dose/pro/loyalty.html |
+| الكاشير ولوحة صاحب المحل | https://jadkraeem.github.io/daily-dose/pro/casher.html |
+| المطبخ | https://jadkraeem.github.io/daily-dose/pro/kitchen.html |
+
+الدخول من أزرار الدخول السريع (كلمة سر التجربة `dd1234`).
+
+## 📁 ترتيب المشروع
+| المجلد | شو فيه |
+|---|---|
+| المجلد الرئيسي | الموقع الحي |
+| `pro/` | النظام الكامل الجديد |
+| `supabase/` | قاعدة بيانات الموقع الحي (الملفات والاختبارات) |
+| `old/` | التصاميم القديمة (نسخ احتياطية) |
+| `icons/` | أيقونات التطبيقات والتواصل |
 
 ## 📲 تثبيت كتطبيق (مجاناً)
 
@@ -75,9 +99,9 @@
 على الجوال (أصغر من 860px) القائمة الجانبية بتصير قائمة بتنفتح من زر **☰** فوق، واسم القسم الحالي بيظهر بالشريط العلوي. مسح QR بيشتغل على الآيفون والأندرويد والكمبيوتر. أول مرة بيسأل عن إذن الكاميرا: لازم «السماح».
 | `supabase/migrations/dd_0001_secure_and_loyalty.sql` | جداول البطاقة ودوالها + سياسات حماية القاعدة |
 | `supabase/migrations/dd_0002_loyalty_recover.sql` | «عندي بطاقة»: إرجاع البطاقة بالاسم والرقم + عدّاد المحاولات |
-| `supabase/test_dd_0002.sql` | اختبار dd_0002 (بينلغى لحاله، ما بيترك أثر) |
+| `supabase/tests/test_dd_0002.sql` | اختبار dd_0002 (بينلغى لحاله، ما بيترك أثر) |
 | `supabase/migrations/dd_0003_loyalty_admin.sql` | إعدادات إضافية + إنشاء/تعديل/حذف البطاقات |
-| `supabase/test_dd_0003.sql` | اختبار dd_0003 (بينلغى لحاله) |
+| `supabase/tests/test_dd_0003.sql` | اختبار dd_0003 (بينلغى لحاله) |
 
 ## 🎨 التصميم الجديد (رسمي)
 
@@ -89,7 +113,7 @@
 | `casher.html` | الكاشير: نفس الكود والوظائف، الألوان الرمادية صارت زمردي |
 | `kitchen.html` | المطبخ: نفس الشي، وألوان الحالات (أصفر/أخضر/أحمر) ثابتة عن قصد |
 
-**النسخ الاحتياطية:** `index-old.html` و`casher-old.html` و`kitchen-old.html` هي التصاميم القديمة بالضبط (مخفية عن غوغل). للرجوع: بدّل الاسم (`-old` تصير الأساسية).
+**النسخ الاحتياطية:** الملفات بمجلد `old/` هي التصاميم القديمة بالضبط (مخفية عن غوغل). للرجوع: انقل الملف للمجلد الرئيسي مكان الأساسي واشطب سطر `<base href="../">`.
 
 ## 🎨 مظهر شريط الإعلانات (من الكاشير)
 

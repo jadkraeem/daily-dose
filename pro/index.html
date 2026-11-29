@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Daily Dose | Cafe & More</title>
+<link rel="manifest" href="app-menu.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="theme-color" content="#032e24">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daily Dose">
+<script src="js/pwa.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700&family=Aref+Ruqaa:wght@700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!--
+  Daily Dose — المنيو بتصميم قالب PrimeView
+  نفس ألوان ديلي دوز (الأخضر الغامق + الكريمي + الذهبي) ونفس أزرارهن (حبّة دواء/pill)،
+  ونفس قاعدة البيانات: products + categories + promotions + events + place_order + loyalty_card.
+-->
+
+<link rel="stylesheet" href="css/menu.css">
+<script src="vendor/local-backend.js"></script>
+<script src="js/tape-style.js"></script>
+<script type="module" src="js/menu.js"></script>
+</head>
+<body>
+
+<div id="access-denied" role="alert">
+  <div>
+    <span class="logo">Daily Dose<small>CAFE &amp; MORE</small></span>
+    <h2>اطلب من داخل الكافيه</h2>
+    <p>هالصفحة بتشتغل على شبكة الواي فاي تبع ديلي دوز بس. اتصل بشبكة الكافيه، وطفّي الـVPN إذا كان شغّال.</p>
+  </div>
+</div>
+
+<header class="nav" id="nav">
+  <ul>
+    <li><a href="#menu">المنيو</a></li>
+    <li><a href="#loyalty">بطاقة الأختام</a></li>
+    <li><a href="#contact">تواصل معنا</a></li>
+  </ul>
+  <a class="logo" href="#top" aria-label="Daily Dose">Daily Dose<small>CAFE &amp; MORE</small></a>
+  <div class="acts">
+    <a class="chip" id="loyChip" href="loyalty.html" aria-label="بطاقة الأختام">بطاقتي<span class="n" id="loyBadge" hidden></span></a>
+    <button class="chip" id="navCart" type="button" aria-label="عرض الطلب">طلبي<span class="n" id="navCount">0</span></button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <span class="label">GOOD COFFEE • GOOD MOOD</span>
+    <h1 class="rise">Daily<br><span>Dose</span></h1>
+    <span class="hand">أكثر من مجرد قهوة</span>
+    <p class="lead rise">مشروبات مميزة، حلويات طازجة، وأجواء مريحة. اختر من المنيو، ويوصل طلبك للكاشير فورًا.</p>
+    <div class="row">
+      <a class="btn btn-gold" href="#menu">تصفّح المنيو ↙</a>
+      <span class="where" id="where"></span>
+    </div>
+    <div class="infobar">
+      <div>ساعات العمل<br>9 صباحًا – 12 ليلًا</div>
+      <div id="infoTable">طلب من الطاولة<br>امسح رمز QR</div>
+      <div>بطاقة الأختام<br>مع كل طلب ختم</div>
+    </div>
+  </section>
+
+  <div class="tape-wrap" aria-hidden="true"><div class="tape"><div class="tape-track" id="tape"></div></div></div>
+
+  <nav class="tabs" aria-label="أقسام المنيو"><div class="tabs-in" id="tabs"><i class="bar" id="tabBar"></i></div></nav>
+  <div id="menu"><p class="state" id="menuState">عم نجهّز المنيو…</p></div>
+
+  <section class="loyal" id="loyalty">
+    <div>
+      <span class="label">LOYALTY CARD</span>
+      <h2 id="loyTitle">اجمع الأختام،<br>والقهوة علينا.</h2>
+      <p id="loyText">سجّل باسمك ورقمك وخود بطاقتك على جوالك. مع كل طلب ختم، ولما تكمّل الأختام بتاخد هديتك مجانًا.</p>
+      <a class="btn btn-gold" id="loyBtn" href="loyalty.html">احصل على بطاقتك ↖</a>
+    </div>
+    <div class="rc-printer" id="loyPrinter" style="--p:0">
+      <div class="rc-slot"><article class="rc" id="loyRc"></article></div>
+    </div>
+  </section>
+</main>
+
+<footer id="contact">
+  <span class="logo">Daily Dose<small>CAFE &amp; MORE</small></span>
+  <p class="hours">ساعات العمل · 9 صباحًا – 12 منتصف الليل</p>
+  <!-- أيقونات التواصل: محفوظة داخل الموقع (icons/social) -->
+  <div class="social">
+    <a href="https://wa.me/963962375457" target="_blank" rel="noopener" title="تواصل معنا عبر واتساب"><span class="social-ic"><img src="icons/social/whatsapp.svg" alt="" width="30" height="30" loading="lazy"></span><small>واتساب</small></a>
+    <a href="https://maps.app.goo.gl/VxvBj4JAR9X2PbDj7?g_st=ic" target="_blank" rel="noopener" title="موقعنا على خرائط جوجل"><span class="social-ic"><img src="icons/social/google-maps.svg" alt="" width="30" height="30" loading="lazy"></span><small>موقعنا</small></a>
+    <a href="https://instagram.com/daily_dose_cafesy" target="_blank" rel="noopener" title="تابعنا على إنستغرام"><span class="social-ic"><img src="icons/social/instagram.svg" alt="" width="30" height="30" loading="lazy"></span><small>إنستغرام</small></a>
+    <a href="https://facebook.com/daily_dose_cafesy" target="_blank" rel="noopener" title="صفحتنا على فيسبوك"><span class="social-ic"><img src="icons/social/facebook.svg" alt="" width="30" height="30" loading="lazy"></span><small>فيسبوك</small></a>
+  </div>
+  <p class="copy">© 2026 Daily Dose · جميع الحقوق محفوظة</p>
+</footer>
+
+<div class="cartbar" id="cartbar"><button type="button" id="cartBtn">عرض الطلب <span class="n" id="cartN">0</span><span class="t" id="cartT">0 ل.س</span></button></div>
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="فاتورة الطلب"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+</body>
+</html>
