@@ -335,6 +335,16 @@ footer .copy { font: 400 11.5px var(--mono); opacity: .55; }
     '11111111-1111-1111-1111-111111111111': ['hot', 'HOT DRINKS'], '22222222-2222-2222-2222-222222222222': ['cold', 'COLD DRINKS'],
     '33333333-3333-3333-3333-333333333333': ['dessert', 'DESSERTS'], '44444444-4444-4444-4444-444444444444': ['shisha', 'SHISHA']
   };
+  // ترتيب المنيو المعتمد (متل المنيو القديم). الصنف الجديد من الكاشير بينزل بآخر قسمه.
+  const MENU_ORDER = ["قهوة تركية|Turkish Coffee", "ميلو|Milo", "نسكافيه جولد وكافي ميت|Nescafe Gold & Coffee Mate", "نسكافيه 3 في 1|Nescafe 3 in 1", "نسكافيه جولد وحليب|Nescafe Gold with Milk", "اسبريسو نسله|Nescafe Espresso", "ميكاتو|Macchiato", "أمريكانو|Americano", "اسبريسو دبل|Espresso Doppio", "اسبريسو لونقو|Espresso Lungo", "اسبريسو سنقل|Espresso Single", "زنجبيل وعسل مع برتقال|Ginger & Honey with Orange", "زنجبيل وعسل|Ginger & Honey", "شاي كرك|Karak Tea", "شاي أخضر|Green Tea", "شاي مع قرفة|Cinnamon Tea", "شاي مع نعناع|Mint Tea", "شاي|Black Tea", "بابونج|Chamomile", "كمون وليمون|Cumin & Lemon", "زهورات شامية|Chamomile Flowers", "كابتشينو كراميل|Cappuccino Caramel", "كابتشينو بندق|Cappuccino Hazelnut", "كابتشينو فانيلا|Cappuccino Vanilla", "كابتشينو|Cappuccino", "هوت شوكلت أفتر إيت|Hot Chocolate After Eight", "هوت شوكلت سبايسي|Hot Chocolate Spicy", "هوت شوكلت لوتس|Hot Chocolate Lotus", "هوت شوكلت|Hot Chocolate", "جيلاتو كافي|Gelato Coffee", "بيستاشيو لاتيه|Pistachio Latte", "موكا لاتيه|Mocha Latte", "لوتس لاتيه|Lotus Latte", "بندق لاتيه|Hazelnut Latte", "كراميل لاتيه|Caramel Latte", "سبانش لاتيه|Spanish Latte", "سنيكرز لاتيه|Snickers Latte", "كلاسيك لاتيه|Classic Latte", "ايس امريكانو|Iced Americano", "ايس كافي سنيكرز|Iced Coffee Snickers", "آيس بندق|Iced Hazelnut", "ايس سبانش لاتيه|Iced Spanish Latte", "أيس كراميل|Iced Caramel", "آيس موكا لاتيه|Iced Mocha Latte", "آيس كلاسيك|Iced Classic", "فراب أوريو|Frappe Oreo", "فراب كراميل|Frappe Caramel", "فراب موكا|Frappe Mocha", "فراب ديلي دوز|Frappe Daily Dose", "موهيتو مسكه|Mohito Musk", "موهيتو ديلي دوز|Mohito Daily Dose", "موهيتو كلاسيك|Mohito Classic", "موهيتو بلو بيري|Mohito Blueberry", "موهيتو ستروبيري|Mohito Strawberry", "آيس تي ستروبيري|Ice Tea Strawberry", "آيس تي دراق|Ice Tea Peach", "اينيرجي باشن فروت|Energy Passion Fruit", "اينيرجي بلو|Energy Blue", "اينيرجي ميكس بيري|Energy Mix Berry", "سموذي هاشتاق بلو|Smoothie Hashtag Blue", "سموذي بلو ليمون|Smoothie Blue Lemon", "ميلك شيك سنيكرز|Milkshake Snickers", "شيك ديلي دوز|Daily Dose Shake", "ميلك شيك لوتس|Milkshake Lotus", "ميلك شيك أوريو|Milkshake Oreo", "ميلك شيك فريز|Milkshake Strawberry", "ميلك شيك فانيلا|Milkshake Vanilla", "ميلك شيك نوتيلا|Milkshake Nutella", "ميلك شيك شوكولا|Milkshake Chocolate", "بلو بينا|Blue Pina", "بيناكولادا دوز|Pinacolada Dose", "بلوكلادا|Bluecolada", "بيناكولادا فراولة|Pinacolada Strawberry", "موز وحليب مانغا|Banana Milk Mango", "تانغو مانغو|Tango Mango", "فواكه|Fruits Cocktail", "فريز مانغا|Frazs & Mango", "كوكتيل فريز وأناناس|Cocktail Frazs & Pineapple", "كوكتيل مانغا|Cocktail Mango", "كوكتيل فريز|Cocktail Frazs", "كوكتيل ديلي دوز|Cocktail Daily Dose", "موز وحليب|Banana Milk", "أفوكادو|Avocado", "موز وحليب شوكولا|Banana Milk Chocolate", "موز وحليب وفريز|Banana Milk Strawberry", "عصير كيوي وأناناس|Kiwi & Pineapple Juice", "عصير كيوي|Kiwi Juice", "عصير ليمون وبرتقال|Lemon & Orange Juice", "عصير ليمون|Lemon Juice", "عصير برتقال|Orange Juice", "عصير بولو|Polo Juice", "عصير توت وكرز|Berry & Cherry Juice", "عصير فريز وأناناس|Strawberry & Pineapple Juice", "عصير فريز ومنغا|Strawberry & Mango Juice", "عصير أناناس|Pineapple Juice", "عصير مانغا|Mango Juice", "عصير توت|Berry Juice", "عصير فريز|Strawberry Juice", "بان كيك|Pancake", "بان كيك فواكه|Pancake Fruits", "بان كيك ميكس|Pancake Mix", "بان كيك لوتس|Pancake Lotus", "وافل بستاشيو|Waffle Pistachio", "وافل فواكه|Waffle Fruits", "وافل ميكس|Waffle Mix", "وافل لوتس|Waffle Lotus", "وافل شوكلا|Waffle Chocolate", "براونيز|Brownies", "براونيز فوتشيني|Brownies Fettuccine", "كريب فوتشيني بستاشيو|Crepe Fettuccine Pistachio", "كريب ميكس|Crepe Mix", "كريب بستاشيو|Crepe Pistachio", "كريب فواكه|Crepe Fruits", "كريب اوريو|Crepe Oreo", "كريب لوتس|Crepe Lotus", "كريب شوكولا|Crepe Chocolate", "أركيلة لوف|Shisha Love", "أركيلة عنب ونعنع|Shisha Grape & Mint", "أركيلة بولو|Shisha Bolu", "أركيلة كاندي|Shisha Candy", "أركيلة بلو بيري|Shisha Blueberry", "أركيلة مسكه وقرفه|Shisha Musk & Cinnamon", "أركيلة مسكه ونعنع|Shisha Musk & Mint", "أركيلة نخله|Shisha Nakhla", "أركيلة فاخر|Shisha Fakher"];
+  const orderKey = (t) => String(t || '').replace(/&/g, 'و').replace(/\s+/g, '').toLowerCase();
+  const RANK = new Map();
+  MENU_ORDER.forEach((pair, i) => pair.split('|').forEach((t) => { if (t && !RANK.has(orderKey(t))) RANK.set(orderKey(t), i); }));
+  // ترتيب ثابت دايمًا: القاعدة بترجّع الأصناف المتساوية بالوقت بترتيب عشوائي كل مرة
+  function stableOrder(list) {
+    const rank = (p) => { const n = splitName(p.name); const r = RANK.has(orderKey(n.ar)) ? RANK.get(orderKey(n.ar)) : RANK.get(orderKey(n.en)); return r === undefined ? 1e6 : r; };
+    return list.slice().sort((a, b) => rank(a) - rank(b) || String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.name).localeCompare(String(b.name), 'ar') || String(a.id).localeCompare(String(b.id)));
+  }
   let sections = [], items = {}, cart = [];  // cart: [{id, name, price, qty, note}]
 
   function splitName(raw) {
@@ -347,18 +357,19 @@ footer .copy { font: 400 11.5px var(--mono); opacity: .55; }
   async function loadMenu() {
     const [{ data: cats, error: e1 }, { data: prods, error: e2 }] = await Promise.all([
       dbClient.from('categories').select('id, name').eq('restaurant_id', restaurantId),
-      dbClient.from('products').select('id, category_id, name, price, is_available').eq('restaurant_id', restaurantId).order('created_at', { ascending: true })
+      dbClient.from('products').select('id, category_id, name, price, is_available, created_at').eq('restaurant_id', restaurantId)
     ]);
     if (e1 || e2 || !prods) throw (e1 || e2 || new Error('no data'));
+    const sorted = stableOrder(prods);
     const order = Object.keys(CATS);
-    const list = (cats || []).slice().sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
-    const sig = JSON.stringify([list, prods.map((p) => [p.id, p.category_id, p.name, p.price, p.is_available])]);
+    const list = (cats || []).slice().sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99) || String(a.name).localeCompare(String(b.name), 'ar'));
+    const sig = JSON.stringify([list, sorted.map((p) => [p.id, p.category_id, p.name, p.price, p.is_available])]);
     if (built && sig === menuSig) return;   // ما تغيّر شي: ما منهزّ الشاشة
     menuSig = sig;
     items = {};
     sections = list.map((c) => ({
       id: c.id, name: (c.name || '').trim(), code: (CATS[c.id] || [])[0] || 'hot', en: (CATS[c.id] || [])[1] || '',
-      items: prods.filter((p) => p.category_id === c.id).map((p) => {
+      items: sorted.filter((p) => p.category_id === c.id).map((p) => {
         const n = splitName(p.name);
         const it = { id: p.id, ar: n.ar, en: n.en, price: Number(p.price) || 0, ok: p.is_available !== false };
         items[p.id] = it; return it;
@@ -586,15 +597,30 @@ footer .copy { font: 400 11.5px var(--mono); opacity: .55; }
   function onScroll() {
     $('nav').classList.toggle('scrolled', scrollY > 40);
     const secs = document.querySelectorAll('.cat'); if (!secs.length) return;
-    const line = $('tabs').getBoundingClientRect().bottom + 40; let act = secs[0];
+    const line = $('tabs').getBoundingClientRect().bottom + 40; let act = secs[0];   // القسم اللي تحت التبويبات
     secs.forEach((s) => { if (s.getBoundingClientRect().top <= line) act = s; });
+    setActive(act);
+  }
+  function setActive(act) {
     if (act === current) return; current = act;
     const tabs = $('tabs');
     tabs.querySelectorAll('a').forEach((a) => {
       const on = 'cat-' + a.dataset.i === act.id; a.setAttribute('aria-current', String(on));
-      if (on) { moveBar(a); if (tabs.scrollWidth > tabs.clientWidth) a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' }); }
+      if (!on) return;
+      moveBar(a);
+      if (tabs.scrollWidth <= tabs.clientWidth) return;
+      const r = a.getBoundingClientRect(), t = tabs.getBoundingClientRect();
+      tabs.scrollBy({ left: (r.left + r.width / 2) - (t.left + t.width / 2), behavior: reduce ? 'auto' : 'smooth' });
     });
   }
+  $('tabs').addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-i]'); if (!a) return;
+    e.preventDefault();
+    const sec = $('cat-' + a.dataset.i); if (!sec) return;
+    const bar = $('tabs').parentElement, under = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight;
+    scrollTo(0, Math.ceil(sec.getBoundingClientRect().top + scrollY - under));
+    onScroll();
+  });
 
   // ---------- التفاعل ----------
   document.addEventListener('click', (e) => {
