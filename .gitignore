@@ -2,3 +2,7 @@ supabase/_run_test*.sql
 supabase/run_test_tx.sql
 supabase/prep.js
 *.log
+worker/.wrangler/
+.wrangler/
+.env
+.dev.vars
