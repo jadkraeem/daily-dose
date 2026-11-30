@@ -7,6 +7,7 @@ import {
 } from './common.js';
 import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js';
 import { mountAssistant } from './assistant.js';
+import { pinPad } from './pin-pad.js';
 
 const root = $('#app');
 let lateMinutes = 15;
@@ -105,6 +106,7 @@ staffGate({
   root,
   allowed: ['kitchen', 'manager', 'cashier'],
   title: '👨‍🍳 دخول المطبخ',
+  login: (el) => pinPad(el, { title: '👨‍🍳 رمز المطبخ', emailLink: true }),
   onReady: async (profile) => {
     renderShell(profile);
     const { data: s } = await sb.from('settings').select('late_minutes').maybeSingle();

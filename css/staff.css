@@ -162,3 +162,12 @@
 .ai-fab { inset-inline-start: auto; inset-inline-end: 18px; }
 .ai-panel { inset-inline-start: auto; inset-inline-end: 18px; }
 @media (max-width: 560px) { .ai-panel { inset-inline: 8px; } }
+
+/* رمز الدخول */
+.pin-box { display: grid; gap: 14px; text-align: center; }
+.pin-dots { display: flex; justify-content: center; gap: 12px; direction: ltr; }
+.pin-dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--gold); }
+.pin-dots i.on { background: var(--gold); }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pin-pad .btn { min-height: 62px; font-size: 24px; font-weight: 800; }
+.pin-pad .btn[data-key="مسح"] { font-size: 16px; }

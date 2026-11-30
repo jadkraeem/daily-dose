@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const DB_KEY = 'ddpro-db-v6';
+  const DB_KEY = 'ddpro-db-v7';
   const GUIDE_KEY = 'ddpro-guide';
   const SESSION_PREFIX = 'ddpro-session:';
   const DEMO_IP = '203.0.113.25';
@@ -109,7 +109,7 @@
     try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
   }
   function makeSession(email) {
-    const u = USERS[email];
+    const u = USERS[email] || load().profiles.find((p) => p.email === email);
     return { access_token: 'demo-' + u.id, token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'demo', user: { id: u.id, email, role: 'authenticated', aud: 'authenticated' } };
   }
   function writeSession(s) {
@@ -146,7 +146,7 @@
     },
     async verifyOtp({ token_hash }) {
       const email = String(token_hash || '').replace('demo:', '');
-      if (!USERS[email]) return { data: { session: null }, error: new Error('invalid') };
+      if (!USERS[email] && !db0().profiles.some((p) => p.email === email)) return { data: { session: null }, error: new Error('invalid') };
       const s = makeSession(email);
       writeSession(s);
       authListeners.forEach((cb) => setTimeout(() => cb('SIGNED_IN', s), 0));
@@ -907,7 +907,8 @@
       events.push({ kind: 'pg', table: 'service_calls', event: 'UPDATE', new: clone(c) });
       return null;
     },
-    pin_employees(db, ctx) { need(ctx.role === 'manager', 'هذه العملية لصاحب المحل فقط.', '42501'); return Object.keys(db.pins).map(Number); },
+    pin_employees(db, ctx) { need(ctx.role === 'manager', 'هذه العملية لصاحب المحل فقط.', '42501'); return db.employees.filter((e) => db.pins[e.account_id]).map((e) => e.id); },
+    pin_accounts(db, ctx) { requireTill(ctx); return db.profiles.filter((p) => ['kitchen', 'waiter', 'shisha'].includes(p.role)).map((p) => ({ id: p.id, full_name: p.full_name, role: p.role, active: p.active, has_pin: !!db.pins[p.id] })); },
     my_call_kinds(db, ctx) { need(ctx.role, 'غير مصرّح.', '42501'); return callKinds(db, ctx.uid); },
     mark_printed(db, ctx, p, events) {
       requireTill(ctx);
@@ -1231,31 +1232,51 @@
       async invoke(name, opts) {
         if (name === 'notify-waiters') return { data: { publicKey: null }, error: null };
         if (name === 'pin-login') {
-          const b = (opts && opts.body) || {}, db = db0();
+          const b = (opts && opts.body) || {}, db = db0(), ctx = me();
           const fail = (m) => ({ data: null, error: { message: m, context: { json: async () => ({ error: m }) } } });
+          const PIN = ['kitchen', 'waiter', 'shisha'];
+          const active = (p) => p && p.active && !db.employees.some((e) => e.account_id === p.id && !e.active);
           if (b.action === 'login') {
-            const id = Object.keys(db.pins).find((k) => db.pins[k] === b.pin);
-            const emp = db.employees.find((e) => e.id === Number(id) && e.active);
-            const email = emp && Object.keys(USERS).find((m) => USERS[m].id === emp.account_id);
-            return email ? { data: { token_hash: 'demo:' + email }, error: null } : fail('الرمز غير صحيح.');
+            const p = db.profiles.find((x) => db.pins[x.id] === b.pin && PIN.includes(x.role) && active(x));
+            return p ? { data: { token_hash: 'demo:' + p.email }, error: null } : fail('الرمز غير صحيح.');
           }
-          if (me().role !== 'manager') return fail('هذه العملية لصاحب المحل فقط.');
-          const emp = db.employees.find((e) => e.id === Number(b.employee_id));
-          if (!emp) return fail('الموظف غير موجود.');
-          if (b.action === 'remove') delete db.pins[emp.id];
-          else {
-            if (!/^\d{6}$/.test(b.pin || '')) return fail('الرمز لازم يكون ٦ أرقام.');
-            if (Object.entries(db.pins).some(([k, v]) => v === b.pin && Number(k) !== emp.id)) return fail('هالرمز مستعمل لموظف تاني. اختر غيره.');
-            const cur = db.profiles.find((p) => p.id === emp.account_id);
-            if (cur && !['waiter', 'shisha'].includes(cur.role)) return fail('رمز الدخول للكرسون والأراكيل فقط.');
-            // بالتجربة: منربطه بحساب الصالة التجريبي المناسب
-            if (!cur) emp.account_id = USERS[emp.recv_waiter ? 'waiter@dd.local' : 'shisha@dd.local'].id;
-            db.pins[emp.id] = b.pin;
+          if (!['manager', 'cashier'].includes(ctx.role)) return fail('هذه العملية لصاحب المحل أو الكاشير.');
+          const pinProblem = (id) => (!/^\d{6}$/.test(b.pin || '') ? 'الرمز لازم يكون ٦ أرقام.' : Object.entries(db.pins).some(([k, v]) => v === b.pin && k !== id) ? 'هالرمز مستعمل لعامل تاني. اختر غيره.' : null);
+          const make = (name, role) => {
+            const id = crypto.randomUUID();
+            db.profiles.push({ id, full_name: name, role, active: true, email: 'pin-' + id + '@pin.dailydose.app', created_at: nowISO() });
+            return db.profiles[db.profiles.length - 1];
+          };
+          if (b.action === 'create') {
+            if (!PIN.includes(b.role)) return fail('الوظيفة غير صالحة.');
+            const bad = pinProblem(null); if (bad) return fail(bad);
+            const p = make(b.name, b.role); db.pins[p.id] = b.pin; commit(db, []); return { data: { ok: true }, error: null };
+          }
+          let p = db.profiles.find((x) => x.id === b.account_id);
+          let emp = null;
+          if (!b.account_id) {
+            if (ctx.role !== 'manager') return fail('هذه العملية لصاحب المحل.');
+            emp = db.employees.find((e) => e.id === Number(b.employee_id));
+            if (!emp) return fail('الموظف غير موجود.');
+            p = db.profiles.find((x) => x.id === emp.account_id);
+          }
+          if (p && !PIN.includes(p.role)) return fail('رمز الدخول للمطبخ والكرسون والأراكيل فقط.');
+          if (b.action === 'set') {
+            const bad = pinProblem(p && p.id); if (bad) return fail(bad);
+            if (!p) {
+              const role = emp.recv_waiter ? 'waiter' : emp.recv_charcoal ? 'shisha' : ['مطبخ', 'باريستا'].includes(emp.job) ? 'kitchen' : null;
+              if (!role) return fail('حدد وظيفته أولاً.');
+              p = make(emp.name, role); emp.account_id = p.id;
+            }
+            db.pins[p.id] = b.pin; p.active = true;
+          } else {
+            if (!p) return fail('ما إله حساب دخول.');
+            if (b.action === 'remove') delete db.pins[p.id];
+            p.active = b.action === 'toggle' && !!b.active;
           }
           commit(db, []);
           return { data: { ok: true }, error: null };
         }
-        await delay(200);
         const msg = 'إضافة الموظفين وكلمات السر بتشتغل لما نربط القاعدة الحقيقية.';
         return { data: null, error: { message: msg, context: { json: async () => ({ error: msg }) } } };
       },

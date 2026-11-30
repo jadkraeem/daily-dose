@@ -88,7 +88,7 @@ export function mount(el, ctx) {
           <td><div class="num" style="font-size:12px">${dueDate(month, s.pay_day)}</div>${dueBadge(s, a)}</td>
           <td><div class="row">
             ${s.active ? html`<button class="btn btn-sm btn-ok" data-pay type="button">دفعة</button>` : ''}
-            ${s.active && (s.recv_waiter || s.recv_charcoal) ? html`<button class="btn btn-sm" data-pin type="button">🔢 رمز الدخول</button>` : ''}
+            ${s.active && (s.recv_waiter || s.recv_charcoal || ['مطبخ', 'باريستا'].includes(s.job)) ? html`<button class="btn btn-sm" data-pin type="button">🔢 رمز الدخول</button>` : ''}
             <button class="btn btn-sm" data-edit type="button">تعديل</button></div></td></tr>`; })}
         </tbody></table></div>` : emptyTpl('ما في موظفين بعد', 'أضف الموظف مع راتبه الشهري ويوم قبضه، والنظام بيذكّرك بالموعد.')}
       <div class="section"><div class="page-head"><h3>دفعات ${monthName(month)}</h3>
@@ -198,14 +198,14 @@ export function mount(el, ctx) {
     const has = pinned.includes(s.id);
     const m = openModal(`رمز الدخول — ${s.name}`, html`
       <form novalidate autocomplete="off">
-        <p class="muted" style="margin-bottom:10px">بيدخل فيه على «تطبيق الصالة» بدون إيميل. اكتب ٦ أرقام أو ولّد رمز، وعطيه ياه.</p>
+        <p class="muted" style="margin-bottom:10px">بيدخل فيه بدون إيميل (المطبخ على شاشة المطبخ، والكرسون والأراكيل على تطبيق الصالة). اكتب ٦ أرقام أو ولّد رمز، وعطيه ياه.</p>
         <div class="field"><label for="pin-new">${has ? 'الرمز الجديد' : 'الرمز'} (٦ أرقام)</label>
           <input class="input num" id="pin-new" name="pin" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off"></div>
         <p class="form-error" role="alert"></p>
         <div class="row"><button class="btn btn-gold" type="submit">حفظ الرمز</button>
           <button class="btn" type="button" data-gen>🎲 ولّد رمز</button>
           ${has ? html`<button class="btn btn-danger" type="button" data-remove>إلغاء دخوله</button>` : ''}</div>
-        <p class="muted" style="font-size:12px;margin-top:10px">صفحة الدخول: <span dir="ltr">${new URL('waiter.html', location.href).href}</span></p>
+        <p class="muted" style="font-size:12px;margin-top:10px">صفحة الدخول: <span dir="ltr">${new URL(s.recv_waiter || s.recv_charcoal ? 'waiter.html' : 'kitchen.html', location.href).href}</span></p>
       </form>`);
     const f = $('form', m.body);
     const err = $('.form-error', f);

@@ -3,9 +3,18 @@
 // =========================================================
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js';
 
+// الصالة إلها جلسة منفصلة. المطبخ بيستعمل جلسة الكاشير إذا مفتوحة على نفس الجهاز، وإلا جلسة خاصة فيه (دخول برمز)
+function authKey() {
+  if (/waiter\.html$/.test(location.pathname)) return `${AUTH_STORE}-hall`;
+  if (/kitchen\.html$/.test(location.pathname)) {
+    try { if (!localStorage.getItem(AUTH_STORE)) return `${AUTH_STORE}-kitchen`; } catch { /* تجاهل */ }
+  }
+  return AUTH_STORE;
+}
+
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA },
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: /waiter\.html$/.test(location.pathname) ? `${AUTH_STORE}-hall` : AUTH_STORE },   // جلسة الصالة منفصلة عن الكاشير
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: authKey() },
 });
 
 export const TZ = 'Asia/Damascus';
@@ -314,7 +323,7 @@ function loginErrorMsg(error) {
   return errMsg(error);
 }
 
-function renderLogin(root, title) {
+export function renderLogin(root, title) {
   setHTML(root, html`
     <div class="login-screen">
       <form class="login-box card" novalidate>
