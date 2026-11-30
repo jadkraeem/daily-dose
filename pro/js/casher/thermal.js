@@ -3,8 +3,8 @@
 import { setHTML } from '../common.js';
 
 const PAPER_KEY = 'ddpro-paper';   // لكل جهاز إعداداته لأنو الطابعة موصولة فيه
-export const PAPER_DEFAULT = { width: 80, kitchen: { font: 100, min: 50, extra: 2 }, invoice: { font: 100, min: 81, extra: 4 } };
-export const LIMITS = { font: [70, 150], min: [30, 300], extra: [0, 40] };
+export const PAPER_DEFAULT = { width: 80, kitchen: { font: 120, min: 81, extra: 2 }, invoice: { font: 100, min: 81, extra: 4 } };
+export const LIMITS = { font: [70, 150], min: [59, 300], extra: [0, 40] };
 const clamp = (v, [lo, hi], d) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
 
 export function cleanPaper(p) {
@@ -59,7 +59,8 @@ function build(tpl, paper, id) {
   style.textContent = css(paper.width === 58 ? 48 : 72, set.font);
   doc.head.appendChild(style);
   // المتصفح بيتجاهل «80mm auto»، فمنقيس طول الورقة ومنحدد قياس الصفحة بالضبط
-  const height = Math.max(set.min, Math.ceil(doc.body.getBoundingClientRect().height * 25.4 / 96) + set.extra);
+  // الورقة لازم تضل أطول من عرضها، وإلا الطابعة بتقلبها بالعرض وبتصغّر الكتابة
+  const height = Math.max(set.min, paper.width + 1, Math.ceil(doc.body.getBoundingClientRect().height * 25.4 / 96) + set.extra);
   const page = doc.createElement('style');
   page.textContent = `@page { size: ${paper.width}mm ${height}mm; margin: 0; }`;
   doc.head.appendChild(page);

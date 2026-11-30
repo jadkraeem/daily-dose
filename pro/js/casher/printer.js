@@ -34,7 +34,7 @@ export function mount(el, ctx) {
             <button class="btn btn-sm" type="button" data-test="${k}">🖨️ اطبع تجربة</button>
           </section>`)}
         </div>
-        <p class="muted" style="font-size:13px;margin:12px 0">إذا طلعت ورقة المطبخ <b>بالعرض</b> (مقلوبة)، خلّي أقل طول إلها أكبر من عرض الورق. وبنافذة الطباعة اختار الهوامش «بلا».</p>
+        <p class="muted" style="font-size:13px;margin:12px 0">أقصر ورقة هي عرض الورق + ١ (يعني ٨١ ملم على ورق ٨٠)، لأن الأقصر بتطلع بالعرض. بنافذة الطباعة اختار الهوامش «بلا». وبتعريف الطابعة بالويندوز اختار ورق اللفة المستمرة (S80 x 3276).</p>
         <div class="row"><button class="btn btn-gold" type="submit">حفظ</button>
           <button class="btn" type="button" data-reset>رجّع الأصلي</button></div>
       </form>`);

@@ -28,6 +28,7 @@ import * as staffTab from './staff.js';
 import * as wifiTab from './wifi.js';
 import * as settingsTab from './settings.js';
 import * as printerTab from './printer.js';
+import * as fxTab from './fx.js';
 import * as employeesTab from './employees.js';
 import * as auditTab from './audit.js';
 import * as loyaltyTab from './loyalty.js';
@@ -54,6 +55,7 @@ const GROUPS = [
   ] },
   { title: 'صاحب المحل', tabs: [
     { key: 'dashboard', icon: '🏠', label: 'نظرة عامة', mod: dashboardTab, roles: MC },
+    { key: 'fx', icon: '💱', label: 'سعر الصرف', mod: fxTab, roles: M },
     { key: 'reports', icon: '📊', label: 'التقارير والمبيعات', mod: reportsTab, roles: M },
     { key: 'stocktake', icon: '📋', label: 'الجرد (يومي/أسبوعي/شهري)', mod: stocktakeTab, roles: M },
     { key: 'employees', icon: '👥', label: 'الموظفين والرواتب', mod: employeesTab, roles: M },
@@ -76,6 +78,7 @@ staffGate({
       settings: null,
       orders: [],
       ordersListeners: new Set(),
+      menuListeners: new Set(),   // تغيّر المنيو أو الأسعار
       async loadSettings() {
         let { data, error } = await sb.from('settings').select('*').maybeSingle();
         if (error && isNetworkError(error) && recall('settings')) { data = recall('settings'); error = null; }
@@ -154,8 +157,9 @@ staffGate({
       try { done = JSON.parse(localStorage.getItem(PRINTED_KEY) || '[]'); } catch { /* تجاهل */ }
       ids.forEach((id) => {
         const o = list.find((x) => x.id === id);
-        if (!o || o.created_by || done.includes(id)) return;   // طلبات الكاشير بتنطبع من نقطة البيع
-        done.push(id);
+        const key = o && `${id}|${o.created_at}`;   // مع الوقت، لأن الأرقام ممكن ترجع من ١
+        if (!o || o.created_by || done.includes(key)) return;   // طلبات الكاشير بتنطبع من نقطة البيع
+        done.push(key);
         printThermal(kitchenTpl(o));
       });
       try { localStorage.setItem(PRINTED_KEY, JSON.stringify(done.slice(-200))); } catch { /* تجاهل */ }
@@ -175,7 +179,7 @@ staffGate({
       const hidden = dismissed();
       const list = [
         ...calls.filter((c) => fresh(Date.parse(c.created_at))).map((c) => ({ key: `c${c.id}`, id: c.id, kind: 'call', at: Date.parse(c.created_at), title: `طاولة ${c.table_number}`, text: CALL[c.kind] })),
-        ...[...orderAlerts].filter(([id, o]) => fresh(o.at) && !hidden.includes(id)).map(([id, o]) => ({ key: `o${id}`, id, kind: 'order', at: o.at, title: o.place, text: `🛒 طلب جديد #${id}` })),
+        ...[...orderAlerts].filter(([id, o]) => fresh(o.at) && !hidden.includes(`${id}|${o.at}`)).map(([id, o]) => ({ key: `o${id}`, id, kind: 'order', at: o.at, title: o.place, text: `🛒 طلب جديد #${id}` })),
       ].sort((x, y) => y.at - x.at);
       setHTML($('#alerts'), list.length ? html`<h2>التنبيهات <span class="num">(${list.length})</span></h2>
         ${list.map((n) => html`<article class="alert-card ${n.kind}" data-key="${n.key}">
@@ -203,7 +207,7 @@ staffGate({
       if (!b) return;
       const id = Number(b.dataset.done);
       if (b.dataset.kind === 'order') {
-        try { localStorage.setItem(DISMISS_KEY, JSON.stringify([...dismissed(), id].slice(-200))); } catch { /* تجاهل */ }
+        try { localStorage.setItem(DISMISS_KEY, JSON.stringify([...dismissed(), `${id}|${orderAlerts.get(id)?.at}`].slice(-200))); } catch { /* تجاهل */ }
         orderAlerts.delete(id);
         paintAlerts();
         return;
@@ -289,7 +293,12 @@ staffGate({
     let stockTimer;
     const stockSoon = () => { clearTimeout(stockTimer); stockTimer = setTimeout(ctx.checkStock, 500); };
     ctx.ordersListeners.add(stockSoon);
-    sb.channel('menu-updates').on('broadcast', { event: 'changed' }, stockSoon).subscribe();
+    let menuTimer;
+    sb.channel('menu-updates').on('broadcast', { event: 'changed' }, () => {
+      stockSoon();
+      clearTimeout(menuTimer);
+      menuTimer = setTimeout(() => ctx.menuListeners.forEach((fn) => fn()), 600);
+    }).subscribe();
     setInterval(ctx.checkStock, 30000);
     ctx.checkStock();
 

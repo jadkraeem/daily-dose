@@ -29,8 +29,8 @@ export function mount(el, ctx) {
   const qtyOf = (id) => lines.filter((l) => l.item_id === id).reduce((s, l) => s + l.qty, 0);
   const newKey = () => Math.random().toString(36).slice(2, 9);
 
-  async function load() {
-    setHTML(el, loadingTpl());
+  async function load({ quiet = false } = {}) {
+    if (!quiet) setHTML(el, loadingTpl());
     let saved = recall('pos');
     // بدون نت: منفتح فورًا بالنسخة المحفوظة على الجهاز
     if (!(isOffline() && saved)) {
@@ -43,10 +43,14 @@ export function mount(el, ctx) {
       const err = c.error || i.error || t.error || o.error;
       if (!err) { saved = { cats: c.data, items: i.data, tables: t.data, offers: o.data }; remember('pos', saved); markDown(false); }
       else if (isNetworkError(err) && saved) markDown(true);
-      else { setHTML(el, errorTpl(err)); return; }
+      else { if (!quiet) setHTML(el, errorTpl(err)); return; }
     }
     cats = saved.cats; items = saved.items.filter((x) => cats.some((k) => k.id === x.category_id)); tables = saved.tables; offers = saved.offers;
-    renderShell();
+    if (!quiet || !$('[data-tiles]', el)) { renderShell(); return; }
+    // تحديث لحظي (سعر أو صنف): الطلب اللي عم يتسجّل بيضل متل ما هو
+    lines = lines.filter((l) => itemById(l.item_id));
+    renderCats(); renderTiles();
+    if (el.contains(document.activeElement) && document.activeElement.matches('[data-note]')) refreshQuote(); else renderTicket();
   }
 
   function renderShell() {
@@ -259,6 +263,8 @@ export function mount(el, ctx) {
   });
 
   onOfflineChange(() => { if (el.isConnected) paintNet(); });
+  const live = () => { if (!isOffline()) load({ quiet: true }); };
+  ctx.menuListeners.add(live);
   load();
-  return () => document.body.classList.remove('pos-open');
+  return () => { ctx.menuListeners.delete(live); document.body.classList.remove('pos-open'); };
 }
