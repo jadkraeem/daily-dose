@@ -389,9 +389,10 @@ export function staffGate({ root, allowed, title, onReady, login }) {
     if (!profile) { renderBlocked(root, 'حساب غير مرتبط', 'هذا الحساب غير مسجّل كموظف. تواصل مع المدير.'); return; }
     if (!profile.active) { renderBlocked(root, 'الحساب معطّل', 'تم تعطيل هذا الحساب. تواصل مع المدير.'); return; }
     if (!allowed.includes(profile.role)) {
-      const link = profile.role === 'kitchen'
-        ? '<p style="margin:10px 0"><a href="kitchen.html">الانتقال إلى شاشة المطبخ ←</a></p>'
-        : '<p style="margin:10px 0"><a href="casher.html">الانتقال إلى لوحة الكاشير ←</a></p>';
+      const [page, label] = profile.role === 'kitchen' ? ['kitchen.html', 'شاشة المطبخ']
+        : ['waiter', 'shisha'].includes(profile.role) ? ['waiter.html', 'تطبيق الصالة']
+          : ['casher.html', 'لوحة الكاشير'];
+      const link = `<p style="margin:10px 0"><a href="${page}">الانتقال إلى ${label} ←</a></p>`;
       renderBlocked(root, 'لا تملك صلاحية لهذه الصفحة', `دورك: ${ROLE_LABELS[profile.role]}`, link);
       return;
     }
