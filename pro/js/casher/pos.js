@@ -2,6 +2,7 @@
 import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl } from './util.js';
 import { kitchenTpl } from './receipt.js';
+import { search as fuzzy } from '../search.js';
 import { printThermal } from './thermal.js';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
@@ -30,7 +31,7 @@ export function mount(el, ctx) {
     setHTML(el, loadingTpl());
     const [c, i, t] = await Promise.all([
       sb.from('categories').select('id, name').eq('active', true).order('sort').order('id'),
-      sb.from('menu_items').select('id, category_id, name, price, sold_out, sort').order('sort').order('id'),
+      sb.from('menu_items').select('id, category_id, name, name_en, price, sold_out, sort').order('sort').order('id'),
       sb.from('cafe_tables').select('number, label').eq('active', true).order('number'),
     ]);
     const err = c.error || i.error || t.error;
@@ -80,11 +81,13 @@ export function mount(el, ctx) {
   function renderCats() {
     setHTML($('[data-cats]', el), html`
       <button class="btn btn-sm ${filter === 'all' ? 'on' : ''}" data-cat="all" type="button">الكل</button>
-      ${cats.map((c) => html`<button class="btn btn-sm ${String(filter) === String(c.id) ? 'on' : ''}" data-cat="${c.id}" type="button">${c.name}</button>`)}`);
+      ${cats.map((c) => html`<button class="btn btn-sm ${String(filter) === String(c.id) ? 'on' : ''}" data-cat="${c.id}" type="button" title="${c.name}">
+        <span class="cat-full">${c.name}</span><span class="cat-short">${c.name.replace(/^المشروبات\s+/, '')}</span></button>`)}`);
   }
 
   function renderTiles() {
-    const list = items.filter((i) => (filter === 'all' || i.category_id === Number(filter)) && (!search || i.name.includes(search)));
+    // البحث بيدوّر بكل الأقسام حتى لو قسم معيّن محدد
+    const list = search ? fuzzy(items, search, (i) => [i.name, i.name_en]) : items.filter((i) => filter === 'all' || i.category_id === Number(filter));
     setHTML($('[data-tiles]', el), list.length ? html`${list.map((i) => html`
       <button class="pos-tile ${i.sold_out ? 'sold' : ''}" data-item="${i.id}" type="button" ${i.sold_out ? html`disabled` : ''}>
         ${qtyOf(i.id) ? html`<span class="in-cart num">${qtyOf(i.id)}</span>` : ''}

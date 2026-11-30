@@ -1,0 +1,63 @@
+// بحث متسامح بالعربي: بيتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات، وبيسمح بغلطة حرف أو حرفين
+
+export const norm = (s) => String(s || '').toLowerCase()
+  .replace(/[ً-ْٰـ]/g, '')          // التشكيل والتطويل
+  .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ک/g, 'ك').replace(/[غگ]/g, 'ج')       // «مانجا» و«مانغا» نفس الشي
+  .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** أقل عدد تعديلات ليصير a بداية من b (حذف/إضافة/تبديل/قلب حرفين) */
+function prefixDistance(a, b) {
+  const n = b.length;
+  let prev2 = null;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= n; j += 1) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (prev2 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      cur[j] = v;
+    }
+    prev2 = prev; prev = cur;
+  }
+  return Math.min(...prev);
+}
+
+/** درجة تطابق كلمة البحث مع الاسم: 0 تطابق تام، رقم أكبر أبعد، null ما بيطابق */
+function tokenScore(t, words, joined) {
+  if (words.some((w) => w.startsWith(t))) return 0;
+  if (joined.includes(t)) return 1;                       // «بانكيك» ← «بان كيك»
+  const bare = t.startsWith('ال') && t.length > 3 ? t.slice(2) : null;
+  if (bare && joined.includes(bare)) return 1;
+  if (t.length < 3) return null;
+  if (t.length === 3) {   // كلمة قصيرة: بنسمح بحرف ناقص بس («وفل» ← «وافل»)، بلا تبديل حروف
+    const missing = (w) => w.length >= 4 && [0, 1, 2, 3].some((i) => w.slice(0, i) + w.slice(i + 1, 4) === t);
+    return words.some(missing) ? 2 : null;
+  }
+  const allowed = t.length >= 6 ? 2 : 1;
+  const best = Math.min(...words.map((w) => prefixDistance(t, w)), prefixDistance(t, joined));
+  return best <= allowed ? 1 + best : null;
+}
+
+/** يرجع الأصناف المطابقة مرتّبة: الأقرب أولاً، مع الحفاظ على ترتيب المنيو عند التساوي */
+export function search(items, query, textsOf) {
+  const q = norm(query);
+  if (!q) return items;
+  const tokens = q.split(' ');
+  const scored = [];
+  items.forEach((it, i) => {
+    const text = norm(textsOf(it).filter(Boolean).join(' '));
+    const words = text.split(' ');
+    const joined = words.join('');
+    let total = 0;
+    for (const t of tokens) {
+      const s = tokenScore(t, words, joined);
+      if (s === null) return;
+      total += s;
+    }
+    scored.push({ it, i, total });
+  });
+  const best = Math.min(...scored.map((x) => x.total));
+  // إذا في تطابق واضح ما منعرض التخمينات البعيدة
+  return scored.filter((x) => x.total <= (best === 0 ? 1 : best + 1)).sort((a, b) => a.total - b.total || a.i - b.i).map((x) => x.it);
+}

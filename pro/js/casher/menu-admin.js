@@ -1,6 +1,7 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
 import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
+import { search as fuzzy } from '../search.js';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -57,8 +58,8 @@ export function mount(el, ctx) {
   }
 
   function render() {
-    const shown = items.filter((it) => (filterCat === 'all' || it.category_id === Number(filterCat))
-      && (!search || it.name.includes(search) || (it.name_en || '').toLowerCase().includes(search.toLowerCase())));
+    const inCat = items.filter((it) => filterCat === 'all' || it.category_id === Number(filterCat));
+    const shown = fuzzy(inCat, search, (it) => [it.name, it.name_en]);
     setHTML(list, shown.length ? html`<div class="cards">${shown.map((it) => html`
       <article class="tile" data-item="${it.id}">
         <header><b>${it.name}</b><span class="badge ${it.sold_out ? 'badge-danger' : 'badge-ok'}">${it.sold_out ? 'نفد من المخزون' : 'متوفر'}</span></header>

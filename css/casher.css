@@ -266,3 +266,12 @@ body.pos-open .ai-fab, body.pos-open .ai-panel, body.pos-open .mb-install { disp
   .ticket .send-row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; margin-top: 0 !important; }
   .ticket .send-row .btn { flex: none !important; width: 100%; min-height: 40px !important; font-size: 13px; padding-inline: 4px; }
 }
+
+/* أقسام نقطة البيع: على الموبايل كلها ظاهرة بأسماء مختصرة */
+.cat-short { display: none; }
+@media (max-width: 699px) {
+  .cat-full { display: none; }
+  .cat-short { display: inline; }
+  .pos [data-cats] { flex-wrap: wrap; overflow: visible; }
+  .pos [data-cats] .btn { flex: 1 1 auto; padding: 4px 8px; }
+}

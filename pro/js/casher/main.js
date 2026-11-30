@@ -133,7 +133,7 @@ staffGate({
     const autoPrint = () => { try { const v = localStorage.getItem(AUTO_KEY); return v ? v === 'on' : !ctx.isManager; } catch { return !ctx.isManager; } };
     const autoBtn = $('#auto-print');
     const paintAuto = () => {
-      autoBtn.textContent = autoPrint() ? '🎫 طباعة تلقائية' : '🎫 الطباعة يدوية';
+      autoBtn.textContent = autoPrint() ? '🎫 طباعة تلقائية: شغّالة' : '🎫 طباعة تلقائية: مطفية';
       autoBtn.classList.toggle('btn-gold', autoPrint());
       autoBtn.setAttribute('aria-pressed', String(autoPrint()));
     };
