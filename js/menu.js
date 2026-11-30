@@ -86,6 +86,19 @@ async function loadMenu() {
   renderMenu();
 }
 
+// ---------- نزول الأصناف ----------
+// كل صنف بينزل لما يوصل للشاشة، واللي بيظهروا سوا بينزلوا ورا بعض
+const dropper = new IntersectionObserver((es) => es.filter((e) => e.isIntersecting).forEach((e, i) => {
+  const el = e.target; dropper.unobserve(el);
+  el.style.setProperty('--d', Math.min(i, 7) * 90 + 'ms');
+  el.classList.replace('wait', 'drop');
+}), { rootMargin: '0px 0px -30px 0px' });
+function armDrop(list) {
+  if (reduce) return;
+  list.forEach((el) => { dropper.unobserve(el); el.classList.remove('drop'); el.classList.add('wait'); dropper.observe(el); });
+}
+$('menu').addEventListener('animationend', (e) => { if (e.animationName === 'drop') e.target.classList.remove('drop'); });
+
 let built = false;
 function renderMenu() {
   const menu = $('menu'), tabs = $('tabs');
@@ -104,7 +117,8 @@ function renderMenu() {
   });
   // الأصناف اللي انحذفت من الكاشير بتنشال من الطلب
   cart = cart.filter((l) => items[l.id] && items[l.id].ok);
-  sync(); observe(); built = true; current = null; onScroll();
+  sync(); observe(); if (!built) armDrop(menu.querySelectorAll('.item'));   // التحديث اللحظي بيضل صامت
+  built = true; current = null; onScroll();
   if (scrollKeep) scrollTo(0, scrollKeep);
 }
 
@@ -328,6 +342,7 @@ $('tabs').addEventListener('click', (e) => {
   const sec = $('cat-' + a.dataset.i); if (!sec) return;
   const bar = $('tabs').parentElement, under = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight;
   scrollTo(0, Math.ceil(sec.getBoundingClientRect().top + scrollY - under));
+  armDrop(sec.querySelectorAll('.item'));   // الضغط على قسم بيعيد الحركة
   onScroll();
 });
 

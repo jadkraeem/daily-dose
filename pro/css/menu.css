@@ -88,6 +88,9 @@ a { color: inherit; }
 @media (max-width: 760px) { .items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 .item { border: 1px solid var(--line-l); background: var(--white); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-height: 250px; transition: border-color .25s, transform .25s; }
 .item:hover { border-color: var(--gold); }
+.item.wait { opacity: 0; }
+.item.drop { animation: drop .6s cubic-bezier(.22, 1.25, .36, 1) var(--d, 0ms) backwards; }
+@keyframes drop { from { opacity: 0; transform: translateY(-46px) scale(.94); } }
 .item .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 22px; }
 .item .idx { font: 500 12px var(--mono); opacity: .5; }
 .item .tag { font: 700 11.5px var(--body); color: var(--danger); border: 1px solid currentColor; border-radius: 999px; padding: 0 9px; }
