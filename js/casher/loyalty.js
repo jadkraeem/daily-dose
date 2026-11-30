@@ -1,6 +1,7 @@
 // بطاقات الولاء: بحث، ختم، تسليم هدية، بطاقة جديدة، والإعدادات (صاحب المحل)
 import { sb, html, setHTML, $, errMsg, toast, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
+import { scanCard } from './scan.js';
 
 export function mount(el, ctx) {
   let cards = [];
@@ -13,6 +14,7 @@ export function mount(el, ctx) {
     <form class="row" data-search novalidate style="margin-bottom:14px">
       <input class="input" name="q" placeholder="رقم الجوال، الاسم، أو رمز البطاقة" aria-label="بحث عن بطاقة" style="max-width:360px">
       <button class="btn" type="submit">🔍 بحث</button>
+      <button class="btn btn-gold" type="button" data-scan>📷 مسح البطاقة</button>
     </form>
     <div data-list>${loadingTpl()}</div>`);
   const box = $('[data-list]', el);
@@ -39,7 +41,8 @@ export function mount(el, ctx) {
           ${ready ? html`<button class="btn btn-sm btn-ok" data-act="loyalty_redeem" type="button">🎁 تسليم الهدية</button>` : ''}
           <button class="btn btn-sm btn-ghost" data-act="loyalty_unstamp" type="button">↩ تراجع</button>
           <button class="btn btn-sm btn-ghost" data-link type="button">📲 رابط البطاقة</button>
-          ${ctx.isManager ? html`<button class="btn btn-sm btn-ghost" data-edit type="button">تعديل</button>` : ''}
+          ${ctx.isManager ? html`<button class="btn btn-sm btn-ghost" data-edit type="button">تعديل</button>
+            <button class="btn btn-sm btn-danger" data-delete type="button">🗑 حذف</button>` : ''}
         </div></article>`;
     })}</div>` : emptyTpl(query ? 'ما لقينا بطاقة' : 'لا توجد بطاقات بعد', 'الزبون بيسجّل من صفحة «بطاقتي» بالمنيو، أو اعملله بطاقة من هون.'));
   }
@@ -116,11 +119,27 @@ export function mount(el, ctx) {
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-add]')) return newCard();
+    if (e.target.closest('[data-scan]')) {
+      const code = await scanCard();
+      if (!code) return;
+      query = code;
+      el.querySelector('[data-search] input').value = code;
+      return load();
+    }
     if (e.target.closest('[data-settings]')) return settings();
     const host = e.target.closest('[data-code]');
     if (!host) return;
     const c = cards.find((x) => x.code === host.dataset.code);
     if (e.target.closest('[data-edit]')) return editCard(c);
+    if (e.target.closest('[data-delete]')) {
+      // تأكيدين لأنو الحذف نهائي
+      if (!(await confirmDialog(`حذف بطاقة «${c.name}»؟ بتروح أختامه (${c.stamps}) وما بترجع.`, { danger: true, okLabel: 'متابعة' }))) return;
+      if (!(await confirmDialog(`تأكيد أخير: حذف بطاقة «${c.name}» نهائياً؟`, { danger: true, okLabel: 'حذف نهائي' }))) return;
+      const { error } = await sb.rpc('loyalty_delete_card', { p_code: c.code });
+      if (error) return toast(errMsg(error), 'error', 6000);
+      toast('انحذفت البطاقة', 'success');
+      return load();
+    }
     if (e.target.closest('[data-link]')) {
       const url = new URL(`loyalty.html?c=${c.code}`, location.href).href;
       try { await navigator.clipboard.writeText(url); toast('انتسخ رابط البطاقة، ابعته للزبون', 'success'); }

@@ -1068,6 +1068,14 @@
       audit(db, ctx, 'تعديل إعدادات الولاء', reward, `${needed} أختام`);
       return null;
     },
+    loyalty_delete_card(db, ctx, p) {
+      need(ctx.role === 'manager', 'هذه العملية لصاحب المحل فقط.', '42501');
+      const c = findCard(db, p.p_code);
+      db.loyalty_cards = db.loyalty_cards.filter((x) => x !== c);
+      db.loyalty_events = db.loyalty_events.filter((x) => x.card_id !== c.id);
+      audit(db, ctx, 'حذف بطاقة ولاء', c.name, `${c.stamps} أختام`);
+      return null;
+    },
     loyalty_edit_card(db, ctx, p) {
       need(ctx.role === 'manager', 'تعديل البطاقة لصاحب المحل فقط.', '42501');
       const c = findCard(db, p.p_code), n = String(p.p_name || '').trim(), ph = phoneKey(p.p_phone), st = Number(p.p_stamps);

@@ -4,4 +4,4 @@ export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_w0-bscTi4h8ExH_BQD_3Ig_t
 export const DB_SCHEMA = 'cafe';
 export const LOYALTY_STORE = 'dd-loyalty-code';
 export const AUTH_STORE = 'dd-cafe-auth';
-export const AI_WORKER_URL = '';
+export const AI_WORKER_URL = 'https://daily-dose-assistant.dailydosecafe.workers.dev';

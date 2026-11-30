@@ -3,12 +3,12 @@
 // =========================================================
 import { sb, html, setHTML, $, withBusy } from './common.js';
 import { AI_WORKER_URL } from './config.js';
+import { quickActions } from './assistant-quick.js';
 
 const MAX_Q = 1000;      // نفس الحد المفروض في الـ Worker
 const MAX_HISTORY = 10;  // آخر 10 رسائل فقط تُرسل
 
 export function mountAssistant(profile) {
-  if (!AI_WORKER_URL) return;   // المساعد مو مفعّل لهالمحل
   const history = [];
 
   const fab = document.createElement('button');
@@ -24,6 +24,7 @@ export function mountAssistant(profile) {
     <div class="ai-head"><b>المساعد الذكي</b>
       <div class="row"><button class="btn btn-sm btn-ghost" data-clear type="button">محادثة جديدة</button>
       <button class="btn btn-sm btn-ghost btn-icon" data-x type="button" aria-label="إغلاق">✕</button></div></div>
+    <div class="ai-quick" data-quick>${quickActions(profile.role).map((a, i) => html`<button class="btn btn-sm" type="button" data-q="${i}">${a.label}</button>`)}</div>
     <div class="ai-msgs" aria-live="polite">
       <div class="ai-msg assistant">أهلاً ${profile.full_name}! اسألني عن الطلبات، المبيعات، المخزون، المنيو، أو أي سؤال عام.</div>
     </div>
@@ -67,7 +68,7 @@ export function mountAssistant(profile) {
     const q = ta.value.trim();
     if (!q) return;
     if (q.length > MAX_Q) { add('error', `السؤال طويل جداً (الحد ${MAX_Q} حرف).`); return; }
-    if (AI_WORKER_URL.includes('WORKERS_SUBDOMAIN')) { add('error', 'المساعد غير مُعدّ بعد.'); return; }
+    if (!AI_WORKER_URL || AI_WORKER_URL.endsWith('.invalid')) { add('user', q); ta.value = ''; add('assistant', 'الأسئلة الحرة مو مفعّلة بهالنسخة. استعمل الأزرار فوق: بتجاوب من بيانات المحل مباشرة.'); return; }
 
     add('user', q);
     ta.value = '';
@@ -99,6 +100,22 @@ export function mountAssistant(profile) {
           : err.message && /[؀-ۿ]/.test(err.message) ? err.message
           : 'تعذّر الوصول إلى المساعد. تحقق من الإنترنت وحاول مرة أخرى.');
       }
+    });
+  });
+
+  const actions = quickActions(profile.role);
+  panel.querySelector('[data-quick]').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-q]');
+    if (!b) return;
+    const a = actions[Number(b.dataset.q)];
+    add('user', a.label);
+    const pending = add('assistant', '…');
+    await withBusy(b, async () => {
+      try {
+        const { data } = await sb.from('settings').select('late_minutes').maybeSingle();
+        pending.textContent = await a.run({ lateMinutes: data?.late_minutes });
+      } catch (err) { pending.remove(); add('error', err.message || 'تعذّر حساب الجواب.'); }
+      pending.scrollIntoView({ block: 'nearest' });
     });
   });
 }

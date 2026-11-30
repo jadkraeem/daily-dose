@@ -15,6 +15,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'pro')
 URL = 'https://zvwhiqjmydyyswwqmcwy.supabase.co'
+AI = 'https://daily-dose-assistant.dailydosecafe.workers.dev'
 KEY = 'sb_publishable_w0-bscTi4h8ExH_BQD_3Ig_tGUx7qUX'
 PAGES = ['index.html', 'casher.html', 'kitchen.html', 'loyalty.html', 'waiter.html']
 DIRS = ['css', 'js', 'icons', 'vendor']
@@ -60,9 +61,9 @@ export const SUPABASE_PUBLISHABLE_KEY = '{KEY}';
 export const DB_SCHEMA = 'cafe';
 export const LOYALTY_STORE = '{'dd-loyalty-code' if live else 'ddnext-loyalty-code'}';
 export const AUTH_STORE = 'dd-cafe-auth';
-export const AI_WORKER_URL = '';
+export const AI_WORKER_URL = '{AI}';
 """)
-    connect = f"connect-src 'self' {URL} {URL.replace('https://', 'wss://')};"
+    connect = f"connect-src 'self' {URL} {URL.replace('https://', 'wss://')} {AI};"
     for page in PAGES:
         path = os.path.join(dest, page)
         s = load(path)
