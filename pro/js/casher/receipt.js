@@ -1,5 +1,5 @@
 // قوالب الطباعة: فاتورة الزبون وورقة المطبخ
-import { sb, html, money, fmtDateTime, toast, errMsg } from '../common.js';
+import { sb, html, money, fmtDateTime, fmtTime, toast, errMsg } from '../common.js';
 import { orderPlace } from '../orders-feed.js';
 import { printThermal } from './thermal.js';
 
@@ -35,11 +35,10 @@ export function receiptTpl(o, settings) {
 export function kitchenTpl(o) {
   return html`<div class="ticket">
     <div class="big">${orderPlace(o)}</div>
-    <div class="center small">طلب #${o.id} · ${fmtDateTime(o.created_at)}</div>
+    <div class="center small">ورقة المطبخ · طلب #${o.id} · ${fmtTime(o.created_at)}</div>
     <hr>
     ${(o.order_items || []).map((l) => html`<div class="item">${l.qty}× ${l.item_name}
       ${l.note ? html`<div class="note">✎ ${l.note}</div>` : ''}</div>`)}
-    <div class="end">ورقة المطبخ</div>
   </div>`;
 }
 

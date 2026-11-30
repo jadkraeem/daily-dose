@@ -398,6 +398,7 @@
 
     async _run() {
       await delay(40 + Math.random() * 80);
+      if (!navigator.onLine) return offlineError();
       try {
         const data = this._exec();
         return { data, error: null, count: null, status: 200, statusText: 'OK' };
@@ -715,6 +716,24 @@
       const t = db.cafe_tables.find((x) => x.number === Number(p.p_table) && x.active);
       need(t, 'اختر طاولة صحيحة وفعّالة.');
       return insertOrder(db, events, t.id, t.number, 'table', p.p_items, ctx.uid);
+    },
+    pos_send_order(db, ctx, p, events) {
+      requireTill(ctx);
+      need(p.p_ref, 'رقم الطلب من الجهاز ناقص.');
+      const old = db.orders.find((o) => o.client_ref === p.p_ref);
+      if (old) return Object.assign({ order_id: old.id, lines: db.order_items.filter((l) => l.order_id === old.id), duplicate: true }, old);
+      const table = p.p_type === 'table' ? db.cafe_tables.find((x) => x.number === Number(p.p_table) && (p.p_offline_at || x.active)) : null;
+      need(p.p_type === 'takeaway' || (p.p_type === 'table' && (table || p.p_offline_at)), 'اختر طاولة صحيحة وفعّالة.');
+      // طلب انسجّل بدون نت انباع فعلًا: ما منرفضه إذا الصنف خلص
+      const kept = p.p_offline_at ? db.menu_items.map((m) => ({ m, available: m.available, track: m.track_stock })) : [];
+      kept.forEach((k) => { k.m.available = true; k.m.track_stock = false; });
+      let r;
+      try { r = insertOrder(db, events, table ? table.id : null, p.p_type === 'table' ? Number(p.p_table) : null, p.p_type, p.p_items, ctx.uid); }
+      finally { kept.forEach((k) => { k.m.available = k.available; k.m.track_stock = k.track; }); }
+      const o = db.orders.find((x) => x.id === r.order_id);
+      o.client_ref = p.p_ref;
+      if (p.p_offline_at) { o.created_at = p.p_offline_at; o.offline_at = p.p_offline_at; r.created_at = p.p_offline_at; audit(db, ctx, 'طلب انسجّل بدون نت', `طلب #${o.id} (${o.total})`, ''); }
+      return r;
     },
     pay_order(db, ctx, p, events) {
       requireTill(ctx);
@@ -1108,8 +1127,10 @@
     },
   };
 
+  const offlineError = () => ({ data: null, error: { message: 'TypeError: Failed to fetch' } });   // محاكاة انقطاع النت
   async function rpc(name, params) {
     await delay(80 + Math.random() * 120);
+    if (!navigator.onLine) return offlineError();
     const fn = RPC[name];
     if (!fn) return { data: null, error: { message: `function ${name} not found`, code: 'PGRST202' } };
     try {
