@@ -70,6 +70,10 @@
 
   <div class="tape-wrap" aria-hidden="true"><div class="tape"><div class="tape-track" id="tape"></div></div></div>
 
+  <div class="svc-top" id="svcTop" role="group" aria-label="نداء الخدمة" hidden>
+    <button type="button" data-call="waiter">🙋 نادي النادل</button>
+    <button type="button" data-call="charcoal">🔥 غيّر الفحم</button>
+  </div>
   <nav class="tabs" aria-label="أقسام المنيو"><div class="tabs-in" id="tabs"><i class="bar" id="tabBar"></i></div></nav>
   <div id="menu"><p class="state" id="menuState">عم نجهّز المنيو…</p></div>
 
@@ -103,9 +107,9 @@
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="فاتورة الطلب"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="svc" id="svc" hidden>
+<div class="svc away" id="svc" hidden>
   <div class="svc-menu" id="svcMenu" hidden>
-    <button type="button" data-call="waiter">🙋 نادي الكرسون</button>
+    <button type="button" data-call="waiter">🙋 نادي النادل</button>
     <button type="button" data-call="charcoal">🔥 غيّر الفحم</button>
   </div>
   <button type="button" class="svc-fab" id="svcFab" aria-expanded="false" aria-controls="svcMenu">🛎️ <span>خدمة</span></button>

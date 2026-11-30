@@ -302,6 +302,9 @@ function observe() {
 function moveBar(a) { const tabs = $('tabs'), r = a.getBoundingClientRect(), pr = tabs.getBoundingClientRect(); $('tabBar').style.width = r.width + 'px'; $('tabBar').style.transform = 'translateX(' + (r.left - pr.left + tabs.scrollLeft) + 'px)'; }
 function onScroll() {
   $('nav').classList.toggle('scrolled', scrollY > 40);
+  // الزر العائم بيظهر بس بعد ما الزرين اللي تحت العروض يطلعوا من الشاشة لفوق
+  const away = $('svcTop').getBoundingClientRect().bottom > 70;
+  $('svc').classList.toggle('away', away); if (away && !$('svcMenu').hidden) svcOpen(false);
   const secs = document.querySelectorAll('.cat'); if (!secs.length) return;
   const line = $('tabs').getBoundingClientRect().bottom + 40; let act = secs[0];   // القسم اللي تحت التبويبات
   secs.forEach((s) => { if (s.getBoundingClientRect().top <= line) act = s; });
@@ -349,16 +352,16 @@ async function callService(kind, btn) {
   btn.disabled = true;
   const { data, error } = await dbClient.rpc('call_service', { p_table: tableFromQR, p_kind: kind });
   btn.disabled = false; svcOpen(false);
-  if (error) { toast(/[\u0600-\u06FF]/.test(error.message) ? error.message : 'ما قدرنا نبعت النداء. نادي الكرسون مباشرة.'); return; }
+  if (error) { toast(/[\u0600-\u06FF]/.test(error.message) ? error.message : 'ما قدرنا نبعت النداء. نادي النادل مباشرة.'); return; }
   if (data === 'sent') dbClient.functions.invoke('notify-waiters', { body: {} }).catch(() => {});   // إشعار موبايلات الكراسين
   toast(data === 'pending' ? 'نداءك واصل، جايين لعندك' : kind === 'charcoal' ? 'وصل: رح نغيّرلك الفحم' : 'وصل: جاي لعندك');
 }
 $('svcFab').addEventListener('click', () => svcOpen($('svcMenu').hidden));
-$('svcMenu').addEventListener('click', (e) => { const b = e.target.closest('[data-call]'); if (b) callService(b.dataset.call, b); });
+['svcTop', 'svcMenu'].forEach((id) => $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-call]'); if (b) callService(b.dataset.call, b); }));
 
 // ---------- التشغيل ----------
 function showWhere() {
-  $('svc').hidden = !tableFromQR;
+  $('svc').hidden = $('svcTop').hidden = !tableFromQR;
   $('where').textContent = tableFromQR ? '// طاولة ' + tableFromQR + ' · يصلك الطلب لطاولتك' : '// طلب عام · تستلم من الكاشير';
   $('infoTable').replaceChildren(...(tableFromQR ? ['طاولتك', h('br'), 'رقم ' + tableFromQR] : ['طلب من الطاولة', h('br'), 'امسح رمز QR']));
 }
