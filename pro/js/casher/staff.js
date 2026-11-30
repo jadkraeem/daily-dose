@@ -39,7 +39,7 @@ export function mount(el, ctx) {
         <thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th><th>أُضيف</th><th></th></tr></thead>
         <tbody>${staff.map((s) => html`<tr data-id="${s.id}">
           <td><b>${s.full_name}</b>${s.id === me ? html` <span class="badge badge-gold">أنت</span>` : ''}</td>
-          <td dir="ltr" style="text-align:end">${s.email ?? '—'}</td>
+          <td dir="ltr" style="text-align:end">${/@pin\.dailydose\.app$/.test(s.email ?? '') ? '🔢 دخول برمز' : s.email ?? '—'}</td>
           <td>${ROLE_LABELS[s.role]}</td>
           <td>${s.active ? html`<span class="badge badge-ok">فعّال</span>` : html`<span class="badge badge-danger">معطّل</span>`}</td>
           <td class="num" style="font-size:12px">${fmtDateTime(s.created_at)}</td>

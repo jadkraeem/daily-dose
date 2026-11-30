@@ -1,34 +1,35 @@
 # Daily Dose ☕ — CAFE & MORE
 
-## 🟢 الموقع الحي (الشغّال بالمحل)
+## 🟢 الموقع الرسمي (النظام الكامل، من 2026-11-30)
 | الصفحة | الرابط |
 |---|---|
 | المنيو (للزبائن) | https://jadkraeem.github.io/daily-dose/ |
 | بطاقة الولاء (للزبائن) | https://jadkraeem.github.io/daily-dose/loyalty.html |
-| الكاشير | https://jadkraeem.github.io/daily-dose/casher.html |
+| الكاشير ولوحة صاحب المحل | https://jadkraeem.github.io/daily-dose/casher.html |
 | المطبخ | https://jadkraeem.github.io/daily-dose/kitchen.html |
+| الصالة (كرسون / أراكيل) | https://jadkraeem.github.io/daily-dose/waiter.html |
 
-## 🧪 النظام الكامل الجديد (نسخة تجريبية)
-بياناته تجريبية ومحفوظة بمتصفحك بس: **الطلبات منه ما بتوصل للمحل**. التفاصيل بملف [pro/README.md](pro/README.md).
+دليل الميزات: [pro/README.md](pro/README.md) · القاعدة: مخطط `cafe` بمشروع Supabase (الملفات بمجلد `supabase/`).
 
-| الصفحة | الرابط |
-|---|---|
-| المنيو (طاولة 5) | https://jadkraeem.github.io/daily-dose/pro/index.html?table=5 |
-| بطاقة الولاء | https://jadkraeem.github.io/daily-dose/pro/loyalty.html |
-| الكاشير ولوحة صاحب المحل | https://jadkraeem.github.io/daily-dose/pro/casher.html |
-| المطبخ | https://jadkraeem.github.io/daily-dose/pro/kitchen.html |
-| الصالة (كرسون / أراكيل) | https://jadkraeem.github.io/daily-dose/pro/waiter.html |
-
-الدخول من أزرار الدخول السريع (كلمة سر التجربة `dd1234`).
+## 🧪 نسخة تجريبية (بيانات وهمية بمتصفحك)
+https://jadkraeem.github.io/daily-dose/pro/casher.html — كلمة سر التجربة `dd1234`.
 
 ## 📁 ترتيب المشروع
 | المجلد | شو فيه |
 |---|---|
-| المجلد الرئيسي | الموقع الحي |
-| `pro/` | النظام الكامل الجديد |
-| `supabase/` | قاعدة بيانات الموقع الحي (الملفات والاختبارات) |
-| `old/` | التصاميم القديمة (نسخ احتياطية) |
+| المجلد الرئيسي | الموقع الرسمي (بينبني من `pro/` بالأمر `python -I tools/build.py live`) |
+| `pro/` | الكود المصدري والنسخة التجريبية |
+| `next/` | نسخة تجربة قبل النشر على القاعدة الحقيقية |
+| `supabase/` | ملفات القاعدة ودوال السيرفر |
+| `old/v1/` | الموقع السابق بالضبط (للرجوع) |
 | `icons/` | أيقونات التطبيقات والتواصل |
+
+## ⏪ الرجوع للموقع السابق
+انسخ ملفات `old/v1/` فوق المجلد الرئيسي وارفعها. وإذا كان ملف `supabase/run_pin_update.sql` مطبّق، شغّل بـ SQL Editor:
+
+```sql
+grant execute on function public.place_order(uuid, text, jsonb) to anon, authenticated;
+```
 
 ## 📲 تثبيت كتطبيق (مجاناً)
 

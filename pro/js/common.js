@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from '.
 
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA },
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH_STORE },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: /waiter\.html$/.test(location.pathname) ? `${AUTH_STORE}-hall` : AUTH_STORE },   // جلسة الصالة منفصلة عن الكاشير
 });
 
 export const TZ = 'Asia/Damascus';
@@ -359,13 +359,13 @@ function renderBlocked(root, title, message, extra = '') {
  * يعرض شاشة الدخول حتى يسجّل موظف مسموح له، ثم يستدعي onReady(profile).
  * allowed: الأدوار المسموحة لهذه الصفحة.
  */
-export function staffGate({ root, allowed, title, onReady }) {
+export function staffGate({ root, allowed, title, onReady, login }) {
   let started = false;
   let checking = false;   // يمنع تشغيل اللوحة مرتين عند وصول INITIAL_SESSION و SIGNED_IN معاً
   const check = async (session) => {
     if (!session) {
       if (started) { location.reload(); return; }
-      if (!checking) renderLogin(root, title);
+      if (!checking) (login || renderLogin)(root, title);
       return;
     }
     if (started || checking) return;

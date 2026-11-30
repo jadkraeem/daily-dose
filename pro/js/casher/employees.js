@@ -20,6 +20,7 @@ export function mount(el, ctx) {
   let staff = [];
   let pays = [];
   let accounts = [];
+  let pinned = [];   // أرقام الموظفين اللي إلهم رمز دخول
   let month = todayYMD().slice(0, 7);
 
   async function load() {
@@ -31,6 +32,7 @@ export function mount(el, ctx) {
     const err = e.error || p.error || a.error;
     if (err) { setHTML(el, errorTpl(err)); return; }
     [staff, pays, accounts] = [e.data, p.data, a.data];
+    pinned = (await sb.rpc('pin_employees')).data || [];
     render();
   }
 
@@ -77,7 +79,7 @@ export function mount(el, ctx) {
         <thead><tr><th>الموظف</th><th>الدوام</th><th>الراتب</th><th>سلف</th><th>مكافآت / خصم</th><th>الباقي</th><th>موعد القبض</th><th></th></tr></thead>
         <tbody>${staff.map((s) => { const a = acc.get(s.id); return html`<tr data-id="${s.id}">
           <td class="wrap"><b>${s.name}</b><div class="muted" style="font-size:12px">${[s.job, s.phone].filter(Boolean).join(' · ')}</div>
-            ${dutyText(s) ? html`<div style="font-size:12px"><span class="badge ${s.account_id ? 'badge-ok' : 'badge-warn'}">${dutyText(s)}${s.account_id ? '' : ' · بدون حساب'}</span></div>` : ''}</td>
+            ${dutyText(s) ? html`<div style="font-size:12px"><span class="badge ${s.account_id || pinned.includes(s.id) ? 'badge-ok' : 'badge-warn'}">${dutyText(s)}${pinned.includes(s.id) ? ' · 🔢 رمز مفعّل' : s.account_id ? '' : ' · بدون رمز دخول'}</span></div>` : ''}</td>
           <td class="wrap">${s.shift_hours || '—'}</td>
           <td class="num">${money(s.salary)}</td>
           <td class="num">${a.advance ? money(a.advance) : '—'}</td>
@@ -86,6 +88,7 @@ export function mount(el, ctx) {
           <td><div class="num" style="font-size:12px">${dueDate(month, s.pay_day)}</div>${dueBadge(s, a)}</td>
           <td><div class="row">
             ${s.active ? html`<button class="btn btn-sm btn-ok" data-pay type="button">دفعة</button>` : ''}
+            ${s.active && (s.recv_waiter || s.recv_charcoal) ? html`<button class="btn btn-sm" data-pin type="button">🔢 رمز الدخول</button>` : ''}
             <button class="btn btn-sm" data-edit type="button">تعديل</button></div></td></tr>`; })}
         </tbody></table></div>` : emptyTpl('ما في موظفين بعد', 'أضف الموظف مع راتبه الشهري ويوم قبضه، والنظام بيذكّرك بالموعد.')}
       <div class="section"><div class="page-head"><h3>دفعات ${monthName(month)}</h3>
@@ -186,6 +189,48 @@ export function mount(el, ctx) {
     });
   }
 
+  async function pinCall(body) {
+    const { error } = await sb.functions.invoke('pin-login', { body });
+    if (!error) return null;
+    try { return (await error.context.json()).error; } catch { return 'تعذّر الاتصال. حاول مرة أخرى.'; }
+  }
+  function pinForm(s) {
+    const has = pinned.includes(s.id);
+    const m = openModal(`رمز الدخول — ${s.name}`, html`
+      <form novalidate autocomplete="off">
+        <p class="muted" style="margin-bottom:10px">بيدخل فيه على «تطبيق الصالة» بدون إيميل. اكتب ٦ أرقام أو ولّد رمز، وعطيه ياه.</p>
+        <div class="field"><label for="pin-new">${has ? 'الرمز الجديد' : 'الرمز'} (٦ أرقام)</label>
+          <input class="input num" id="pin-new" name="pin" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off"></div>
+        <p class="form-error" role="alert"></p>
+        <div class="row"><button class="btn btn-gold" type="submit">حفظ الرمز</button>
+          <button class="btn" type="button" data-gen>🎲 ولّد رمز</button>
+          ${has ? html`<button class="btn btn-danger" type="button" data-remove>إلغاء دخوله</button>` : ''}</div>
+        <p class="muted" style="font-size:12px;margin-top:10px">صفحة الدخول: <span dir="ltr">${new URL('waiter.html', location.href).href}</span></p>
+      </form>`);
+    const f = $('form', m.body);
+    const err = $('.form-error', f);
+    f.querySelector('[data-gen]').onclick = () => {
+      f.pin.value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+    };
+    f.querySelector('[data-remove]')?.addEventListener('click', async (e) => {
+      await withBusy(e.currentTarget, async () => {
+        const msg = await pinCall({ action: 'remove', employee_id: s.id });
+        if (msg) { err.textContent = msg; return; }
+        m.close(); toast('انلغى دخوله', 'success'); load();
+      });
+    });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pin = f.pin.value.trim();
+      if (!/^\d{6}$/.test(pin)) { err.textContent = 'اكتب ٦ أرقام.'; return; }
+      await withBusy(f.querySelector('[type=submit]'), async () => {
+        const msg = await pinCall({ action: 'set', employee_id: s.id, pin });
+        if (msg) { err.textContent = msg; return; }
+        m.close(); toast(`انحفظ رمز ${s.name}`, 'success'); load();
+      });
+    });
+  }
+
   el.addEventListener('change', (e) => {
     if (e.target.id === 'emp-month' && e.target.value) { month = e.target.value; render(); }
   });
@@ -209,6 +254,7 @@ export function mount(el, ctx) {
     if (!row) return;
     const s = staff.find((x) => x.id === Number(row.dataset.id));
     if (e.target.closest('[data-edit]')) return empForm(s);
+    if (e.target.closest('[data-pin]')) return pinForm(s);
     if (e.target.closest('[data-pay]')) return payForm(s);
   });
 
