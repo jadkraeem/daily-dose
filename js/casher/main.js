@@ -10,6 +10,8 @@ import { startOrdersFeed, orderPlace } from '../orders-feed.js';
 import { mountAssistant } from '../assistant.js';
 import { printThermal } from './thermal.js';
 import { kitchenTpl } from './receipt.js';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js';
+import { mountNetBar } from './netbar.js';
 import * as dashboardTab from './dashboard.js';
 import * as posTab from './pos.js';
 import * as ordersTab from './orders.js';
@@ -25,6 +27,7 @@ import * as stocktakeTab from './stocktake.js';
 import * as staffTab from './staff.js';
 import * as wifiTab from './wifi.js';
 import * as settingsTab from './settings.js';
+import * as printerTab from './printer.js';
 import * as employeesTab from './employees.js';
 import * as auditTab from './audit.js';
 import * as loyaltyTab from './loyalty.js';
@@ -47,6 +50,7 @@ const GROUPS = [
     { key: 'wifi', icon: '🛜', label: 'تتبع الشبكة (Wi-Fi)', mod: wifiTab, roles: MC },
     { key: 'expenses', icon: '💸', label: 'المصاريف', mod: expensesTab, roles: MC },
     { key: 'staff', icon: '🔑', label: 'حسابات الدخول', mod: staffTab, roles: MC },
+    { key: 'printer', icon: '🖨️', label: 'إعدادات الطباعة', mod: printerTab, roles: MC },
   ] },
   { title: 'صاحب المحل', tabs: [
     { key: 'dashboard', icon: '🏠', label: 'نظرة عامة', mod: dashboardTab, roles: MC },
@@ -64,6 +68,7 @@ staffGate({
   root,
   allowed: ['manager', 'cashier'],
   title: 'تسجيل دخول الإدارة',
+  offline: true,
   onReady: async (profile) => {
     const ctx = {
       profile,
@@ -72,8 +77,10 @@ staffGate({
       orders: [],
       ordersListeners: new Set(),
       async loadSettings() {
-        const { data, error } = await sb.from('settings').select('*').maybeSingle();
+        let { data, error } = await sb.from('settings').select('*').maybeSingle();
+        if (error && isNetworkError(error) && recall('settings')) { data = recall('settings'); error = null; }
         if (error) throw error;
+        remember('settings', data);
         ctx.settings = data;
         setCurrency(data.currency);
         return data;
@@ -116,6 +123,7 @@ staffGate({
             <button class="btn btn-sm" id="auto-print" type="button" title="طباعة ورقة المطبخ تلقائيًا لطلبات الزبائن على هذا الجهاز">🎫</button>
             <a class="btn btn-sm" href="kitchen.html">👨‍🍳 المطبخ</a>
           </div></header>
+          <div class="net-bar hidden no-print" id="net-bar" role="status"></div>
           <div class="work">
             <main class="page" id="tab-root"></main>
             <aside class="alerts no-print" id="alerts" aria-label="التنبيهات" aria-live="assertive"></aside>
@@ -250,12 +258,13 @@ staffGate({
 
     // ---------- حالة الوردية في الأعلى ----------
     ctx.refreshShift = async () => {
-      const { data } = await sb.rpc('shift_summary');
-      ctx.shift = data || null;
+      const { data, error } = await sb.rpc('shift_summary');
+      if (error && isNetworkError(error)) ctx.shift = recall('shift');
+      else { ctx.shift = data || null; if (!error) remember('shift', ctx.shift); }
       const chip = $('#shift-chip');
       if (!chip) return;
-      chip.className = `shift-chip ${data ? 'open' : 'closed'}`;
-      chip.textContent = data ? '● الوردية مفتوحة' : '○ لا توجد وردية';
+      chip.className = `shift-chip ${ctx.shift ? 'open' : 'closed'}`;
+      chip.textContent = ctx.shift ? '● الوردية مفتوحة' : '○ لا توجد وردية';
       chip.onclick = () => show('shifts');
     };
     ctx.refreshShift();
@@ -306,7 +315,7 @@ staffGate({
         ctx.ordersListeners.forEach((fn) => fn(list, allNew));
       },
       onConn: (s) => { const c = $('#conn'); if (c) c.className = `conn ${s}`; },
-      onError: toastError,
+      onError: (e) => { if (!isNetworkError(e)) toastError(e); },   // الانقطاع إله شريط خاص
     });
 
     if (ctx.isManager) {
@@ -315,7 +324,19 @@ staffGate({
       }).subscribe();
     }
 
-    show(location.hash.slice(1) || (ctx.isManager ? 'dashboard' : 'orders'));
+    mountNetBar($('#net-bar'), ctx);
+    startOffline({
+      onSynced: (done) => {
+        const changed = done.filter((d) => d.data.total !== d.entry.total);
+        if (changed.length) toast(`انتبه: ${changed.map((d) => `${d.entry.no} صار #${d.data.order_id} بمبلغ ${d.data.total} (على الجهاز ${d.entry.total})`).join('، ')}`, 'error', 12000);
+        else toast(done.length === 1 ? `ارتفع الطلب ${done[0].entry.no} وصار #${done[0].data.order_id}` : `ارتفعت ${done.length} طلبات كانت ناطرة`, 'success', 6000);
+        ctx.feed?.reload();
+        ctx.refreshShift();
+      },
+    });
+    let lastOffline = isOffline();
+    onOfflineChange(() => { const off = isOffline(); if (lastOffline && !off) { ctx.refreshShift(); ctx.feed?.reload(); } lastOffline = off; });
+    show(location.hash.slice(1) || (isOffline() ? 'pos' : ctx.isManager ? 'dashboard' : 'orders'));
     mountAssistant(profile);
   },
 });

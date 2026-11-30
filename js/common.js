@@ -3,6 +3,9 @@
 // =========================================================
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js';
 
+const PROFILE_KEY = 'ddpro-cache-profile';   // لفتح الكاشير وقت انقطاع النت
+const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+
 // الصالة إلها جلسة منفصلة. المطبخ بيستعمل جلسة الكاشير إذا مفتوحة على نفس الجهاز، وإلا جلسة خاصة فيه (دخول برمز)
 function authKey() {
   if (/waiter\.html$/.test(location.pathname)) return `${AUTH_STORE}-hall`;
@@ -368,11 +371,19 @@ function renderBlocked(root, title, message, extra = '') {
  * يعرض شاشة الدخول حتى يسجّل موظف مسموح له، ثم يستدعي onReady(profile).
  * allowed: الأدوار المسموحة لهذه الصفحة.
  */
-export function staffGate({ root, allowed, title, onReady, login }) {
+export function staffGate({ root, allowed, title, onReady, login, offline = false }) {
   let started = false;
   let checking = false;   // يمنع تشغيل اللوحة مرتين عند وصول INITIAL_SESSION و SIGNED_IN معاً
   const check = async (session) => {
     if (!session) {
+      // بدون نت ما منقدر نجدّد الجلسة: إذا كان داخل من قبل على هالجهاز منكمّل ببياناته المحفوظة
+      if (offline && !navigator.onLine) {
+        if (started) return;
+        let kept = null;
+        try { kept = JSON.parse(localStorage.getItem(authKey()) || 'null'); } catch { /* تجاهل */ }
+        const p = savedProfile();
+        if (p && kept?.user?.id === p.id && allowed.includes(p.role)) { started = true; onReady(p, kept); return; }
+      }
       if (started) { location.reload(); return; }
       if (!checking) (login || renderLogin)(root, title);
       return;
@@ -383,9 +394,12 @@ export function staffGate({ root, allowed, title, onReady, login }) {
   };
   const checkProfile = async (session) => {
     setHTML(root, html`<div class="login-screen"><div class="state"><div class="spinner"></div>جارٍ التحقق من الحساب…</div></div>`);
-    const { data: profile, error } = await sb.from('profiles')
+    let { data: profile, error } = await sb.from('profiles')
       .select('id, full_name, role, active').eq('id', session.user.id).maybeSingle();
+    const kept = savedProfile();
+    if (error && offline && kept?.id === session.user.id && (!navigator.onLine || /fetch|network|Load failed/i.test(error.message))) { profile = kept; error = null; }
     if (error) { renderBlocked(root, 'تعذّر التحقق', errMsg(error)); return; }
+    if (offline && profile) { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* تجاهل */ } }
     if (!profile) { renderBlocked(root, 'حساب غير مرتبط', 'هذا الحساب غير مسجّل كموظف. تواصل مع المدير.'); return; }
     if (!profile.active) { renderBlocked(root, 'الحساب معطّل', 'تم تعطيل هذا الحساب. تواصل مع المدير.'); return; }
     if (!allowed.includes(profile.role)) {

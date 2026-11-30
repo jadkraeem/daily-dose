@@ -4,6 +4,7 @@ import { loadingTpl, errorTpl, emptyTpl } from './util.js';
 import { kitchenTpl } from './receipt.js';
 import { search as fuzzy } from '../search.js';
 import { printThermal } from './thermal.js';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, syncNow } from '../offline.js';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
@@ -22,6 +23,7 @@ export function mount(el, ctx) {
   let tableNo = '';
   let lines = [];          // [{key, item_id, qty, note}]
   let quoteSeq = 0;
+  let offers = [];
 
   const itemById = (id) => items.find((i) => i.id === id);
   const qtyOf = (id) => lines.filter((l) => l.item_id === id).reduce((s, l) => s + l.qty, 0);
@@ -29,14 +31,21 @@ export function mount(el, ctx) {
 
   async function load() {
     setHTML(el, loadingTpl());
-    const [c, i, t] = await Promise.all([
-      sb.from('categories').select('id, name').eq('active', true).order('sort').order('id'),
-      sb.from('menu_items').select('id, category_id, name, name_en, price, sold_out, sort').order('sort').order('id'),
-      sb.from('cafe_tables').select('number, label').eq('active', true).order('number'),
-    ]);
-    const err = c.error || i.error || t.error;
-    if (err) { setHTML(el, errorTpl(err)); return; }
-    cats = c.data; items = i.data.filter((x) => cats.some((k) => k.id === x.category_id)); tables = t.data;
+    let saved = recall('pos');
+    // بدون نت: منفتح فورًا بالنسخة المحفوظة على الجهاز
+    if (!(isOffline() && saved)) {
+      const [c, i, t, o] = await Promise.all([
+        sb.from('categories').select('id, name').eq('active', true).order('sort').order('id'),
+        sb.from('menu_items').select('id, category_id, name, name_en, price, sold_out, sort').order('sort').order('id'),
+        sb.from('cafe_tables').select('number, label').eq('active', true).order('number'),
+        sb.from('offers').select('id, discount_type, discount_value, item_id, category_id, starts_at, ends_at, active'),
+      ].map((q) => withTimeout(q)));
+      const err = c.error || i.error || t.error || o.error;
+      if (!err) { saved = { cats: c.data, items: i.data, tables: t.data, offers: o.data }; remember('pos', saved); markDown(false); }
+      else if (isNetworkError(err) && saved) markDown(true);
+      else { setHTML(el, errorTpl(err)); return; }
+    }
+    cats = saved.cats; items = saved.items.filter((x) => cats.some((k) => k.id === x.category_id)); tables = saved.tables; offers = saved.offers;
     renderShell();
   }
 
@@ -75,7 +84,18 @@ export function mount(el, ctx) {
           </div>
         </aside>
       </div>`);
-    renderCats(); renderTiles(); renderTicket();
+    renderCats(); renderTiles(); renderTicket(); paintNet();
+  }
+
+  let wasOffline = isOffline();
+  function paintNet() {
+    const send = $('[data-send]', el), pay = $('[data-send-pay]', el);
+    if (!send) return;
+    const off = isOffline();
+    send.textContent = off ? '💾 حفظ وطباعة' : 'إرسال للمطبخ';
+    send.classList.toggle('btn-gold', off);
+    pay.classList.toggle('hidden', off);
+    if (off !== wasOffline) { wasOffline = off; if (lines.length) refreshQuote(); }
   }
 
   function renderCats() {
@@ -127,11 +147,17 @@ export function mount(el, ctx) {
     const box = $('[data-totals]', el);
     if (!box || !lines.length) return;
     const seq = ++quoteSeq;
-    box.style.opacity = '.5';
-    const { data, error } = await sb.rpc('quote_order', { p_items: payload() });
-    if (seq !== quoteSeq || !box.isConnected) return;
+    let data = null, error = null;
+    if (!isOffline()) {
+      box.style.opacity = '.5';
+      ({ data, error } = await withTimeout(sb.rpc('quote_order', { p_items: payload() }), 6000));
+      if (seq !== quoteSeq || !box.isConnected) return;
+    }
+    if (error && isNetworkError(error)) { markDown(true); error = null; data = null; }
     box.style.opacity = '1';
     if (error) { setHTML(box, html`<p class="form-error">${errMsg(error)}</p>`); return; }
+    if (!lines.length) return;
+    data ||= localQuote();
     setHTML(box, html`<div class="totals" style="border-top:1px dashed var(--line);padding-top:8px;font-size:14px">
       <div class="row" style="justify-content:space-between"><span>المجموع</span><span class="num">${money(data.subtotal)}</span></div>
       ${data.discount ? html`<div class="row" style="justify-content:space-between"><span>الخصم</span><span class="num">− ${money(data.discount)}</span></div>` : ''}
@@ -142,6 +168,22 @@ export function mount(el, ctx) {
   }
 
   const payload = () => lines.map((l) => ({ item_id: l.item_id, qty: l.qty, note: l.note.trim() || null }));
+  const localQuote = () => quoteLocal({ items, offers, settings: ctx.settings }, payload());
+
+  /** النت مقطوع: الطلب بينحفظ على الجهاز، بتنطبع ورقة المطبخ، وبيترفع لحاله بعدين */
+  function saveOffline(ref, err) {
+    const q = localQuote();
+    const table = type === 'table' ? Number(tableNo) : null;
+    let saved;
+    try {
+      saved = enqueue({ ref, type, table, items: payload(), at: new Date().toISOString(), total: q.total, names: q.lines.map((l) => `${l.qty}× ${l.item_name}`) });
+    } catch { err.textContent = 'ما قدرنا نحفظ الطلب على هالجهاز. سجّله على ورقة.'; return; }
+    const order = { id: saved.no, order_type: type, table_number: table, created_at: saved.at, order_items: q.lines, ...q };
+    lines = []; tableNo = '';
+    renderTiles(); renderTicket(); paintNet();
+    toast(`انحفظ الطلب ${saved.no} على الجهاز، وبيترفع لما يرجع النت`, 'success', 6000);
+    if (kitchenPaper()) printThermal(kitchenTpl(order));
+  }
 
   function add(id) {
     const it = itemById(id);
@@ -157,10 +199,18 @@ export function mount(el, ctx) {
     err.textContent = '';
     if (!lines.length) { err.textContent = 'أضف صنفاً واحداً على الأقل.'; return; }
     if (type === 'table' && !tableNo) { err.textContent = 'اختر رقم الطاولة.'; return; }
+    if (andPay && isOffline()) { err.textContent = 'التحصيل بدون نت لسا ما بينسجّل بالنظام. اضغط «حفظ وطباعة».'; return; }
     if (andPay && !ctx.shift) { err.textContent = 'لا توجد وردية مفتوحة. افتح وردية أولاً، أو استخدم "إرسال للمطبخ" والتحصيل لاحقاً.'; return; }
     await withBusy(btn, async () => {
-      const { data, error } = await sb.rpc('pos_create_order', { p_type: type, p_table: type === 'table' ? Number(tableNo) : null, p_items: payload() });
+      const ref = crypto.randomUUID();
+      if (isOffline()) { saveOffline(ref, err); return; }
+      const entry = { ref, type, table: type === 'table' ? Number(tableNo) : null, items: payload() };
+      let { data, error } = await sendOrder(entry);
+      // القاعدة لسا بلا ملف التحديث: منرجع للطريقة القديمة
+      if (error?.code === 'PGRST202') ({ data, error } = await sb.rpc('pos_create_order', { p_type: type, p_table: entry.table, p_items: entry.items }));
+      else if (error && isNetworkError(error)) { markDown(true); saveOffline(ref, err); return; }   // نفس الرقم: إذا كان واصل ما بيتكرر
       if (error) { err.textContent = errMsg(error); return; }
+      syncNow();
       toast(`تم إرسال الطلب #${data.order_id} للمطبخ`, 'success');
       const order = { id: data.order_id, total: data.total, order_type: data.order_type, table_number: data.table_number,
         created_at: data.created_at, subtotal: data.subtotal, discount: data.discount, service: data.service, tax: data.tax,
@@ -208,6 +258,7 @@ export function mount(el, ctx) {
     if (e.target.matches('[data-table]')) tableNo = e.target.value;
   });
 
+  onOfflineChange(() => { if (el.isConnected) paintNet(); });
   load();
   return () => document.body.classList.remove('pos-open');
 }
