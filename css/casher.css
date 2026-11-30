@@ -275,3 +275,8 @@ body.pos-open .ai-fab, body.pos-open .ai-panel, body.pos-open .mb-install { disp
   .pos [data-cats] { flex-wrap: wrap; overflow: visible; }
   .pos [data-cats] .btn { flex: 1 1 auto; padding: 4px 8px; }
 }
+
+/* تفاصيل إضافية بنموذج الموظف */
+details.more { margin-bottom: 12px; }
+details.more summary { cursor: pointer; font-weight: 800; padding: 8px 0; color: var(--muted); }
+fieldset.duties.hidden { display: none; }

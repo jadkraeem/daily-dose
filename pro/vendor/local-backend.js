@@ -1277,6 +1277,16 @@
           commit(db, []);
           return { data: { ok: true }, error: null };
         }
+        if (name === 'manage-staff' && opts && opts.body && opts.body.action === 'create') {
+          const b = opts.body, db = db0(), ctx = me();
+          const fail = (m) => ({ data: null, error: { message: m, context: { json: async () => ({ error: m }) } } });
+          if (ctx.role !== 'manager') return fail('هذه العملية لصاحب المحل فقط.');
+          if (db.profiles.some((x) => x.email === b.email)) return fail('هذا البريد مسجّل مسبقاً.');
+          const id = crypto.randomUUID();
+          db.profiles.push({ id, full_name: b.full_name, role: b.role, active: true, email: b.email, created_at: nowISO() });
+          commit(db, []);
+          return { data: { ok: true, id }, error: null };
+        }
         const msg = 'إضافة الموظفين وكلمات السر بتشتغل لما نربط القاعدة الحقيقية.';
         return { data: null, error: { message: msg, context: { json: async () => ({ error: msg }) } } };
       },

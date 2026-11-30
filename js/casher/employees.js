@@ -6,6 +6,10 @@ import { askReason } from './reason.js';
 const KINDS = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
 // الوظيفة بتحدد تلقائيًا شو بيوصله (وبتقدر تغيّره بإيدك)
 const JOBS = { 'كرسون': [true, false], 'مسؤول أراكيل': [false, true], 'كرسون وأراكيل': [true, true], 'كاشير': [false, false], 'باريستا': [false, false], 'مطبخ': [false, false], 'عامل': [false, false] };
+// طريقة دخول كل وظيفة: الكاشير بإيميل، والمطبخ والصالة برمز PIN، والباقي بلا دخول
+const loginKind = (job) => (job === 'كاشير' ? 'email' : ['كرسون', 'مسؤول أراكيل', 'كرسون وأراكيل', 'مطبخ', 'باريستا'].includes(job) ? 'pin' : null);
+const loginPage = (job) => (job === 'كاشير' ? 'صفحة الكاشير' : ['مطبخ', 'باريستا'].includes(job) ? 'شاشة المطبخ' : 'تطبيق الصالة');
+const randomPin = () => String((crypto.getRandomValues(new Uint32Array(1))[0] % 900000) + 100000);
 const dutyText = (e) => [e.recv_waiter && '🙋 كرسون', e.recv_charcoal && '🔥 فحم'].filter(Boolean).join(' · ');
 const monthName = (m) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { month: 'long', year: 'numeric' }).format(new Date(`${m}-15T12:00:00`));
 const pad = (n) => String(n).padStart(2, '0');
@@ -105,51 +109,110 @@ export function mount(el, ctx) {
       </div>`);
   }
 
+  /** إضافة أو تعديل موظف. حساب دخوله بينعمل بنفس الخطوة حسب وظيفته */
   function empForm(s = null) {
+    let current = s;   // إذا انحفظ الموظف وفشل حساب الدخول، المحاولة التانية بتعدّل نفس الموظف
+    const hasLogin = !!s?.account_id;
+    const free = accounts.filter((a) => a.id === s?.account_id || (a.active && !staff.some((x) => x.account_id === a.id)));
     const m = openModal(s ? `تعديل — ${s.name}` : 'موظف جديد', html`
-      <form novalidate>
+      <form novalidate autocomplete="off">
         <div class="field"><label for="m-name">الاسم</label><input class="input" id="m-name" name="name" maxlength="60" value="${s?.name ?? ''}" required></div>
         <div class="field"><label for="m-job">الوظيفة</label><select class="input" id="m-job" name="job">
           <option value="">-- اختر --</option>
           ${[...new Set([...Object.keys(JOBS), s?.job].filter(Boolean))].map((j) => html`<option value="${j}" ${s?.job === j ? html`selected` : ''}>${j}</option>`)}</select></div>
-        <div class="field"><label for="m-account">حساب الدخول المربوط فيه (لتوصله النداءات على موبايله)</label>
-          <select class="input" id="m-account" name="account_id"><option value="">بدون حساب</option>
-          ${accounts.filter((a) => a.id === s?.account_id || (a.active && !staff.some((x) => x.account_id === a.id))).map((a) => html`<option value="${a.id}" ${s?.account_id === a.id ? html`selected` : ''}>${a.full_name} — ${ROLE_LABELS[a.role]}</option>`)}</select></div>
-        <fieldset class="duties"><legend>بتوصله إشعارات:</legend>
-          <label class="check"><input type="checkbox" name="recv_waiter" ${s?.recv_waiter ? html`checked` : ''}> 🙋 نداء الكرسون</label>
-          <label class="check"><input type="checkbox" name="recv_charcoal" ${s?.recv_charcoal ? html`checked` : ''}> 🔥 طلب تغيير الفحم</label>
-        </fieldset>
-        <div class="field"><label for="m-phone">رقم الجوال</label><input class="input" id="m-phone" name="phone" maxlength="20" inputmode="tel" dir="ltr" value="${s?.phone ?? ''}"></div>
-        <div class="field"><label for="m-hours">مواعيد الدوام وتسليم الوردية</label><input class="input" id="m-hours" name="shift_hours" maxlength="60" value="${s?.shift_hours ?? ''}" placeholder="مثال: 9 صباحًا – 4 عصرًا (التسليم 4)"></div>
+        ${hasLogin ? html`<p class="muted" style="font-size:13px;margin-bottom:10px">✓ إله حساب دخول. تغيير رمزه من زر «رمز الدخول»، وكلمة سر الكاشير من «حسابات الدخول».</p>` : html`
+          <fieldset class="duties hidden" data-login="email"><legend>دخوله على صفحة الكاشير</legend>
+            <div class="field"><label for="m-email">البريد الإلكتروني</label><input class="input" id="m-email" name="email" type="email" dir="ltr" maxlength="254" autocomplete="off"></div>
+            <div class="field"><label for="m-pass">كلمة السر (8 أحرف على الأقل)</label><input class="input" id="m-pass" name="password" type="text" dir="ltr" maxlength="72" autocomplete="off"></div>
+          </fieldset>
+          <fieldset class="duties hidden" data-login="pin"><legend data-pin-title>رمز دخوله</legend>
+            <div class="field"><label for="m-pin">رمز PIN (٦ أرقام)</label>
+              <div class="row"><input class="input num" id="m-pin" name="pin" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off" style="flex:1">
+              <button class="btn btn-sm" type="button" data-gen>🎲 ولّد</button></div></div>
+          </fieldset>`}
         <div class="field"><label for="m-salary">الراتب الشهري (${ctx.settings.currency})</label><input class="input num" id="m-salary" name="salary" type="number" min="0" step="1" inputmode="numeric" value="${s?.salary ?? ''}" required></div>
         <div class="field"><label for="m-day">يوم تسليم الراتب من كل شهر (1 – 31)</label><input class="input num" id="m-day" name="pay_day" type="number" min="1" max="31" step="1" inputmode="numeric" value="${s?.pay_day ?? 1}" required></div>
-        <div class="field"><label for="m-hired">تاريخ بدء العمل (اختياري)</label><input class="input" id="m-hired" name="hired_at" type="date" value="${s?.hired_at ?? ''}"></div>
-        <div class="field"><label for="m-note">ملاحظة</label><input class="input" id="m-note" name="note" maxlength="200" value="${s?.note ?? ''}"></div>
+        <details class="more" ${s ? html`open` : ''}><summary>تفاصيل إضافية (اختياري)</summary>
+          <div class="field"><label for="m-phone">رقم الجوال</label><input class="input" id="m-phone" name="phone" maxlength="20" inputmode="tel" dir="ltr" value="${s?.phone ?? ''}"></div>
+          <div class="field"><label for="m-hours">مواعيد الدوام وتسليم الوردية</label><input class="input" id="m-hours" name="shift_hours" maxlength="60" value="${s?.shift_hours ?? ''}" placeholder="مثال: 9 صباحًا – 4 عصرًا (التسليم 4)"></div>
+          <div class="field"><label for="m-hired">تاريخ بدء العمل</label><input class="input" id="m-hired" name="hired_at" type="date" value="${s?.hired_at ?? ''}"></div>
+          <div class="field"><label for="m-note">ملاحظة</label><input class="input" id="m-note" name="note" maxlength="200" value="${s?.note ?? ''}"></div>
+          <fieldset class="duties"><legend>بتوصله إشعارات:</legend>
+            <label class="check"><input type="checkbox" name="recv_waiter" ${s?.recv_waiter ? html`checked` : ''}> 🙋 نداء الكرسون</label>
+            <label class="check"><input type="checkbox" name="recv_charcoal" ${s?.recv_charcoal ? html`checked` : ''}> 🔥 طلب تغيير الفحم</label>
+          </fieldset>
+          <div class="field"><label for="m-account">ربط بحساب دخول موجود</label>
+            <select class="input" id="m-account" name="account_id"><option value="">${s?.account_id ? 'فك الربط' : 'لا'}</option>
+            ${free.map((a) => html`<option value="${a.id}" ${s?.account_id === a.id ? html`selected` : ''}>${a.full_name} — ${ROLE_LABELS[a.role]}</option>`)}</select></div>
+        </details>
         ${s ? html`<label class="check" style="margin-bottom:10px"><input type="checkbox" name="active" ${s.active ? html`checked` : ''}> على رأس عمله</label>` : ''}
         <p class="form-error" role="alert"></p>
         <button class="btn btn-gold" type="submit">حفظ</button>
       </form>`);
     const f = $('form', m.body);
     const err = $('.form-error', f);
+    // حقول الدخول بتظهر حسب الوظيفة (وبتختفي إذا اختار حساباً موجوداً)
+    const syncLogin = () => {
+      const kind = f.account_id.value ? null : loginKind(f.job.value);
+      f.querySelectorAll('[data-login]').forEach((x) => x.classList.toggle('hidden', x.dataset.login !== kind));
+      const title = $('[data-pin-title]', f);
+      if (title) title.textContent = `رمز دخوله على ${loginPage(f.job.value)}`;
+    };
     f.job.addEventListener('change', () => {
       const duty = JOBS[f.job.value];
       if (duty) [f.recv_waiter.checked, f.recv_charcoal.checked] = duty;
+      syncLogin();
     });
+    f.account_id.addEventListener('change', syncLogin);
+    f.querySelector('[data-gen]')?.addEventListener('click', () => { f.elements.pin.value = randomPin(); });
+    syncLogin();
+
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const d = formData(f);
       const salary = intOr(d.salary), day = intOr(d.pay_day);
-      if (!d.name.trim()) { err.textContent = 'الاسم مطلوب.'; return; }
-      if (salary === null || salary < 0) { err.textContent = 'اكتب الراتب (رقم صحيح).'; return; }
-      if (day === null || day < 1 || day > 31) { err.textContent = 'يوم القبض بين 1 و 31.'; return; }
+      const fail = (t) => { err.textContent = t; };
+      if (!d.name.trim()) return fail('الاسم مطلوب.');
+      if (!current && !d.job) return fail('اختر الوظيفة.');
+      if (salary === null || salary < 0) return fail('اكتب الراتب (رقم صحيح).');
+      if (day === null || day < 1 || day > 31) return fail('يوم القبض بين 1 و 31.');
+      const kind = hasLogin || d.account_id ? null : loginKind(d.job);
+      const email = (d.email || '').trim(), password = d.password || '', pin = (d.pin || '').trim();
+      // للموظف الجديد حساب الدخول مطلوب، وللقديم بينعمل بس إذا تعبّت خاناته
+      const wantEmail = kind === 'email' && (!s || email || password);
+      const wantPin = kind === 'pin' && (!s || pin);
+      if (wantEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('اكتب بريد الكاشير بشكل صحيح.');
+      if (wantEmail && password.length < 8) return fail('كلمة السر 8 أحرف على الأقل.');
+      if (wantPin && !/^\d{6}$/.test(pin)) return fail('اكتب رمز الدخول (٦ أرقام) أو اضغط «ولّد».');
       const text = (v) => (v || '').trim() || null;
       const row = { name: d.name.trim(), job: text(d.job), phone: text(d.phone), shift_hours: text(d.shift_hours), salary, pay_day: day, hired_at: d.hired_at || null, note: text(d.note) };
-      Object.assign(row, { account_id: d.account_id || null, recv_waiter: !!d.recv_waiter, recv_charcoal: !!d.recv_charcoal });
+      Object.assign(row, { recv_waiter: !!d.recv_waiter, recv_charcoal: !!d.recv_charcoal });
+      if (d.account_id || s) row.account_id = d.account_id || null;
       if (s) row.active = !!d.active;
-      await withBusy(f.querySelector('[type=submit]'), async () => {
-        const { error } = s ? await sb.from('employees').update(row).eq('id', s.id) : await sb.from('employees').insert(row);
-        if (error) { err.textContent = error.code === '23505' ? 'هالحساب مربوط بموظف تاني.' : errMsg(error); return; }
-        m.close(); toast('تم الحفظ', 'success'); load();
+      fail('');
+      return withBusy(f.querySelector('[type=submit]'), async () => {
+        let newAccount = null;
+        if (wantEmail) {
+          // الحساب أولاً: إذا البريد مستعمل ما بينحفظ شي
+          const made = await invoke('manage-staff', { action: 'create', full_name: row.name, email, password, role: 'cashier' });
+          if (made.error) return fail(made.error);
+          newAccount = made.data.id;
+          row.account_id = newAccount;
+        }
+        const q = current ? sb.from('employees').update(row).eq('id', current.id) : sb.from('employees').insert(row);
+        const { data, error } = await q.select('id').single();
+        if (error) {
+          if (newAccount) await invoke('manage-staff', { action: 'delete', user_id: newAccount });
+          return fail(error.code === '23505' ? 'هالحساب مربوط بموظف تاني.' : errMsg(error));
+        }
+        current = { id: data.id };
+        if (wantPin) {
+          const made = await invoke('pin-login', { action: 'set', employee_id: data.id, pin });
+          if (made.error) { load(); return fail(`انحفظ الموظف، بس رمز الدخول لأ: ${made.error} عدّل الرمز واحفظ.`); }
+        }
+        m.close();
+        toast(wantEmail || wantPin ? `انحفظ. ${row.name} بيدخل على ${loginPage(row.job)}` : 'تم الحفظ', 'success', 5000);
+        return load();
       });
     });
   }
@@ -189,11 +252,13 @@ export function mount(el, ctx) {
     });
   }
 
-  async function pinCall(body) {
-    const { error } = await sb.functions.invoke('pin-login', { body });
-    if (!error) return null;
-    try { return (await error.context.json()).error; } catch { return 'تعذّر الاتصال. حاول مرة أخرى.'; }
+  /** استدعاء دالة على السيرفر: بيرجع البيانات أو رسالة الخطأ العربية */
+  async function invoke(name, body) {
+    const { data, error } = await sb.functions.invoke(name, { body });
+    if (!error) return { data };
+    try { return { error: (await error.context.json()).error }; } catch { return { error: 'تعذّر الاتصال. حاول مرة أخرى.' }; }
   }
+  const pinCall = async (body) => (await invoke('pin-login', body)).error ?? null;
   function pinForm(s) {
     const has = pinned.includes(s.id);
     const m = openModal(`رمز الدخول — ${s.name}`, html`
@@ -209,9 +274,7 @@ export function mount(el, ctx) {
       </form>`);
     const f = $('form', m.body);
     const err = $('.form-error', f);
-    f.querySelector('[data-gen]').onclick = () => {
-      f.pin.value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
-    };
+    f.querySelector('[data-gen]').onclick = () => { f.pin.value = randomPin(); };
     f.querySelector('[data-remove]')?.addEventListener('click', async (e) => {
       await withBusy(e.currentTarget, async () => {
         const msg = await pinCall({ action: 'remove', employee_id: s.id });
