@@ -6,7 +6,7 @@
 // لا يلمس طلبات Supabase ولا الخطوط ولا المساعد (نطاقات أخرى) ولا أي طلب غير GET.
 // عند تغيير منطق هذا الملف: غيّر رقم النسخة حتى تُحذف النسخ القديمة.
 // =========================================================
-const CACHE = 'dailydose-v123';
+const CACHE = 'dailydose-v130';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -31,8 +31,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // no-cache: المتصفح بيسأل السيرفر كل مرة إذا الملف تغيّر، وما بيعرض نسخة محفوظة قديمة (السيرفر بيسمح بحفظها ١٠ دقايق)
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok && res.type === 'basic') {
           const copy = res.clone();

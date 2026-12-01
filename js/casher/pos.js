@@ -1,14 +1,14 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js';
-import { kitchenTpl } from './receipt.js';
-import { search as fuzzy } from '../search.js';
-import { printThermal } from './thermal.js';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, syncNow } from '../offline.js';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=130';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=130';
+import { kitchenTpl } from './receipt.js?v=130';
+import { search as fuzzy } from '../search.js?v=130';
+import { printThermal } from './thermal.js?v=130';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, syncNow } from '../offline.js?v=130';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js';
+import { openPayment } from './payment.js?v=130';
 
 const MAX_NOTE = 200;
 

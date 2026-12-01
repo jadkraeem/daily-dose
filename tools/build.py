@@ -75,6 +75,17 @@ export const AI_WORKER_URL = '{AI}';
     prefix = 'dailydose-' if live else 'ddnext-'
     sw = load(os.path.join(dest, 'sw.js'))
     version = re.search(r"const CACHE = 'ddpro-v(\d+)';", sw).group(1)
+    # رقم النسخة على كل ملف: المتصفح ما بيخلط ملفات نسخة قديمة مع الجديدة
+    tag = f'?v={100 + int(version)}'
+    for page in PAGES:
+        path = os.path.join(dest, page)
+        s = re.sub(r'((?:src|href)="(?:js|css|vendor)/[^"?]+\.(?:js|css))"', r'\1' + tag + '"', load(path))
+        save(path, s)
+    for folder, _, names in os.walk(os.path.join(dest, 'js')):
+        for name in names:
+            if name.endswith('.js'):
+                path = os.path.join(folder, name)
+                save(path, re.sub(r"(from\s+'\.{1,2}/[^'?]+\.js)'", r"\1" + tag + "'", load(path)))
     sw = sw.replace(f"const CACHE = 'ddpro-v{version}';", f"const CACHE = '{prefix}{'v' + str(100 + int(version))}';")
     sw = swap(sw, "k.startsWith('ddpro-')", f"k.startsWith('{prefix}')", 'sw.js')
     save(os.path.join(dest, 'sw.js'), sw)

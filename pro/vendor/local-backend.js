@@ -183,9 +183,10 @@
   // شو بيوصل كل حساب: من وظيفة الموظف المربوط فيه، وإلا من دوره
   function callKinds(db, uid) {
     const e = db.employees.find((x) => x.account_id === uid && x.active);
-    if (e) return [e.recv_waiter && 'waiter', e.recv_charcoal && 'charcoal'].filter(Boolean);
     const r = (db.profiles.find((p) => p.id === uid && p.active) || {}).role;
-    return r === 'waiter' ? ['waiter'] : r === 'shisha' ? ['charcoal'] : till(r) ? ['waiter', 'charcoal'] : [];
+    const bill = ['manager', 'cashier', 'waiter', 'shisha'].includes(r) ? ['bill'] : [];
+    if (e) return [e.recv_waiter && 'waiter', e.recv_charcoal && 'charcoal'].filter(Boolean).concat(bill);
+    return (r === 'waiter' ? ['waiter'] : r === 'shisha' ? ['charcoal'] : till(r) ? ['waiter', 'charcoal'] : []).concat(bill);
   }
   const seesCall = (db, ctx, kind) => isStaff(ctx.role) || callKinds(db, ctx.uid).includes(kind);
   const till = (r) => r === 'manager' || r === 'cashier';
@@ -322,7 +323,7 @@
     cafe_tables: () => ({ label: null, active: true, created_at: nowISO() }),
     offers: () => ({ description: null, item_id: null, category_id: null, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
     events: () => ({ description: null, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
-    employees: () => ({ account_id: null, recv_waiter: false, recv_charcoal: false, job: null, phone: null, salary: 0, pay_day: 1, shift_hours: null, hired_at: null, note: null, active: true, created_at: nowISO() }),
+    employees: () => ({ pay_period: 'monthly', account_id: null, recv_waiter: false, recv_charcoal: false, job: null, phone: null, salary: 0, pay_day: 1, shift_hours: null, hired_at: null, note: null, active: true, created_at: nowISO() }),
   };
 
   function validate(db, table, row, op) {
@@ -576,6 +577,20 @@
   // ---------- الرواتب ----------
   const PAY_KINDS = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
 
+  const today = (db) => new Intl.DateTimeFormat('en-CA', { timeZone: db.settings[0].timezone || 'Asia/Damascus' }).format(new Date());
+  function periodStart(period, ymd) {
+    if (period === 'daily') return ymd;
+    if (period !== 'weekly') return `${ymd.slice(0, 7)}-01`;
+    const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 1) % 7));
+    return d.toISOString().slice(0, 10);
+  }
+  function payState(db, e, date) {
+    const per = e.pay_period || 'monthly', start = periodStart(per, date);
+    const mine = db.salary_payments.filter((x) => x.employee_id === e.id && !x.voided_at && periodStart(per, x.period_start || `${x.month}-01`) === start);
+    const total = (k) => mine.filter((x) => k.includes(x.kind)).reduce((a, x) => a + x.amount, 0);
+    const paid = total(['salary', 'advance']);
+    return { id: e.id, name: e.name, job: e.job, pay_period: per, pay_day: e.pay_day, salary: e.salary, period_start: start, paid, left: Math.max(e.salary + total(['bonus']) - total(['deduction']) - paid, 0) };
+  }
   const usdPrice = (usd, rate) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
 
   function unitDiscount(db, item) {
@@ -726,6 +741,28 @@
       const t = db.cafe_tables.find((x) => x.number === Number(p.p_table) && x.active);
       need(t, 'اختر طاولة صحيحة وفعّالة.');
       return insertOrder(db, events, t.id, t.number, 'table', p.p_items, ctx.uid);
+    },
+    move_table(db, ctx, p, events) {
+      requireTill(ctx);
+      const from = Number(p.p_from), to = Number(p.p_to);
+      need(from && to && from !== to, 'اختر طاولة تانية.');
+      const t = db.cafe_tables.find((x) => x.number === to && x.active);
+      need(t, 'الطاولة المختارة غير موجودة أو متوقفة.');
+      const list = db.orders.filter((o) => o.order_type === 'table' && o.table_number === from && (['new', 'preparing', 'ready'].includes(o.status) || (o.status === 'served' && !o.paid_at)));
+      need(list.length, 'ما في طلبات مفتوحة على هالطاولة.');
+      list.forEach((o) => { Object.assign(o, { table_id: t.id, table_number: to, updated_by: ctx.uid }); events.push({ kind: 'pg', table: 'orders', event: 'UPDATE', new: clone(o) }); });
+      (db.service_calls || []).filter((c) => c.table_number === from && !c.done_at).forEach((c) => { c.table_number = to; events.push({ kind: 'pg', table: 'service_calls', event: 'UPDATE', new: clone(c) }); });
+      audit(db, ctx, 'نقل طاولة', `من ${from} إلى ${to}`, 'الطلبات: ' + list.map((o) => o.id).join('، '));
+      return list.length;
+    },
+    delete_employee(db, ctx, p) {
+      need(ctx.role === 'manager', 'حذف الموظف لصاحب المحل فقط.', '42501');
+      const e = db.employees.find((x) => x.id === Number(p.p_id));
+      need(e && !e.deleted_at, 'الموظف غير موجود.');
+      const paid = db.salary_payments.some((x) => x.employee_id === e.id);
+      if (paid) Object.assign(e, { active: false, deleted_at: nowISO() }); else db.employees = db.employees.filter((x) => x !== e);
+      audit(db, ctx, 'حذف موظف', e.name, paid ? 'دفعات رواتبه محفوظة' : '');
+      return paid ? 'hidden' : 'deleted';
     },
     set_usd_rate(db, ctx, p, events) {
       need(ctx.role === 'manager', 'سعر الصرف لصاحب المحل فقط.', '42501');
@@ -946,7 +983,7 @@
     },
     call_service(db, ctx, p, events) {
       need(networkOk(db), 'هالخدمة متاحة من شبكة واي فاي الكافيه.');
-      need(['waiter', 'charcoal'].includes(p.p_kind), 'طلب غير صالح.');
+      need(['waiter', 'charcoal', 'bill'].includes(p.p_kind), 'طلب غير صالح.');
       const n = Number(p.p_table);
       need(db.cafe_tables.some((t) => t.number === n && t.active), 'رقم الطاولة غير صالح. امسح رمز QR الموجود على طاولتك مرة أخرى.');
       if (db.service_calls.some((c) => c.table_number === n && c.kind === p.p_kind && !c.done_at && Date.parse(c.created_at) > Date.now() - 3e5)) return 'pending';
@@ -1029,6 +1066,32 @@
       audit(db, ctx, 'إلغاء مصروف', `${e.amount}`, `السبب: ${reason}`);
       Object.assign(e, { voided_at: nowISO(), voided_by: ctx.uid, void_reason: reason, original_amount: e.amount, amount: 0 });
       return null;
+    },
+    pay_list(db, ctx) { requireTill(ctx); return db.employees.filter((e) => e.active && !e.deleted_at).map((e) => payState(db, e, today(db))).sort((a, b) => a.name.localeCompare(b.name, 'ar')); },
+    pay_employee(db, ctx, p) {
+      requireTill(ctx);
+      const emp = db.employees.find((x) => x.id === Number(p.p_employee_id));
+      need(emp && !emp.deleted_at, 'الموظف غير موجود.');
+      need(emp.active, 'الموظف متوقف.');
+      need(PAY_KINDS[p.p_kind], 'نوع الدفعة غير صالح.');
+      need(ctx.role === 'manager' || ['salary', 'advance'].includes(p.p_kind), 'المكافأة والخصم لصاحب المحل فقط.', '42501');
+      const amt = Number(p.p_amount);
+      need(Number.isInteger(amt) && amt > 0 && amt <= 1e10, 'المبلغ غير صالح.');
+      const date = ctx.role === 'manager' && p.p_date ? p.p_date : today(db);
+      const state = payState(db, emp, date);
+      if (['salary', 'advance'].includes(p.p_kind)) need(amt <= state.left, `المبلغ أكبر من الباقي لهالفترة (${state.left}).`);
+      const when = emp.pay_period === 'daily' ? `يوم ${state.period_start}` : emp.pay_period === 'weekly' ? `أسبوع ${state.period_start}` : `شهر ${date.slice(0, 7)}`;
+      let expenseId = null;
+      if (p.p_kind !== 'deduction') {
+        let sid = null;
+        if (p.p_from_drawer) { sid = currentShift(db); need(sid, 'لا توجد وردية مفتوحة للدفع من الصندوق.'); need(amt <= shiftSummary(db, sid).expected_cash, 'المبلغ أكبر من الموجود بالصندوق.'); }
+        expenseId = ++db.seq.expenses;
+        db.expenses.push({ id: expenseId, category: 'salaries', amount: amt, description: [`${PAY_KINDS[p.p_kind]} ${emp.name} — ${when}`, (p.p_note || '').trim()].filter(Boolean).join(' · '), from_drawer: !!p.p_from_drawer, shift_id: sid, spent_at: nowISO(), created_by: ctx.uid, created_at: nowISO() });
+      }
+      const row = { id: ++db.seq.salary_payments, employee_id: emp.id, month: date.slice(0, 7), period_start: state.period_start, kind: p.p_kind, amount: amt, from_drawer: !!p.p_from_drawer && !!expenseId, expense_id: expenseId, note: (p.p_note || '').trim() || null, paid_at: nowISO(), paid_by: ctx.uid, voided_at: null, void_reason: null };
+      db.salary_payments.push(row);
+      audit(db, ctx, `تسجيل ${PAY_KINDS[p.p_kind]}`, emp.name, `${amt} · ${when}`);
+      return Object.assign(payState(db, emp, date), { payment_id: row.id });
     },
     pay_salary(db, ctx, p) {
       need(ctx.role === 'manager', 'الرواتب لصاحب المحل فقط.', '42501');
@@ -1333,6 +1396,12 @@
             if (b.action === 'remove') delete db.pins[p.id];
             p.active = b.action === 'toggle' && !!b.active;
           }
+          commit(db, []);
+          return { data: { ok: true }, error: null };
+        }
+        if (name === 'manage-staff' && opts && opts.body && opts.body.action === 'set_active') {
+          const db = db0(), t = db.profiles.find((x) => x.id === opts.body.user_id);
+          if (t) t.active = !!opts.body.active;
           commit(db, []);
           return { data: { ok: true }, error: null };
         }

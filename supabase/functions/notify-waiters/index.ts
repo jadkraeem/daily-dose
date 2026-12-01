@@ -6,7 +6,7 @@ import webpush from "npm:web-push@3.6.7";
 
 const ORIGINS = ["https://jadkraeem.github.io"];
 const HOSTS = /^https:\/\/([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.apple\.com|notify\.windows\.com|push\.services\.mozilla\.com)\//;
-const TEXT: Record<string, string> = { waiter: "🙋 بدها الكرسون", charcoal: "🔥 بدها تغيير فحم" };
+const TEXT: Record<string, string> = { waiter: "🙋 بدها الكرسون", charcoal: "🔥 بدها تغيير فحم", bill: "🧾 بدها الفاتورة" };
 
 function serviceKey(): string | undefined {
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");

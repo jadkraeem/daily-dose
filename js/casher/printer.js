@@ -1,7 +1,7 @@
 // تبويب إعدادات الطباعة: ورقة المطبخ والفاتورة، كل وحدة بقياسها
-import { html, setHTML, $, toast, formData } from '../common.js';
-import { kitchenTpl, receiptTpl } from './receipt.js';
-import { printThermal, measureThermal, getPaper, setPaper, cleanPaper, PAPER_DEFAULT, LIMITS } from './thermal.js';
+import { html, setHTML, $, toast, formData } from '../common.js?v=130';
+import { kitchenTpl, receiptTpl } from './receipt.js?v=130';
+import { printThermal, measureThermal, getPaper, setPaper, cleanPaper, PAPER_DEFAULT, LIMITS } from './thermal.js?v=130';
 
 // طلب وهمي للتجربة (ما بينحفظ بالنظام)
 const sample = () => ({

@@ -1,7 +1,7 @@
 // نافذة التحصيل (مشتركة: الطلبات، نقطة البيع، الرئيسية)
-import { sb, html, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js';
-import { orderPlace } from '../orders-feed.js';
-import { printInvoice } from './receipt.js';
+import { sb, html, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=130';
+import { orderPlace } from '../orders-feed.js?v=130';
+import { printInvoice } from './receipt.js?v=130';
 
 /** فئات تقريب سريعة للمبلغ المستلم */
 function quickAmounts(total) {

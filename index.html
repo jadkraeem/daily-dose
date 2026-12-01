@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Daily Dose">
-<script src="js/pwa.js" defer></script>
+<script src="js/pwa.js?v=130" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700&family=Aref+Ruqaa:wght@700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -23,10 +23,10 @@
   ونفس قاعدة البيانات: products + categories + promotions + events + place_order + loyalty_card.
 -->
 
-<link rel="stylesheet" href="css/menu.css">
-<script src="vendor/supabase.js"></script>
-<script src="js/tape-style.js"></script>
-<script type="module" src="js/menu.js"></script>
+<link rel="stylesheet" href="css/menu.css?v=130">
+<script src="vendor/supabase.js?v=130"></script>
+<script src="js/tape-style.js?v=130"></script>
+<script type="module" src="js/menu.js?v=130"></script>
 </head>
 <body>
 
@@ -73,6 +73,7 @@
   <div class="svc-top" id="svcTop" role="group" aria-label="نداء الخدمة" hidden>
     <button type="button" data-call="waiter">🙋 نادي النادل</button>
     <button type="button" data-call="charcoal">🔥 غيّر الفحم</button>
+    <button type="button" data-call="bill">🧾 اطلب الفاتورة</button>
   </div>
   <nav class="tabs" aria-label="أقسام المنيو"><div class="tabs-in" id="tabs"><i class="bar" id="tabBar"></i></div></nav>
   <div id="menu"><p class="state" id="menuState">عم نجهّز المنيو…</p></div>
@@ -111,6 +112,7 @@
   <div class="svc-menu" id="svcMenu" hidden>
     <button type="button" data-call="waiter">🙋 نادي النادل</button>
     <button type="button" data-call="charcoal">🔥 غيّر الفحم</button>
+    <button type="button" data-call="bill">🧾 اطلب الفاتورة</button>
   </div>
   <button type="button" class="svc-fab" id="svcFab" aria-expanded="false" aria-controls="svcMenu">🛎️ <span>خدمة</span></button>
 </div>

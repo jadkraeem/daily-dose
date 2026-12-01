@@ -1,7 +1,7 @@
 // =========================================================
 // Daily Dose — أدوات مشتركة لكل الصفحات
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=130';
 
 const PROFILE_KEY = 'ddpro-cache-profile';   // لفتح الكاشير وقت انقطاع النت
 const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
@@ -376,8 +376,9 @@ export function staffGate({ root, allowed, title, onReady, login, offline = fals
   let checking = false;   // يمنع تشغيل اللوحة مرتين عند وصول INITIAL_SESSION و SIGNED_IN معاً
   const check = async (session) => {
     if (!session) {
-      // بدون نت ما منقدر نجدّد الجلسة: إذا كان داخل من قبل على هالجهاز منكمّل ببياناته المحفوظة
-      if (offline && !navigator.onLine) {
+      // بدون نت ما منقدر نجدّد الجلسة: إذا كان داخل من قبل على هالجهاز منكمّل ببياناته المحفوظة.
+      // الجلسة المحفوظة بتضل بس إذا التجديد فشل بسبب الشبكة (حتى لو الواي فاي شغّال بلا إنترنت)
+      if (offline) {
         if (started) return;
         let kept = null;
         try { kept = JSON.parse(localStorage.getItem(authKey()) || 'null'); } catch { /* تجاهل */ }

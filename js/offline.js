@@ -4,7 +4,7 @@
 //   - طابور طلبات بيترفع لحاله لما يرجع النت
 //   - كل طلب إله رقم فريد (ref) فالسيرفر ما بيسجّله مرتين
 // =========================================================
-import { sb } from './common.js';
+import { sb } from './common.js?v=130';
 
 const QUEUE = 'ddpro-offline-queue';
 const SEQ = 'ddpro-offline-seq';
@@ -58,6 +58,10 @@ export const sendOrder = (e, offlineAt = null) => withTimeout(sb.rpc('pos_send_o
   p_ref: e.ref, p_type: e.type, p_table: e.table, p_items: e.items, p_offline_at: offlineAt,
 }));
 
+/** خطأ مؤقت: الطلب بيضل ناطر وبينعاد لحاله */
+const isTemporary = (e) => ['42501', 'PGRST301', 'PGRST302', 'PGRST303', '57014', '40001', '40P01', '53300'].includes(e.code)
+  || /^PGRST00/.test(e.code || '') || /JWT|permission denied|Bad Gateway|Service Unavailable|Gateway Time/i.test(e.message || '');
+
 let onSynced = () => {};
 /** يرفع الطلبات الناطرة بالترتيب، واحد واحد */
 export async function syncNow({ retryFailed = false } = {}) {
@@ -74,6 +78,7 @@ export async function syncNow({ retryFailed = false } = {}) {
       down = false;
       if (error?.code === 'PGRST202') { needsUpdate = true; break; }
       needsUpdate = false;
+      if (error && isTemporary(error)) break;
       if (error) { write(queue().map((e) => (e.ref === entry.ref ? { ...e, error: error.message } : e))); continue; }
       write(queue().filter((e) => e.ref !== entry.ref));
       done.push({ entry, data });

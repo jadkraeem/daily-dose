@@ -1,37 +1,37 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js';
+import { DB_SCHEMA } from '../config.js?v=130';
 import {
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js';
-import { mountAssistant } from '../assistant.js';
-import { printThermal } from './thermal.js';
-import { kitchenTpl } from './receipt.js';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js';
-import { mountNetBar } from './netbar.js';
-import * as dashboardTab from './dashboard.js';
-import * as posTab from './pos.js';
-import * as ordersTab from './orders.js';
-import * as shiftsTab from './shifts.js';
-import * as expensesTab from './expenses.js';
-import * as menuTab from './menu-admin.js';
-import * as inventoryTab from './inventory.js';
-import * as tablesTab from './tables.js';
-import * as offersTab from './offers.js';
-import * as eventsTab from './events.js';
-import * as reportsTab from './reports.js';
-import * as stocktakeTab from './stocktake.js';
-import * as staffTab from './staff.js';
-import * as wifiTab from './wifi.js';
-import * as settingsTab from './settings.js';
-import * as printerTab from './printer.js';
-import * as fxTab from './fx.js';
-import * as employeesTab from './employees.js';
-import * as auditTab from './audit.js';
-import * as loyaltyTab from './loyalty.js';
+} from '../common.js?v=130';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=130';
+import { mountAssistant } from '../assistant.js?v=130';
+import { printThermal } from './thermal.js?v=130';
+import { kitchenTpl } from './receipt.js?v=130';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=130';
+import { mountNetBar } from './netbar.js?v=130';
+import * as dashboardTab from './dashboard.js?v=130';
+import * as posTab from './pos.js?v=130';
+import * as ordersTab from './orders.js?v=130';
+import * as shiftsTab from './shifts.js?v=130';
+import * as expensesTab from './expenses.js?v=130';
+import * as menuTab from './menu-admin.js?v=130';
+import * as inventoryTab from './inventory.js?v=130';
+import * as tablesTab from './tables.js?v=130';
+import * as offersTab from './offers.js?v=130';
+import * as eventsTab from './events.js?v=130';
+import * as reportsTab from './reports.js?v=130';
+import * as stocktakeTab from './stocktake.js?v=130';
+import * as staffTab from './staff.js?v=130';
+import * as wifiTab from './wifi.js?v=130';
+import * as settingsTab from './settings.js?v=130';
+import * as printerTab from './printer.js?v=130';
+import * as fxTab from './fx.js?v=130';
+import * as employeesTab from './employees.js?v=130';
+import * as auditTab from './audit.js?v=130';
+import * as loyaltyTab from './loyalty.js?v=130';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
@@ -168,7 +168,7 @@ staffGate({
     // ---------- عمود التنبيهات: نداءات الطاولات وطلبات الزبائن ----------
     // كل تنبيه بينمسح لحاله بعد ٥ دقايق، أو بكبسة «تم»
     const LIFE_MS = 5 * 60000;
-    const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم' };
+    const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم', bill: '🧾 بدها الفاتورة' };
     const DISMISS_KEY = 'ddpro-dismissed-alerts';
     let calls = [];
     const orderAlerts = new Map();   // رقم الطلب ← { at, place }

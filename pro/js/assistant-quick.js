@@ -65,17 +65,11 @@ async function offerIdea() {
 }
 
 async function salaries() {
-  const [emp, pays] = await Promise.all([sb.from('employees').select('id, name, salary, pay_day').eq('active', true),
-    sb.from('salary_payments').select('employee_id, amount, kind, voided_at').eq('month', todayYMD().slice(0, 7))]);
-  const list = must(emp);
+  const list = must(await sb.rpc('pay_list'));
   if (!list.length) return 'ما في موظفين مضافين بعد.';
-  const p = must(pays).filter((x) => !x.voided_at);
-  const day = Number(todayYMD().slice(8));
-  const rows = list.map((e) => {
-    const sum = (k) => p.filter((x) => x.employee_id === e.id && x.kind === k).reduce((n, x) => n + Number(x.amount), 0);
-    return { e, left: Number(e.salary) + sum('bonus') - sum('deduction') - sum('salary') - sum('advance') };
-  }).filter((x) => x.left > 0);
-  return rows.length ? `👥 رواتب هالشهر الباقية\n${rows.map((x) => `• ${x.e.name}: ${money(x.left)} — يوم ${x.e.pay_day}${x.e.pay_day < day ? ' (متأخر)' : x.e.pay_day === day ? ' (اليوم)' : ''}`).join('\n')}` : '✓ كل الرواتب مدفوعة هالشهر.';
+  const when = { daily: 'اليوم', weekly: 'هالأسبوع', monthly: 'هالشهر' };
+  const rows = list.filter((x) => x.left > 0);
+  return rows.length ? `👥 الأجور الباقية\n${rows.map((x) => `• ${x.name}: ${money(x.left)} — ${when[x.pay_period]}`).join('\n')}` : '✓ كل الأجور مدفوعة.';
 }
 
 export function quickActions(role) {

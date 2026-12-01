@@ -1,5 +1,5 @@
 // رسوم بيانية بسيطة للتقارير: أعمدة وأشرطة بلون واحد، تلميح عند المرور، وجدول أرقام تحت كل رسم
-import { html, fmtNum } from '../common.js';
+import { html, fmtNum } from '../common.js?v=130';
 
 /** سقف مرتّب للمحور (1 / 2 / 2.5 / 5 × 10ⁿ) */
 function niceMax(v) {

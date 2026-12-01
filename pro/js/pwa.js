@@ -10,7 +10,8 @@
 
   if ('serviceWorker' in navigator) {
     addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* المتصفح لا يدعم أو منعه: الموقع يعمل عادي */ });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { reg.update().catch(function () { /* بدون نت */ }); })
+        .catch(function () { /* المتصفح لا يدعم أو منعه: الموقع يعمل عادي */ });
     });
   }
 

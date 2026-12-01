@@ -202,6 +202,7 @@ footer .copy { font: 400 11.5px var(--mono); opacity: .55; }
 .svc-top button { flex: 0 1 220px; min-height: 42px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--green); background: var(--green); color: var(--cream); font: 800 13.5px/1.4 var(--body); cursor: pointer; }
 .svc-top button:active { background: var(--gold); color: var(--dark); }
 .svc-top button:disabled { opacity: .6; }
+@media (max-width: 420px) { .svc-top { gap: 6px; padding-inline: 10px; } .svc-top button { font-size: 12.5px; padding-inline: 4px; } }
 body:has(.cartbar.on) .svc { bottom: calc(88px + env(safe-area-inset-bottom)); }
 body.open-order .svc { display: none; }
 .svc button { font: 800 15px/1.4 Cairo, sans-serif; border-radius: 30px; cursor: pointer; min-height: 46px; padding: 10px 18px; }
@@ -209,3 +210,5 @@ body.open-order .svc { display: none; }
 .svc-menu { display: flex; flex-direction: column; gap: 8px; }
 .svc-menu button { background: var(--green); color: var(--cream); border: 1px solid var(--gold); text-align: start; }
 .svc button:disabled { opacity: .6; }
+/* الموبايلات الصغيرة: اسم المحل بسطر واحد */
+@media (max-width: 360px) { .nav .logo { white-space: nowrap; font-size: 19px; } .nav .logo small { font-size: 8px; } .nav .acts { gap: 5px; } .nav .chip { padding: 0 9px; font-size: 12.5px; } }

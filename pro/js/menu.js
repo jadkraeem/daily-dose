@@ -9,9 +9,23 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const CUR = 'ل.س';
 
-// رقم الطاولة من رمز QR (?table=7)، وإلا «زبون عام»
+// رقم الطاولة من رمز QR (?table=7). بينحفظ لهالتبويب ٣ ساعات بس، وبينشال من الرابط
+// حتى ما يرجع الزبون يطلب من سجل المتصفح بعد ما يروح: لازم يمسح الكود من جديد
+const SCAN_KEY = 'dd-table-scan';
+const SCAN_LIFE = 3 * 3600e3;
 const rawTable = new URLSearchParams(location.search).get('table');
-let tableFromQR = rawTable && /^[0-9]{1,3}$/.test(rawTable.trim()) ? Number(rawTable.trim()) : null;
+const scanned = rawTable && /^[0-9]{1,3}$/.test(rawTable.trim()) ? Number(rawTable.trim()) : null;
+function readScan() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SCAN_KEY) || 'null');
+    return s && Date.now() - s.at < SCAN_LIFE ? s.t : null;
+  } catch { return null; }
+}
+if (scanned) {
+  try { sessionStorage.setItem(SCAN_KEY, JSON.stringify({ t: scanned, at: Date.now() })); } catch { /* تخزين محجوب */ }
+  history.replaceState(null, '', location.pathname + location.hash);
+}
+let tableFromQR = scanned || readScan();
 
 // بناء آمن: كل نص من القاعدة بيروح textContent
 function h(tag, attrs, kids) {
@@ -148,6 +162,7 @@ function ctl(it) {
 const qtyOf = (id) => { const l = cart.find((x) => x.id === id); return l ? l.qty : 0; };
 function add(id) {
   const it = items[id]; if (!it || !it.ok) return;
+  if (!tableFromQR || !readScan()) { toast('امسح رمز QR على طاولتك لتطلب'); return; }
   const l = cart.find((x) => x.id === id);
   if (l) l.qty = Math.min(50, l.qty + 1); else cart.push({ id, name: it.ar, price: it.price, qty: 1, note: '' });
   sync(); toast('أُضيف ' + it.ar);
@@ -228,6 +243,7 @@ function drawOrder() {
 
 async function sendOrder() {
   if (!cart.length) return;
+  if (!readScan()) { errMsg = 'انتهت جلسة طاولتك. امسح رمز QR على الطاولة من جديد.'; tableFromQR = null; showWhere(); drawOrder(); return; }
   const btn = $('sendBtn'); btn.disabled = true; btn.firstChild.textContent = 'عم نبعت الطلب…'; errMsg = '';
   try {
     // السعر بيتحسب بالسيرفر (place_order)، منبعت رقم الصنف والكمية والملاحظة بس
@@ -369,15 +385,19 @@ async function callService(kind, btn) {
   btn.disabled = false; svcOpen(false);
   if (error) { toast(/[\u0600-\u06FF]/.test(error.message) ? error.message : 'ما قدرنا نبعت النداء. نادي النادل مباشرة.'); return; }
   if (data === 'sent') dbClient.functions.invoke('notify-waiters', { body: {} }).catch(() => {});   // إشعار موبايلات الكراسين
-  toast(data === 'pending' ? 'نداءك واصل، جايين لعندك' : kind === 'charcoal' ? 'وصل: رح نغيّرلك الفحم' : 'وصل: جاي لعندك');
+  toast(data === 'pending' ? 'نداءك واصل، جايين لعندك' : kind === 'charcoal' ? 'وصل: رح نغيّرلك الفحم' : kind === 'bill' ? 'وصل: رح نجيبلك الفاتورة' : 'وصل: جاي لعندك');
 }
 $('svcFab').addEventListener('click', () => svcOpen($('svcMenu').hidden));
 ['svcTop', 'svcMenu'].forEach((id) => $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-call]'); if (b) callService(b.dataset.call, b); }));
 
 // ---------- التشغيل ----------
+// إذا المتصفح رجّع الصفحة من ذاكرته، منحمّلها من جديد (طاولة وأسعار حديثة)
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+// الجلسة خلصت والصفحة لسا مفتوحة: منرجع لعرض المنيو بلا طلب
+setInterval(() => { if (tableFromQR && !readScan()) { tableFromQR = null; cart = []; sync(); showWhere(); } }, 60000);
 function showWhere() {
   $('svc').hidden = $('svcTop').hidden = !tableFromQR;
-  $('where').textContent = tableFromQR ? '// طاولة ' + tableFromQR + ' · يصلك الطلب لطاولتك' : '// طلب عام · تستلم من الكاشير';
+  $('where').textContent = tableFromQR ? '// طاولة ' + tableFromQR + ' · يصلك الطلب لطاولتك' : '// امسح رمز QR على طاولتك لتطلب';
   $('infoTable').replaceChildren(...(tableFromQR ? ['طاولتك', h('br'), 'رقم ' + tableFromQR] : ['طلب من الطاولة', h('br'), 'امسح رمز QR']));
 }
 showWhere();

@@ -1,15 +1,15 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js';
+import { DB_SCHEMA } from '../config.js?v=130';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
-  withBusy, errMsg, confirmDialog, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js';
-import { printInvoice, kitchenTpl } from './receipt.js';
-import { printThermal } from './thermal.js';
-import { askReason } from './reason.js';
-import { openPayment } from './payment.js';
+  withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
+} from '../common.js?v=130';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=130';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=130';
+import { printInvoice, kitchenTpl } from './receipt.js?v=130';
+import { printThermal } from './thermal.js?v=130';
+import { askReason } from './reason.js?v=130';
+import { openPayment } from './payment.js?v=130';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -92,6 +92,7 @@ export function mount(el, ctx) {
         ${NEXT[o.status].map((a) => html`<button class="btn btn-sm ${a.cls}" data-to="${a.to}" type="button">${a.label}</button>`)}
         <button class="btn btn-sm btn-ghost" data-ticket type="button" title="ورقة المطبخ">🎫 مطبخ</button>
         <button class="btn btn-sm btn-ghost" data-print type="button" title="طباعة الفاتورة">🖨</button>
+        ${o.order_type === 'table' ? html`<button class="btn btn-sm btn-ghost" data-move type="button" title="نقل الزبون لطاولة تانية">🔀 نقل طاولة</button>` : ''}
         ${removeTpl(o)}
       </div>
     </article>`;
@@ -157,6 +158,40 @@ export function mount(el, ctx) {
         </tbody></table></div>`);
   }
 
+  /** الزبون بدّل طاولته: كل طلباته المفتوحة ونداءاته بتنتقل معه */
+  async function moveTable(o) {
+    const from = o.table_number;
+    const count = ctx.orders.filter((x) => x.order_type === 'table' && x.table_number === from).length;
+    const { data, error } = await sb.from('cafe_tables').select('number, label').eq('active', true).order('number');
+    if (error) { toast(errMsg(error), 'error'); return; }
+    const m = openModal(`نقل طاولة ${from}`, html`
+      <form novalidate>
+        <p class="muted" style="margin-bottom:10px">${count > 1 ? `بينتقلوا كل طلبات الطاولة المفتوحة (${count}).` : 'بينتقل طلب الطاولة المفتوح.'}</p>
+        <div class="field"><label for="mv-to">إلى طاولة</label><select class="input" id="mv-to" name="to">
+          <option value="">اختر الطاولة</option>
+          ${data.filter((t) => t.number !== from).map((t) => {
+            const busy = ctx.orders.some((x) => x.order_type === 'table' && x.table_number === t.number);
+            return html`<option value="${t.number}">طاولة ${t.number}${t.label ? ` — ${t.label}` : ''}${busy ? ' (عليها طلبات)' : ''}</option>`;
+          })}</select></div>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-gold" type="submit">🔀 نقل</button>
+      </form>`);
+    const f = $('form', m.body);
+    const err = $('.form-error', f);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const to = Number(f.elements.to.value);
+      if (!to) { err.textContent = 'اختر الطاولة الجديدة.'; return; }
+      await withBusy(f.querySelector('[type=submit]'), async () => {
+        const res = await sb.rpc('move_table', { p_from: from, p_to: to });
+        if (res.error) { err.textContent = res.error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0017.' : errMsg(res.error); return; }
+        m.close();
+        toast(`انتقلت طاولة ${from} إلى ${to}. خلّي الزبون يمسح رمز طاولته الجديدة.`, 'success', 7000);
+        ctx.feed.reload();
+      });
+    });
+  }
+
   function render() {
     el.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
     if (mode === 'active') renderActive(); else renderHistory();
@@ -215,6 +250,7 @@ export function mount(el, ctx) {
       return;
     }
     if (e.target.closest('[data-ticket]')) { printThermal(kitchenTpl(o)); return; }
+    if (e.target.closest('[data-move]')) { await moveTable(o); return; }
     if (e.target.closest('[data-pay]')) {
       const r = await openPayment(o, ctx);
       if (r && mode === 'history') renderHistory();

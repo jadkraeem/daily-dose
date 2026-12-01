@@ -8,7 +8,7 @@ import {
 import { DB_SCHEMA } from './config.js';
 import { pinPad } from './pin-pad.js';
 
-const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم' };
+const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم', bill: '🧾 بدها الفاتورة' };
 const LIFE_MS = 5 * 60000;   // النداء بينمسح لحاله بعد خمس دقايق
 const root = $('#app');
 let calls = [];
@@ -124,7 +124,7 @@ staffGate({
       const el = $('#mine');
       if (!el || !data) return;
       mine = data;
-      el.textContent = data.length ? `بتوصلك: ${data.map((k) => (k === 'waiter' ? 'نداء الكرسون' : 'طلب الفحم')).join(' و')}` : 'ما بتوصلك نداءات: اطلب من صاحب المحل يحدد وظيفتك';
+      el.textContent = data.length ? `بتوصلك: ${data.map((k) => ({ waiter: 'نداء الكرسون', charcoal: 'طلب الفحم', bill: 'طلب الفاتورة' })[k]).join(' و')}` : 'ما بتوصلك نداءات: اطلب من صاحب المحل يحدد وظيفتك';
       load();
     });
     load();

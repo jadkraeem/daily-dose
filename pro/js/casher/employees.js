@@ -1,7 +1,8 @@
 // الموظفون والرواتب (صاحب المحل): بيانات الموظف، يوم القبض، السلف والمكافآت والخصومات
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
 import { askReason } from './reason.js';
+import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js';
 
 const KINDS = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
 // الوظيفة بتحدد تلقائيًا شو بيوصله (وبتقدر تغيّره بإيدك)
@@ -12,12 +13,6 @@ const loginPage = (job) => (job === 'كاشير' ? 'صفحة الكاشير' : [
 const randomPin = () => String((crypto.getRandomValues(new Uint32Array(1))[0] % 900000) + 100000);
 const dutyText = (e) => [e.recv_waiter && '🙋 كرسون', e.recv_charcoal && '🔥 فحم'].filter(Boolean).join(' · ');
 const monthName = (m) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { month: 'long', year: 'numeric' }).format(new Date(`${m}-15T12:00:00`));
-const pad = (n) => String(n).padStart(2, '0');
-/** موعد قبض راتب شهر معيّن: آخر يوم بالشهر إذا كان يوم القبض أكبر منه */
-function dueDate(month, payDay) {
-  const [y, m] = month.split('-').map(Number);
-  return `${month}-${pad(Math.min(payDay, new Date(y, m, 0).getDate()))}`;
-}
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 export function mount(el, ctx) {
@@ -40,31 +35,32 @@ export function mount(el, ctx) {
     render();
   }
 
-  /** حساب شهر الموظف: المستحق = الراتب + المكافآت − الخصومات، والباقي = المستحق − (السلف + المدفوع) */
-  function account(emp) {
-    const mine = pays.filter((x) => x.employee_id === emp.id && x.month === month && !x.voided_at);
-    const sum = (k) => mine.filter((x) => x.kind === k).reduce((a, x) => a + Number(x.amount), 0);
-    const [salary, advance, bonus, deduction] = ['salary', 'advance', 'bonus', 'deduction'].map(sum);
-    const due = emp.salary + bonus - deduction;
-    return { salary, advance, bonus, deduction, due, paid: salary + advance, left: due - salary - advance };
-  }
+  const isNow = () => month === todayYMD().slice(0, 7);
+  /** التاريخ اللي منحسب فترته: اليوم، أو آخر يوم بالشهر المختار */
+  const refDate = () => {
+    if (isNow()) return todayYMD();
+    const [y, m] = month.split('-').map(Number);
+    return `${month}-${new Date(y, m, 0).getDate()}`;
+  };
+  const account = (emp) => periodAccount(emp, pays, refDate());
 
   function dueBadge(emp, a) {
     if (!emp.active) return html`<span class="badge">متوقف</span>`;
     if (a.left <= 0) return html`<span class="badge badge-ok">مقبوض ✓</span>`;
-    const d = daysBetween(todayYMD(), dueDate(month, emp.pay_day));
+    const d = daysBetween(todayYMD(), dueDate(emp, refDate()));
     if (d < 0) return html`<span class="badge badge-danger">متأخر ${-d} يوم</span>`;
     if (d === 0) return html`<span class="badge badge-warn">القبض اليوم</span>`;
     return html`<span class="badge ${d <= 3 ? 'badge-warn' : ''}">بعد ${d} يوم</span>`;
   }
 
   function render() {
-    const active = staff.filter((s) => s.active);
+    const shown = staff.filter((s) => !s.deleted_at);   // المحذوفين بيضل اسمهم بس بجدول الدفعات
+    const active = shown.filter((s) => s.active);
     const acc = new Map(staff.map((s) => [s.id, account(s)]));
     const total = active.reduce((a, s) => a + acc.get(s.id).due, 0);
-    const paid = staff.reduce((a, s) => a + acc.get(s.id).paid, 0);
+    const paid = pays.filter((x) => x.month === month && !x.voided_at && ['salary', 'advance'].includes(x.kind)).reduce((a, x) => a + Number(x.amount), 0);
     const left = active.reduce((a, s) => a + Math.max(0, acc.get(s.id).left), 0);
-    const soon = active.filter((s) => acc.get(s.id).left > 0 && daysBetween(todayYMD(), dueDate(month, s.pay_day)) <= 3);
+    const soon = active.filter((s) => acc.get(s.id).left > 0 && daysBetween(todayYMD(), dueDate(s, refDate())) <= 3);
     const monthPays = pays.filter((x) => x.month === month);
     setHTML(el, html`
       <div class="page-head"><h2>الموظفون والرواتب</h2>
@@ -74,26 +70,27 @@ export function mount(el, ctx) {
           <button class="btn btn-gold" data-add type="button">+ موظف</button>
         </div></div>
       <div class="kpis">
-        <div class="kpi"><small>رواتب ${monthName(month)}</small><b>${money(total)}</b></div>
-        <div class="kpi ok"><small>المدفوع (مع السلف)</small><b>${money(paid)}</b></div>
+        <div class="kpi"><small>المستحق للفترة الحالية</small><b>${money(total)}</b></div>
+        <div class="kpi ok"><small>المدفوع بـ${monthName(month)} (مع السلف)</small><b>${money(paid)}</b></div>
         <div class="kpi ${left ? 'warn' : 'ok'}"><small>الباقي للدفع</small><b>${money(left)}</b></div>
         <div class="kpi ${soon.length ? 'danger' : ''}"><small>قبضهم خلال 3 أيام أو متأخر</small><b class="num">${soon.length}</b></div>
       </div>
-      ${staff.length ? html`<div class="table-wrap"><table class="data">
-        <thead><tr><th>الموظف</th><th>الدوام</th><th>الراتب</th><th>سلف</th><th>مكافآت / خصم</th><th>الباقي</th><th>موعد القبض</th><th></th></tr></thead>
-        <tbody>${staff.map((s) => { const a = acc.get(s.id); return html`<tr data-id="${s.id}">
+      ${shown.length ? html`<div class="table-wrap"><table class="data">
+        <thead><tr><th>الموظف</th><th>الدوام</th><th>الأجر</th><th>سلف</th><th>مكافآت / خصم</th><th>الباقي</th><th>موعد القبض</th><th></th></tr></thead>
+        <tbody>${shown.map((s) => { const a = acc.get(s.id); return html`<tr data-id="${s.id}">
           <td class="wrap"><b>${s.name}</b><div class="muted" style="font-size:12px">${[s.job, s.phone].filter(Boolean).join(' · ')}</div>
             ${dutyText(s) ? html`<div style="font-size:12px"><span class="badge ${s.account_id || pinned.includes(s.id) ? 'badge-ok' : 'badge-warn'}">${dutyText(s)}${pinned.includes(s.id) ? ' · 🔢 رمز مفعّل' : s.account_id ? '' : ' · بدون رمز دخول'}</span></div>` : ''}</td>
           <td class="wrap">${s.shift_hours || '—'}</td>
-          <td class="num">${money(s.salary)}</td>
+          <td class="num">${money(s.salary)}<div class="muted" style="font-size:12px">${PERIODS[periodOf(s)]}</div></td>
           <td class="num">${a.advance ? money(a.advance) : '—'}</td>
           <td class="num">${a.bonus ? `+${fmtNum(a.bonus)}` : ''} ${a.deduction ? `−${fmtNum(a.deduction)}` : ''}${!a.bonus && !a.deduction ? '—' : ''}</td>
-          <td class="num"><b>${money(a.left)}</b></td>
-          <td><div class="num" style="font-size:12px">${dueDate(month, s.pay_day)}</div>${dueBadge(s, a)}</td>
+          <td class="num"><b>${money(a.left)}</b><div class="muted" style="font-size:12px">${isNow() ? NOW_LABEL[periodOf(s)] : ''}</div></td>
+          <td><div class="num" style="font-size:12px">${dueDate(s, refDate())}</div>${dueBadge(s, a)}</td>
           <td><div class="row">
             ${s.active ? html`<button class="btn btn-sm btn-ok" data-pay type="button">دفعة</button>` : ''}
             ${s.active && (s.recv_waiter || s.recv_charcoal || ['مطبخ', 'باريستا'].includes(s.job)) ? html`<button class="btn btn-sm" data-pin type="button">🔢 رمز الدخول</button>` : ''}
-            <button class="btn btn-sm" data-edit type="button">تعديل</button></div></td></tr>`; })}
+            <button class="btn btn-sm" data-edit type="button">تعديل</button>
+            <button class="btn btn-sm btn-danger" data-emp-del type="button">حذف</button></div></td></tr>`; })}
         </tbody></table></div>` : emptyTpl('ما في موظفين بعد', 'أضف الموظف مع راتبه الشهري ويوم قبضه، والنظام بيذكّرك بالموعد.')}
       <div class="section"><div class="page-head"><h3>دفعات ${monthName(month)}</h3>
           ${monthPays.length ? html`<button class="btn btn-sm" data-csv type="button">⬇ CSV</button>` : ''}</div>
@@ -130,8 +127,12 @@ export function mount(el, ctx) {
               <div class="row"><input class="input num" id="m-pin" name="pin" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off" style="flex:1">
               <button class="btn btn-sm" type="button" data-gen>🎲 ولّد</button></div></div>
           </fieldset>`}
-        <div class="field"><label for="m-salary">الراتب الشهري (${ctx.settings.currency})</label><input class="input num" id="m-salary" name="salary" type="number" min="0" step="1" inputmode="numeric" value="${s?.salary ?? ''}" required></div>
-        <div class="field"><label for="m-day">يوم تسليم الراتب من كل شهر (1 – 31)</label><input class="input num" id="m-day" name="pay_day" type="number" min="1" max="31" step="1" inputmode="numeric" value="${s?.pay_day ?? 1}" required></div>
+        <div class="field"><label for="m-period">موعد القبض</label><select class="input" id="m-period" name="pay_period">
+          ${Object.entries(PERIODS).map(([k, v]) => html`<option value="${k}" ${periodOf(s || {}) === k ? html`selected` : ''}>${v}</option>`)}</select></div>
+        <div class="field"><label for="m-salary" data-salary-label></label><input class="input num" id="m-salary" name="salary" type="number" min="0" step="1" inputmode="numeric" value="${s?.salary ?? ''}" required></div>
+        <div class="field" data-day="monthly"><label for="m-day">يوم القبض من كل شهر (1 – 31)</label><input class="input num" id="m-day" name="pay_day" type="number" min="1" max="31" step="1" inputmode="numeric" value="${s?.pay_day ?? 1}"></div>
+        <div class="field" data-day="weekly"><label for="m-week">يوم القبض من كل أسبوع</label><select class="input" id="m-week" name="week_day">
+          ${WEEKDAYS.map((w, i) => html`<option value="${i + 1}" ${(periodOf(s || {}) === 'weekly' ? s.pay_day : 6) === i + 1 ? html`selected` : ''}>${w}</option>`)}</select></div>
         <details class="more" ${s ? html`open` : ''}><summary>تفاصيل إضافية (اختياري)</summary>
           <div class="field"><label for="m-phone">رقم الجوال</label><input class="input" id="m-phone" name="phone" maxlength="20" inputmode="tel" dir="ltr" value="${s?.phone ?? ''}"></div>
           <div class="field"><label for="m-hours">مواعيد الدوام وتسليم الوردية</label><input class="input" id="m-hours" name="shift_hours" maxlength="60" value="${s?.shift_hours ?? ''}" placeholder="مثال: 9 صباحًا – 4 عصرًا (التسليم 4)"></div>
@@ -166,15 +167,23 @@ export function mount(el, ctx) {
     f.account_id.addEventListener('change', syncLogin);
     f.querySelector('[data-gen]')?.addEventListener('click', () => { f.elements.pin.value = randomPin(); });
     syncLogin();
+    const syncPeriod = () => {
+      const p = f.pay_period.value;
+      $('[data-salary-label]', f).textContent = `${SALARY_LABEL[p]} (${ctx.settings.currency})`;
+      f.querySelectorAll('[data-day]').forEach((x) => x.classList.toggle('hidden', x.dataset.day !== p));
+    };
+    f.pay_period.addEventListener('change', syncPeriod);
+    syncPeriod();
 
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const d = formData(f);
-      const salary = intOr(d.salary), day = intOr(d.pay_day);
+      const salary = intOr(d.salary);
+      const day = d.pay_period === 'weekly' ? intOr(d.week_day) : d.pay_period === 'daily' ? 1 : intOr(d.pay_day);
       const fail = (t) => { err.textContent = t; };
       if (!d.name.trim()) return fail('الاسم مطلوب.');
       if (!current && !d.job) return fail('اختر الوظيفة.');
-      if (salary === null || salary < 0) return fail('اكتب الراتب (رقم صحيح).');
+      if (salary === null || salary < 0) return fail('اكتب الأجر (رقم صحيح).');
       if (day === null || day < 1 || day > 31) return fail('يوم القبض بين 1 و 31.');
       const kind = hasLogin || d.account_id ? null : loginKind(d.job);
       const email = (d.email || '').trim(), password = d.password || '', pin = (d.pin || '').trim();
@@ -185,7 +194,7 @@ export function mount(el, ctx) {
       if (wantEmail && password.length < 8) return fail('كلمة السر 8 أحرف على الأقل.');
       if (wantPin && !/^\d{6}$/.test(pin)) return fail('اكتب رمز الدخول (٦ أرقام) أو اضغط «ولّد».');
       const text = (v) => (v || '').trim() || null;
-      const row = { name: d.name.trim(), job: text(d.job), phone: text(d.phone), shift_hours: text(d.shift_hours), salary, pay_day: day, hired_at: d.hired_at || null, note: text(d.note) };
+      const row = { name: d.name.trim(), job: text(d.job), phone: text(d.phone), shift_hours: text(d.shift_hours), salary, pay_period: d.pay_period, pay_day: day, hired_at: d.hired_at || null, note: text(d.note) };
       Object.assign(row, { recv_waiter: !!d.recv_waiter, recv_charcoal: !!d.recv_charcoal });
       if (d.account_id || s) row.account_id = d.account_id || null;
       if (s) row.active = !!d.active;
@@ -203,7 +212,7 @@ export function mount(el, ctx) {
         const { data, error } = await q.select('id').single();
         if (error) {
           if (newAccount) await invoke('manage-staff', { action: 'delete', user_id: newAccount });
-          return fail(error.code === '23505' ? 'هالحساب مربوط بموظف تاني.' : errMsg(error));
+          return fail(error.code === '23505' ? 'هالحساب مربوط بموظف تاني.' : error.code === 'PGRST204' ? 'القاعدة بدها ملف التحديث dd_0018.' : errMsg(error));
         }
         current = { id: data.id };
         if (wantPin) {
@@ -221,7 +230,7 @@ export function mount(el, ctx) {
     await ctx.refreshShift?.();
     const a = account(s);
     const m = openModal(`دفعة — ${s.name}`, html`
-      <p class="muted" style="margin-bottom:10px">${monthName(month)} · الباقي: <b class="num">${money(a.left)}</b></p>
+      <p class="muted" style="margin-bottom:10px">${PERIODS[periodOf(s)]} · ${isNow() ? NOW_LABEL[periodOf(s)] : monthName(month)} · الباقي: <b class="num">${money(a.left)}</b></p>
       <form novalidate>
         <div class="field"><label for="p-kind">النوع</label><select class="input" id="p-kind" name="kind">
           ${Object.entries(KINDS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></div>
@@ -245,8 +254,8 @@ export function mount(el, ctx) {
       if (!amount || amount <= 0) { err.textContent = 'اكتب مبلغاً صحيحاً.'; return; }
       if (['salary', 'advance'].includes(d.kind) && amount > a.left) { err.textContent = `المبلغ أكبر من الباقي (${money(a.left)}). الزيادة سجّلها «مكافأة».`; return; }
       await withBusy(f.querySelector('[type=submit]'), async () => {
-        const { error } = await sb.rpc('pay_salary', { p_employee_id: s.id, p_month: month, p_kind: d.kind, p_amount: amount, p_from_drawer: !!d.from_drawer, p_note: d.note || null });
-        if (error) { err.textContent = errMsg(error); return; }
+        const { error } = await sb.rpc('pay_employee', { p_employee_id: s.id, p_kind: d.kind, p_amount: amount, p_from_drawer: !!d.from_drawer, p_note: d.note || null, p_date: isNow() ? null : refDate() });
+        if (error) { err.textContent = error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0018.' : errMsg(error); return; }
         m.close(); toast('تم التسجيل', 'success'); ctx.refreshShift?.(); load();
       });
     });
@@ -294,6 +303,30 @@ export function mount(el, ctx) {
     });
   }
 
+  /** حذف موظف: بيتوقّف حساب دخوله كمان، ودفعات رواتبه بتضل محفوظة */
+  async function removeEmployee(s, btn) {
+    const paid = pays.some((x) => x.employee_id === s.id);
+    const login = accounts.find((a) => a.id === s.account_id);
+    const note = [paid ? 'دفعات رواتبه بتضل محفوظة بالسجلات.' : '', login && login.role !== 'manager' ? 'وبيتوقّف دخوله على النظام.' : ''].join(' ');
+    if (!(await confirmDialog(`حذف الموظف «${s.name}»؟ ${note}`, { danger: true, okLabel: 'حذف' }))) return;
+    await withBusy(btn, async () => {
+      const { error } = await sb.rpc('delete_employee', { p_id: s.id });
+      if (error) { toast(error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0016.' : errMsg(error), 'error', 6000); return; }
+      // الموظف المخفي ما لازم يضل حاجز حساب الدخول عن موظف تاني
+      if (paid && s.account_id) await sb.from('employees').update({ account_id: null }).eq('id', s.id);
+      let warn = null;
+      if (login && login.role !== 'manager' && login.active) {
+        const res = login.role === 'cashier'
+          ? await invoke('manage-staff', { action: 'set_active', user_id: login.id, active: false })
+          : await invoke('pin-login', { action: 'remove', account_id: login.id });
+        warn = res.error;
+      }
+      if (warn) toast(`انحذف الموظف، بس دخوله لسا شغّال: ${warn} أوقفه من «حسابات الدخول».`, 'error', 9000);
+      else toast(`انحذف «${s.name}»`, 'success');
+      await load();
+    });
+  }
+
   el.addEventListener('change', (e) => {
     if (e.target.id === 'emp-month' && e.target.value) { month = e.target.value; render(); }
   });
@@ -317,6 +350,7 @@ export function mount(el, ctx) {
     if (!row) return;
     const s = staff.find((x) => x.id === Number(row.dataset.id));
     if (e.target.closest('[data-edit]')) return empForm(s);
+    if (e.target.closest('[data-emp-del]')) return removeEmployee(s, e.target.closest('[data-emp-del]'));
     if (e.target.closest('[data-pin]')) return pinForm(s);
     if (e.target.closest('[data-pay]')) return payForm(s);
   });

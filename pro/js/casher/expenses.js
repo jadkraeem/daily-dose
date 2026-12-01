@@ -3,6 +3,7 @@ import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, wi
 import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
 import { presetRange, rangeBarTpl } from './reports.js';
 import { askReason } from './reason.js';
+import { PERIODS, NOW_LABEL } from '../pay.js';
 
 export const EXPENSE_CATS = {
   supplies: '🥛 مواد خام ومشتريات', salaries: '👥 رواتب وأجور', rent: '🏠 إيجار',
@@ -61,10 +62,16 @@ export function mount(el, ctx) {
       <form novalidate>
         <div class="field"><label for="ex-cat">النوع</label>
           <select class="input" id="ex-cat" name="category">${Object.entries(EXPENSE_CATS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></div>
+        <div class="hidden" data-pay>
+          <div class="field"><label for="ex-emp">الموظف</label><select class="input" id="ex-emp" name="employee"></select></div>
+          <p class="muted" data-pay-info style="font-size:13px;margin:-4px 0 10px"></p>
+          <div class="field"><label for="ex-kind">نوع الدفعة</label><select class="input" id="ex-kind" name="kind">
+            <option value="salary">قبض أجر</option><option value="advance">سلفة</option></select></div>
+        </div>
         <div class="field"><label for="ex-amt">المبلغ (${ctx.settings.currency})</label>
           <input class="input num" id="ex-amt" name="amount" type="number" min="1" step="1" inputmode="numeric" required></div>
         <div class="field"><label for="ex-desc">الوصف (اختياري)</label>
-          <input class="input" id="ex-desc" name="description" maxlength="200" placeholder="مثال: 10 لتر حليب"></div>
+          <input class="input" id="ex-desc" name="description" maxlength="200" placeholder="مثال: 10 لتر حليب أو ملاحظة"></div>
         <label class="check" style="margin-bottom:6px"><input type="checkbox" name="from_drawer" ${ctx.shift ? html`checked` : html`disabled`}> دُفع من صندوق الوردية الحالية</label>
         ${!ctx.shift ? html`<p class="muted" style="font-size:12px">لا توجد وردية مفتوحة، لذا يُسجَّل كمصروف عام.</p>` : ''}
         <p class="form-error" role="alert" style="margin-top:8px"></p>
@@ -72,12 +79,49 @@ export function mount(el, ctx) {
       </form>`);
     const f = $('form', m.body);
     const err = $('.form-error', f);
+    // «رواتب وأجور»: بيختار الموظف، والمبلغ بينكتب لحاله، وبينسجّل إنو قبض
+    let staff = null;   // null = لسا ما انجابت، [] = ما في أو القاعدة بلا ملف التحديث
+    const picked = () => (f.category.value === 'salaries' && staff?.length ? staff.find((x) => x.id === Number(f.employee.value)) : null);
+    const paying = () => f.category.value === 'salaries' && !!staff?.length;
+    function fillAmount() {
+      err.textContent = '';
+      const x = picked();
+      $('[data-pay-info]', f).textContent = !x ? ''
+        : x.left > 0 ? `${PERIODS[x.pay_period]}: ${money(x.salary)} · الباقي ${NOW_LABEL[x.pay_period]}: ${money(x.left)}`
+          : `✓ قبض كامل أجره ${NOW_LABEL[x.pay_period]}.`;
+      f.amount.value = x && x.left > 0 && f.kind.value === 'salary' ? x.left : '';
+    }
+    async function syncPay() {
+      if (f.category.value === 'salaries' && staff === null) {
+        const { data, error } = await sb.rpc('pay_list');
+        staff = error ? [] : data;
+        if (error && error.code !== 'PGRST202') err.textContent = errMsg(error);
+        setHTML(f.employee, html`<option value="">-- اختر الموظف --</option>${staff.map((x) => html`<option value="${x.id}">${x.name}${x.job ? ` — ${x.job}` : ''}${x.left > 0 ? '' : ' (قبض ✓)'}</option>`)}`);
+      }
+      $('[data-pay]', f).classList.toggle('hidden', !paying());
+      f.querySelector('[type=submit]').textContent = paying() ? '💵 تسجيل القبض' : 'حفظ المصروف';
+      if (paying()) fillAmount();
+    }
+    f.category.addEventListener('change', syncPay);
+    f.employee.addEventListener('change', fillAmount);
+    f.kind.addEventListener('change', fillAmount);
+
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const d = formData(f);
       const amount = intOr(d.amount);
+      if (paying() && !picked()) { err.textContent = 'اختر الموظف.'; return; }
       if (!amount || amount <= 0) { err.textContent = 'اكتب مبلغاً صحيحاً.'; return; }
       await withBusy(f.querySelector('[type=submit]'), async () => {
+        const x = picked();
+        if (x) {
+          const { error } = await sb.rpc('pay_employee', { p_employee_id: x.id, p_kind: d.kind, p_amount: amount,
+            p_from_drawer: !!d.from_drawer, p_note: (d.description || '').trim() || null, p_date: null });
+          if (error) { err.textContent = errMsg(error); return; }
+          m.close(); toast(`انسجّل: ${x.name} قبض ${money(amount)}`, 'success', 5000);
+          ctx.refreshShift?.(); load();
+          return;
+        }
         const { error } = await sb.rpc('add_expense', { p_category: d.category, p_amount: amount,
           p_description: (d.description || '').trim() || null, p_from_drawer: !!d.from_drawer, p_spent_at: null });
         if (error) { err.textContent = errMsg(error); return; }

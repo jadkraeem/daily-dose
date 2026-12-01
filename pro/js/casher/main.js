@@ -168,7 +168,7 @@ staffGate({
     // ---------- عمود التنبيهات: نداءات الطاولات وطلبات الزبائن ----------
     // كل تنبيه بينمسح لحاله بعد ٥ دقايق، أو بكبسة «تم»
     const LIFE_MS = 5 * 60000;
-    const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم' };
+    const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم', bill: '🧾 بدها الفاتورة' };
     const DISMISS_KEY = 'ddpro-dismissed-alerts';
     let calls = [];
     const orderAlerts = new Map();   // رقم الطلب ← { at, place }

@@ -1,7 +1,7 @@
 // الوردية والصندوق: فتح وردية، متابعة الصندوق، إغلاق بعدّ الكاش
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
-import { printThermal } from './thermal.js';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=130';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=130';
+import { printThermal } from './thermal.js?v=130';
 
 export function mount(el, ctx) {
   let history = [];
