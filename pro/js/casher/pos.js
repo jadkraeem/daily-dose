@@ -3,6 +3,7 @@ import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../com
 import { loadingTpl, errorTpl, emptyTpl } from './util.js';
 import { kitchenTpl, printKitchen } from './receipt.js';
 import { search as fuzzy } from '../search.js';
+import { arrange } from '../menu-order.js';
 import { printThermal } from './thermal.js';
 import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js';
 
@@ -46,7 +47,9 @@ export function mount(el, ctx) {
       else if (isNetworkError(err) && saved) markDown(true);
       else { if (!quiet) setHTML(el, errorTpl(err)); return; }
     }
-    cats = saved.cats; items = saved.items.filter((x) => !x.hidden && cats.some((k) => k.id === x.category_id)); tables = saved.tables; offers = saved.offers;
+    cats = saved.cats; tables = saved.tables; offers = saved.offers;
+    // كل قسم بترتيبه، والمتشابه جنب بعض
+    items = cats.flatMap((k) => arrange(saved.items.filter((x) => !x.hidden && x.category_id === k.id)));
     if (!quiet || !$('[data-tiles]', el)) { renderShell(); return; }
     // تحديث لحظي (سعر أو صنف): الطلب اللي عم يتسجّل بيضل متل ما هو
     lines = lines.filter((l) => itemById(l.item_id));

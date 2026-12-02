@@ -14,7 +14,7 @@ export function mount(el, ctx) {
   const tape = document.createElement('div');
   const body = document.createElement('div');
   setHTML(el, html`<div class="page-head"><h2>إدارة العروض الإعلانية</h2>
-    ${ctx.isManager ? html`<button class="btn" data-add type="button">% عرض بخصم</button>` : ''}</div>`);
+    <button class="btn" data-add type="button">% عرض بخصم</button></div>`);
   const panel = document.createElement('form');
   panel.className = 'panel';
   panel.noValidate = true;
@@ -52,7 +52,7 @@ export function mount(el, ctx) {
     if (o.ends_at && new Date(o.ends_at) <= now) return html`<span class="badge badge-danger">منتهي</span>`;
     return html`<span class="badge badge-ok">فعّال حالياً</span>`;
   }
-  const canEdit = (o) => ctx.isManager || o.discount_type === 'none';
+  const canEdit = () => true;   // الكاشير وصاحب المحل (كل تعديل بسجل التتبع)
 
   function render() {
     setHTML(body, html`<h3 class="list-title">العروض الحالية والسابقة</h3>

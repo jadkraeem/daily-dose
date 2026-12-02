@@ -1,8 +1,8 @@
 // الموظفون والرواتب (صاحب المحل): بيانات الموظف، يوم القبض، السلف والمكافآت والخصومات
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js?v=139';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=139';
-import { askReason } from './reason.js?v=139';
-import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js?v=139';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js?v=141';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=141';
+import { askReason } from './reason.js?v=141';
+import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js?v=141';
 
 const KINDS = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
 // الوظيفة بتحدد تلقائيًا شو بيوصله (وبتقدر تغيّره بإيدك)

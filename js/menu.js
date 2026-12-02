@@ -1,6 +1,8 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=139';
-import { ART, artFor, catCode, CAT_EN } from './item-art.js?v=139';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=141';
+import { ART, artFor, catCode, CAT_EN } from './item-art.js?v=141';
+import { suggestFromNote } from './search.js?v=141';
+import { arrange } from './menu-order.js?v=141';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -77,7 +79,8 @@ async function loadMenu() {
     const code = catCode(c.name);
     return {
       id: c.id, name: c.name, code, en: CAT_EN[code],
-      items: prods.filter((p) => p.category_id === c.id).map((p) => {
+      // المتشابه جنب بعض لحاله (أي صنف جديد بيروح جنب أشباهه)
+      items: arrange(prods.filter((p) => p.category_id === c.id)).map((p) => {
         const off = discountOf(p);
         const it = { id: String(p.id), ar: p.name, en: p.name_en || '', price: p.price - off, was: off ? p.price : 0, ok: !p.sold_out, label: p.off_label || '' };
         items[it.id] = it; return it;
@@ -156,6 +159,16 @@ function add(id) {
   if (l) l.qty = Math.min(50, l.qty + 1); else cart.push({ id, name: it.ar, price: it.price, qty: 1, note: '' });
   sync(); toast('أُضيف ' + it.ar);
 }
+/** بدّل صنف بالطلب بالصنف المقترح (الكمية بتضل، والملاحظة بتنمسح لأنها صارت هي الصنف) */
+function swapLine(fromId, toId) {
+  const l = cart.find((x) => x.id === fromId), it = items[toId];
+  if (!l || !it || !it.ok) return;
+  touchScan();
+  const same = cart.find((x) => x.id === toId);
+  if (same) { same.qty = Math.min(50, same.qty + l.qty); cart.splice(cart.indexOf(l), 1); }
+  else Object.assign(l, { id: toId, name: it.ar, price: it.price, note: '' });
+  sync(); toast('صار طلبك «' + it.ar + '»');
+}
 function dec(id) { const l = cart.find((x) => x.id === id); if (!l) return; l.qty--; if (!l.qty) cart.splice(cart.indexOf(l), 1); sync(); }
 function totals() { return cart.reduce((a, l) => ({ n: a.n + l.qty, t: a.t + l.qty * l.price }), { n: 0, t: 0 }); }
 function sync() {
@@ -205,11 +218,24 @@ function drawOrder() {
       const plus = h('button', { type: 'button', 'data-add': l.id, 'aria-label': 'زد ' + l.name }), minus = h('button', { type: 'button', 'data-dec': l.id, 'aria-label': 'أنقص ' + l.name });
       plus.append(icon('plus')); minus.append(icon('minus'));
       const note = h('input', { type: 'text', id: 'note-' + l.id, maxlength: '200', placeholder: 'ملاحظة: سكر زيادة، بلا ثلج…', value: l.note, 'aria-label': 'ملاحظة على ' + l.name });
-      note.addEventListener('input', () => { l.note = note.value; });
+      // إذا كتب الزبون بالملاحظة اسم صنف عنا (أو قريب منه) منقترحه عليه
+      const sug = h('div', { class: 'note-sug', hidden: true, 'aria-live': 'polite' });
+      const suggest = () => {
+        const pool = Object.values(items).filter((x) => x.ok && x.id !== l.id && !cart.some((c) => c.id === x.id));
+        const found = l.note.trim().length >= 3 ? suggestFromNote(l.note, pool, (x) => x.ar) : [];
+        sug.hidden = !found.length;
+        sug.replaceChildren(...found.map((x) => h('div', { class: 'note-sug-row' }, [
+          h('span', { text: '💡 عنا «' + x.ar + '» · ' + fmt(x.price) + ' ' + CUR }),
+          h('span', { class: 'note-sug-btns' }, [
+            h('button', { type: 'button', 'data-sug-swap': x.id, 'data-line': l.id, text: 'بدّل لهاد' }),
+            h('button', { type: 'button', 'data-sug-add': x.id, text: '+ أضفه' })])])));
+      };
+      note.addEventListener('input', () => { l.note = note.value; suggest(); });
       kids.push(h('div', { class: 'line' }, [
         h('div', { class: 'rc-row' }, [h('b', { text: l.name }), h('span', { text: fmt(l.qty * l.price) })]),
         h('div', { class: 'ctl' }, [h('span', { text: fmt(l.price) + ' × ' + l.qty }), h('span', { class: 'qty' }, [plus, h('output', { text: String(l.qty) }), minus])]),
-        note]));
+        note, sug]));
+      suggest();
     });
   }
   kids.push(h('div', { class: 'rc-sep' }),
@@ -369,6 +395,8 @@ $('tabs').addEventListener('click', (e) => {
 // ---------- التفاعل ----------
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.sugAdd) return add(t.dataset.sugAdd);
+  if (t.dataset.sugSwap) return swapLine(t.dataset.line, t.dataset.sugSwap);
   if (t.dataset.add) return add(t.dataset.add);
   if (t.dataset.dec) return dec(t.dataset.dec);
   if (t.dataset.close || t.id === 'doneBtn') return closeOrder();

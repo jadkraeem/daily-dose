@@ -61,3 +61,24 @@ export function search(items, query, textsOf) {
   // إذا في تطابق واضح ما منعرض التخمينات البعيدة
   return scored.filter((x) => x.total <= (best === 0 ? 1 : best + 1)).sort((a, b) => a.total - b.total || a.i - b.i).map((x) => x.it);
 }
+
+// ---------- اقتراح صنف من نص الملاحظة ----------
+// الزبون كتب بالملاحظة «قهوة دبل بلا سكر»: إذا عنا صنف اسمه قريب («قهوة تركية دبل») منقترحه.
+const NOTE_FILLER = new Set(['مع', 'بلا', 'بدون', 'من', 'على', 'او', 'و', 'شوي', 'كتير', 'زياده', 'قليل', 'خفيف', 'تقيل', 'سكر', 'ثلج', 'سخن', 'بارد', 'كبير', 'صغير', 'وسط', 'لو', 'سمحت', 'بدي', 'اذا', 'ممكن', 'كمان', 'تاني', 'وحده', 'واحد']);
+const sameWord = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a) || prefixDistance(a, b) <= 1));
+
+/** بيرجّع لحد صنفين مقترحين من نص الملاحظة (الأقرب أولاً) */
+export function suggestFromNote(note, items, nameOf) {
+  const words = norm(note).split(' ').filter((w) => w.length >= 2 && !NOTE_FILLER.has(w));
+  if (!words.length) return [];
+  const out = [];
+  items.forEach((it) => {
+    const name = norm(nameOf(it)).split(' ').filter((w) => w.length >= 2 && !NOTE_FILLER.has(w));
+    if (!name.length) return;
+    const hit = name.filter((n) => words.some((w) => (name.length === 1 ? w === n || (n.length >= 4 && prefixDistance(n, w) <= 1 && w.length >= n.length - 1) : sameWord(w, n)))).length;
+    const ratio = hit / name.length;
+    // الاسم كلّه موجود، أو أغلبه (كلمتين ع الأقل)
+    if (hit === name.length || (hit >= 2 && ratio >= 0.6)) out.push({ it, score: ratio + hit * 0.01 - name.length * 0.001 });
+  });
+  return out.sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.it);
+}

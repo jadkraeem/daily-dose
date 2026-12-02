@@ -229,7 +229,6 @@
   const denied = (table) => err(`permission denied for table ${table}`, '42501');
   function cashierLimits(table, ctx, row) {
     if (ctx.role === 'manager') return;
-    if (table === 'offers' && row.discount_type !== 'none') throw err('عروض الخصم لصاحب المحل فقط.', '42501');
     if (table === 'menu_items' && row.stock_qty < 0) throw err('كمية غير صالحة.', '23514');
   }
 
@@ -820,6 +819,16 @@
       db.order_items.push({ id: ++db.seq.order_items, order_id: o.id, item_id: null, item_name: name, category_name: 'يدوي', unit_price: price, unit_discount: 0, qty, note: (p.p_note || '').trim() || null, line_total: price * qty });
       audit(db, ctx, 'إضافة بند يدوي', `طلب #${o.id} · ${name}`, `${qty} × ${price}`);
       return retotal(db, o, events);
+    },
+    set_menu_order(db, ctx, p, events) {
+      requireTill(ctx);
+      const ids = (p.p_ids || []).map(Number);
+      need(ids.length && new Set(ids).size === ids.length, 'قائمة الأصناف غير صالحة.');
+      let n = 0;
+      ids.forEach((id, i) => { const m = db.menu_items.find((x) => x.id === id); if (m && m.sort !== (i + 1) * 10) { m.sort = (i + 1) * 10; n += 1; } });
+      audit(db, ctx, 'ترتيب المنيو', 'الأصناف المتشابهة جنب بعض', `تغيّر مكان ${n} صنف`);
+      events.push(menuSignal('menu_items'));
+      return n;
     },
     backup_export(db, ctx) {
       requireTill(ctx);

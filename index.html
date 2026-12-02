@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Daily Dose">
-<script src="js/pwa.js?v=139" defer></script>
+<script src="js/pwa.js?v=141" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700&family=Aref+Ruqaa:wght@700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -23,10 +23,10 @@
   ونفس قاعدة البيانات: products + categories + promotions + events + place_order + loyalty_card.
 -->
 
-<link rel="stylesheet" href="css/menu.css?v=139">
-<script src="vendor/supabase.js?v=139"></script>
-<script src="js/tape-style.js?v=139"></script>
-<script type="module" src="js/menu.js?v=139"></script>
+<link rel="stylesheet" href="css/menu.css?v=141">
+<script src="vendor/supabase.js?v=141"></script>
+<script src="js/tape-style.js?v=141"></script>
+<script type="module" src="js/menu.js?v=141"></script>
 </head>
 <body>
 
@@ -102,6 +102,7 @@
     <a href="https://facebook.com/daily_dose_cafesy" target="_blank" rel="noopener" title="صفحتنا على فيسبوك"><span class="social-ic"><img src="icons/social/facebook.svg" alt="" width="30" height="30" loading="lazy"></span><small>فيسبوك</small></a>
   </div>
   <p class="copy">© 2026 Daily Dose · جميع الحقوق محفوظة</p>
+  <div data-pv-credit></div>
 </footer>
 
 <div class="cartbar" id="cartbar"><button type="button" id="cartBtn">عرض الطلب <span class="n" id="cartN">0</span><span class="t" id="cartT">0 ل.س</span></button></div>
@@ -117,5 +118,6 @@
   <button type="button" class="svc-fab" id="svcFab" aria-expanded="false" aria-controls="svcMenu"><img class="emo" src="icons/emoji/bell.png" alt="" width="20" height="20"><span>خدمة</span></button>
 </div>
 
+<script src="js/pv-credit.js?v=141" defer></script>
 </body>
 </html>

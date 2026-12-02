@@ -23,6 +23,8 @@ export const ART = {
   salad: '<path d="M9 32h46a23 23 0 0 1-46 0z"/><path d="M20 32c-2-8 4-14 11-12 2-6 13-6 15 2 5 0 7 6 5 10"/><path d="M26 26c2 2 4 4 4 6"/>',
   soup: '<path d="M9 30h46c0 13-10 22-23 22S9 43 9 30z"/><path d="M14 56h36"/><path d="M24 22c-2-3 2-5 0-8M32 22c-2-3 2-5 0-8M40 22c-2-3 2-5 0-8"/>',
   breakfast: '<path d="M13 35c-2-10 8-18 18-16 6-6 19 0 19 8 6 6 2 18-8 18-6 6-19 4-23-2-6 0-8-4-6-8z"/><circle cx="32" cy="34" r="7"/><path d="M29 32a3 3 0 0 1 3-3"/>',
+  pasta: '<path d="M9 34h46c0 11-10 19-23 19S9 45 9 34z"/><path d="M18 34c0-6 6-9 12-6s12 1 13-4M24 34c2-4 8-5 12-2s9 0 10-3"/><path d="M44 8l-6 26M50 10l-8 24"/>',
+  dip: '<path d="M10 36h44c0 9-10 15-22 15S10 45 10 36z"/><path d="M17 36c3-7 9-10 15-10s12 3 15 10"/><path d="M24 36c2-4 5-6 8-6s6 2 8 6"/>',
   plus: '<path d="M32 14v36M14 32h36"/>', minus: '<path d="M14 32h36"/>',
 };
 
@@ -34,6 +36,8 @@ export function catCode(name) {
   if (has(/برغر|برجر|بيرغر|burger/i, name)) return 'burger';
   if (has(/صندويش|ساندويش|سندويش|سندويشات|شاورما|sandwich/i, name)) return 'sandwich';
   if (has(/بيتزا|pizza/i, name)) return 'pizza';
+  if (has(/باستا|معكرونة|معكرونه|pasta/i, name)) return 'pasta';
+  if (has(/مقبلات|مقبّلات|starter|appetizer/i, name)) return 'starters';
   if (has(/سلط|salad/i, name)) return 'salad';
   if (has(/فطور|ترويقة|breakfast/i, name)) return 'breakfast';
   if (has(/حلو|حلويات|dessert/i, name)) return 'dessert';
@@ -45,7 +49,7 @@ export function catCode(name) {
 
 export const CAT_EN = {
   hot: 'HOT DRINKS', cold: 'COLD DRINKS', dessert: 'DESSERTS', shisha: 'SHISHA', burger: 'BURGERS',
-  sandwich: 'SANDWICHES', pizza: 'PIZZA', salad: 'SALADS', breakfast: 'BREAKFAST', meal: 'MAIN DISHES', other: 'MENU',
+  sandwich: 'SANDWICHES', pizza: 'PIZZA', pasta: 'PASTA', starters: 'STARTERS', salad: 'SALADS', breakfast: 'BREAKFAST', meal: 'MAIN DISHES', other: 'MENU',
 };
 
 /** الرسمة المناسبة للصنف: اسم الصنف أولاً (إذا واضح)، وبعدين نوع القسم */
@@ -63,6 +67,8 @@ export function artFor(code, item) {
     case 'burger': return 'burger';
     case 'sandwich': return 'sandwich';
     case 'pizza': return 'pizza';
+    case 'pasta': return 'pasta';
+    case 'starters': return has(/بطاطا|فرايز|ودجز|fries/i, item) ? 'fries' : has(/سلطة|فتوش|تبولة/, item) ? 'salad' : has(/شوربة|شوربا/, item) ? 'soup' : 'dip';
     case 'salad': return 'salad';
     case 'breakfast': return 'breakfast';
     case 'dessert': return has(/بان كيك|وافل|كريب/, item) ? 'pancake' : 'cake';

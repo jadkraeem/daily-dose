@@ -1,8 +1,9 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=139';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=139';
-import { search as fuzzy } from '../search.js?v=139';
-import { sypPrice, parseMoney } from './fx.js?v=139';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=141';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=141';
+import { search as fuzzy } from '../search.js?v=141';
+import { sypPrice, parseMoney } from './fx.js?v=141';
+import { arrange } from '../menu-order.js?v=141';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -55,7 +56,9 @@ export function mount(el, ctx) {
       $('[data-usdfield]', el).classList.toggle('hidden', !rate);
     }
     const rank = new Map(cats.map((x, n) => [x.id, n]));
-    items = i.data.sort((a, b) => rank.get(a.category_id) - rank.get(b.category_id) || a.sort - b.sort || a.id - b.id);
+    const ordered = i.data.sort((a, b) => rank.get(a.category_id) - rank.get(b.category_id) || a.sort - b.sort || a.id - b.id);
+    items = [...cats.map((c) => c.id), ...new Set(ordered.map((x) => x.category_id))].filter((v, n, a) => a.indexOf(v) === n)
+      .flatMap((cid) => arrange(ordered.filter((x) => x.category_id === cid)));   // المتشابه جنب بعض متل المنيو
     fillCats();
     render();
   }
