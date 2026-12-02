@@ -1,5 +1,5 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=130';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=134';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -9,12 +9,21 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const CUR = 'ل.س';
 
-// رقم الطاولة من رمز QR (?table=7). بينحفظ لهالتبويب ٣ ساعات بس، وبينشال من الرابط
+// رقم الطاولة من رمز QR (?table=7). بينحفظ لهالتبويب ٧ دقايق من آخر استعمال، وبينشال من الرابط
 // حتى ما يرجع الزبون يطلب من سجل المتصفح بعد ما يروح: لازم يمسح الكود من جديد
 const SCAN_KEY = 'dd-table-scan';
-const SCAN_LIFE = 3 * 3600e3;
+const SCAN_LIFE = 7 * 60e3;
+/** أي استعمال (إضافة، طلب، نداء) بيمدّد الجلسة ٧ دقايق كمان */
+function touchScan() {
+  if (!tableFromQR) return;
+  try { sessionStorage.setItem(SCAN_KEY, JSON.stringify({ t: tableFromQR, at: Date.now() })); } catch { /* تخزين محجوب */ }
+}
 const rawTable = new URLSearchParams(location.search).get('table');
-const scanned = rawTable && /^[0-9]{1,3}$/.test(rawTable.trim()) ? Number(rawTable.trim()) : null;
+// رمز السفري: ?table=takeaway (بيطلب باسمه ورقمه وبيستلم من الكاشير)
+const scanned = rawTable && rawTable.trim() === 'takeaway' ? 'takeaway' : rawTable && /^[0-9]{1,3}$/.test(rawTable.trim()) ? Number(rawTable.trim()) : null;
+const isTakeaway = () => tableFromQR === 'takeaway';
+const CONTACT_KEY = 'dd-takeaway-contact';
+const digits = (v) => String(v || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[\s-]/g, '');
 function readScan() {
   try {
     const s = JSON.parse(sessionStorage.getItem(SCAN_KEY) || 'null');
@@ -65,7 +74,7 @@ function discountOf(m) {
   const now = Date.now(); let best = 0;
   offers.forEach((o) => {
     if (o.discount_type === 'none' || (o.starts_at && Date.parse(o.starts_at) > now) || (o.ends_at && Date.parse(o.ends_at) <= now)) return;
-    if (!(o.item_id === m.id || o.category_id === m.category_id || (o.item_id == null && o.category_id == null))) return;
+    if (!(o.item_id === m.id || o.category_id === m.category_id || (o.item_ids || []).includes(m.id) || (o.item_id == null && o.category_id == null && o.item_ids == null))) return;
     const d = o.discount_type === 'percent' ? Math.round(m.price * o.discount_value / 100) : Math.round(o.discount_value);
     best = Math.max(best, Math.min(m.price, d));
   });
@@ -76,8 +85,8 @@ let menuSig = '';
 async function loadMenu() {
   const [{ data: cats, error: e1 }, { data: prods, error: e2 }, { data: offs, error: e3 }] = await Promise.all([
     dbClient.from('categories').select('id, name, sort').order('sort').order('id'),
-    dbClient.from('menu_items').select('id, category_id, name, name_en, price, sort, sold_out').order('sort').order('id'),
-    dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, category_id, starts_at, ends_at').order('id')
+    dbClient.from('menu_items').select('id, category_id, name, name_en, price, sort, sold_out, off_label').order('sort').order('id'),
+    dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, item_ids, category_id, starts_at, ends_at').order('id')
   ]);
   if (e1 || e2 || e3 || !prods) throw (e1 || e2 || e3 || new Error('no data'));
   offers = offs || [];
@@ -91,7 +100,7 @@ async function loadMenu() {
       id: c.id, name: c.name, code, en: EN[code],
       items: prods.filter((p) => p.category_id === c.id).map((p) => {
         const off = discountOf(p);
-        const it = { id: String(p.id), ar: p.name, en: p.name_en || '', price: p.price - off, was: off ? p.price : 0, ok: !p.sold_out };
+        const it = { id: String(p.id), ar: p.name, en: p.name_en || '', price: p.price - off, was: off ? p.price : 0, ok: !p.sold_out, label: p.off_label || '' };
         items[it.id] = it; return it;
       })
     };
@@ -139,7 +148,7 @@ function renderMenu() {
 function card(it, n, code) {
   const price = fmt(it.price);
   return h('article', { class: 'item' + (it.ok ? '' : ' off') }, [
-    h('div', { class: 'top' }, [h('span', { class: 'idx', text: String(n).padStart(3, '0') }), it.ok ? null : h('span', { class: 'tag', text: 'نفد حاليًا' })]),
+    h('div', { class: 'top' }, [h('span', { class: 'idx', text: String(n).padStart(3, '0') }), it.ok ? null : h('span', { class: 'tag', text: it.label || 'نفد حاليًا' })]),
     icon(iconFor(code, it.ar), 'ic'),
     h('h3', { text: it.ar }),
     h('p', { class: 'sub', text: it.en }),
@@ -150,7 +159,7 @@ function card(it, n, code) {
   ]);
 }
 function ctl(it) {
-  if (!it.ok) return h('button', { type: 'button', class: 'add', disabled: true, text: 'نفد' });
+  if (!it.ok) return h('button', { type: 'button', class: 'add', disabled: true, text: it.label || 'نفد' });
   const q = qtyOf(it.id);
   if (!q) { const b = h('button', { type: 'button', class: 'add', 'data-add': it.id, 'aria-label': 'أضف ' + it.ar }); b.append(icon('plus')); return b; }
   const plus = h('button', { type: 'button', 'data-add': it.id, 'aria-label': 'زد ' + it.ar }), minus = h('button', { type: 'button', 'data-dec': it.id, 'aria-label': 'أنقص ' + it.ar });
@@ -162,7 +171,8 @@ function ctl(it) {
 const qtyOf = (id) => { const l = cart.find((x) => x.id === id); return l ? l.qty : 0; };
 function add(id) {
   const it = items[id]; if (!it || !it.ok) return;
-  if (!tableFromQR || !readScan()) { toast('امسح رمز QR على طاولتك لتطلب'); return; }
+  if (!tableFromQR || !readScan()) { expire(); toast('امسح رمز QR على طاولتك لتطلب'); return; }
+  touchScan();
   const l = cart.find((x) => x.id === id);
   if (l) l.qty = Math.min(50, l.qty + 1); else cart.push({ id, name: it.ar, price: it.price, qty: 1, note: '' });
   sync(); toast('أُضيف ' + it.ar);
@@ -196,14 +206,14 @@ function closeOrder() {
   if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
 }
 function rcHead() { return h('div', { class: 'rc-head' }, [h('span', { class: 'logo' }, ['Daily Dose', h('small', { text: 'CAFE & MORE' })])]); }
-const tableLabel = () => tableFromQR ? 'طاولة ' + tableFromQR : 'طلب عام';
+const tableLabel = () => isTakeaway() ? 'سفري' : tableFromQR ? 'طاولة ' + tableFromQR : 'طلب عام';
 const now = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Damascus' });
 
 function drawOrder() {
   const sheet = $('sheet'), s = totals();
   const kids = [rcHead(),
     h('div', { class: 'rc-row', style: 'margin-top:10px' }, [h('span', { text: sent ? 'طلب #' + sent.no : 'طلب جديد' }), h('span', { dir: 'ltr', text: now() })]),
-    h('div', { class: 'rc-row' }, [h('span', { text: tableLabel() }), h('span', { text: sent ? 'وصل للكاشير' : tableFromQR ? 'يصلك إلى طاولتك' : 'استلمه من الكاشير' })]),
+    h('div', { class: 'rc-row' }, [h('span', { text: tableLabel() }), h('span', { text: sent ? 'وصل للكاشير' : tableFromQR && !isTakeaway() ? 'يصلك إلى طاولتك' : 'استلمه من الكاشير' })]),
     h('div', { class: 'rc-sep' })];
   if (sent) {
     sent.items.forEach((i) => kids.push(h('div', { class: 'line' }, [
@@ -227,9 +237,15 @@ function drawOrder() {
     h('div', { class: 'rc-row' }, [h('b', { text: 'المجموع' }), h('span', { text: CUR })]),
     h('div', { class: 'totalbox' }, [h('div', { class: 'rc-big', text: fmt(sent ? sent.total : s.t) }), sent ? h('span', { class: 'rc-stamp', text: 'تم الإرسال' }) : null]),
     h('div', { class: 'rc-sep' }));
+  if (isTakeaway() && !sent && cart.length) {
+    let c = {}; try { c = JSON.parse(localStorage.getItem(CONTACT_KEY) || '{}'); } catch { /* تجاهل */ }
+    const name = h('input', { type: 'text', id: 'tw-name', maxlength: '40', autocomplete: 'name', placeholder: 'اسمك', value: c.name || '', 'aria-label': 'اسمك' });
+    const phone = h('input', { type: 'tel', id: 'tw-phone', maxlength: '14', inputmode: 'numeric', autocomplete: 'tel', dir: 'ltr', placeholder: '09xxxxxxxx', value: c.phone || '', 'aria-label': 'رقم الجوال' });
+    kids.push(h('div', { class: 'tw-contact' }, [h('b', { text: 'لاستلام طلبك' }), name, phone]));
+  }
   if (errMsg) kids.push(h('p', { class: 'err', role: 'alert', text: errMsg }));
   if (sent) {
-    kids.push(h('p', { style: 'text-align:center;margin:0', text: tableFromQR ? 'طلبك عم يتحضّر، وبيوصلك على الطاولة.' : 'طلبك عم يتحضّر. استلمه من الكاشير برقم الطلب.' }),
+    kids.push(h('p', { style: 'text-align:center;margin:0', text: isTakeaway() ? 'طلبك عم يتحضّر. استلمه من الكاشير باسمك ورقم الطلب.' : tableFromQR ? 'طلبك عم يتحضّر، وبيوصلك على الطاولة.' : 'طلبك عم يتحضّر. استلمه من الكاشير برقم الطلب.' }),
       h('button', { type: 'button', class: 'rc-btn', id: 'doneBtn' }, [h('span', { text: 'تمام' }), h('span', { text: '✓' })]));
   } else {
     kids.push(h('button', { type: 'button', class: 'rc-btn', id: 'sendBtn', disabled: !cart.length }, [h('span', { text: 'أرسل الطلب للكاشير' }), h('span', { text: '↖' })]));
@@ -243,14 +259,22 @@ function drawOrder() {
 
 async function sendOrder() {
   if (!cart.length) return;
-  if (!readScan()) { errMsg = 'انتهت جلسة طاولتك. امسح رمز QR على الطاولة من جديد.'; tableFromQR = null; showWhere(); drawOrder(); return; }
+  if (!readScan()) { errMsg = 'انتهت الجلسة. امسح رمز QR من جديد.'; expire(); drawOrder(); return; }
+  let contact = null;
+  if (isTakeaway()) {
+    contact = { name: ($('tw-name')?.value || '').trim().replace(/\s+/g, ' '), phone: digits($('tw-phone')?.value) };
+    if (contact.name.length < 2) { errMsg = 'اكتب اسمك.'; drawOrder(); $('tw-name')?.focus(); return; }
+    if (!/^09\d{8}$/.test(contact.phone)) { errMsg = 'رقم الجوال لازم يبلّش بـ09 ويكون ١٠ أرقام.'; drawOrder(); $('tw-phone')?.focus(); return; }
+    try { localStorage.setItem(CONTACT_KEY, JSON.stringify(contact)); } catch { /* تجاهل */ }
+  }
+  touchScan();
   const btn = $('sendBtn'); btn.disabled = true; btn.firstChild.textContent = 'عم نبعت الطلب…'; errMsg = '';
   try {
     // السعر بيتحسب بالسيرفر (place_order)، منبعت رقم الصنف والكمية والملاحظة بس
-    const { data: res, error } = await dbClient.rpc('place_order', {
-      p_table: tableFromQR,
-      p_items: cart.map((l) => ({ item_id: Number(l.id), qty: l.qty, note: (l.note || '').trim() }))
-    });
+    const items = cart.map((l) => ({ item_id: Number(l.id), qty: l.qty, note: (l.note || '').trim() }));
+    const { data: res, error } = contact
+      ? await dbClient.rpc('place_takeaway', { p_items: items, p_name: contact.name, p_phone: contact.phone })
+      : await dbClient.rpc('place_order', { p_table: tableFromQR, p_items: items });
     if (error) throw error;
     sent = { no: String(res.order_id), items: res.lines.map((l) => ({ qty: l.qty, name: l.item_name, price: l.unit_price - l.unit_discount, note: l.note })), total: Number(res.total) || 0 };
     cart = []; sync(); drawOrder(); print($('sheet').querySelector('.rc-printer'));
@@ -380,6 +404,8 @@ document.fonts && document.fonts.ready.then(() => { current = null; onScroll(); 
 // ---------- نداء الخدمة من الطاولة ----------
 function svcOpen(on) { $('svcMenu').hidden = !on; $('svcFab').setAttribute('aria-expanded', String(on)); }
 async function callService(kind, btn) {
+  if (!readScan()) { expire(); toast('امسح رمز QR على طاولتك من جديد'); return; }
+  touchScan();
   btn.disabled = true;
   const { data, error } = await dbClient.rpc('call_service', { p_table: tableFromQR, p_kind: kind });
   btn.disabled = false; svcOpen(false);
@@ -394,11 +420,13 @@ $('svcFab').addEventListener('click', () => svcOpen($('svcMenu').hidden));
 // إذا المتصفح رجّع الصفحة من ذاكرته، منحمّلها من جديد (طاولة وأسعار حديثة)
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 // الجلسة خلصت والصفحة لسا مفتوحة: منرجع لعرض المنيو بلا طلب
-setInterval(() => { if (tableFromQR && !readScan()) { tableFromQR = null; cart = []; sync(); showWhere(); } }, 60000);
+function expire() { if (!tableFromQR) return; tableFromQR = null; cart = []; sync(); showWhere(); }
+setInterval(() => { if (tableFromQR && !readScan()) expire(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && tableFromQR && !readScan()) expire(); });
 function showWhere() {
-  $('svc').hidden = $('svcTop').hidden = !tableFromQR;
-  $('where').textContent = tableFromQR ? '// طاولة ' + tableFromQR + ' · يصلك الطلب لطاولتك' : '// امسح رمز QR على طاولتك لتطلب';
-  $('infoTable').replaceChildren(...(tableFromQR ? ['طاولتك', h('br'), 'رقم ' + tableFromQR] : ['طلب من الطاولة', h('br'), 'امسح رمز QR']));
+  $('svc').hidden = $('svcTop').hidden = !tableFromQR || isTakeaway();
+  $('where').textContent = isTakeaway() ? '// سفري · استلم طلبك من الكاشير' : tableFromQR ? '// طاولة ' + tableFromQR + ' · يصلك الطلب لطاولتك' : '// امسح رمز QR على طاولتك لتطلب';
+  $('infoTable').replaceChildren(...(isTakeaway() ? ['طلب سفري', h('br'), 'من الكاشير'] : tableFromQR ? ['طاولتك', h('br'), 'رقم ' + tableFromQR] : ['طلب من الطاولة', h('br'), 'امسح رمز QR']));
 }
 showWhere();
 renderTape(TAPE_DEFAULT);
@@ -407,9 +435,12 @@ observe(); loadLoyalty(); sync();
 
 (async function start() {
   try {
-    const { data } = await dbClient.rpc('menu_context', { p_table: tableFromQR || 0 });
-    if (data && data.network_ok === false) { $('access-denied').classList.add('on'); return; }
-    if (data && tableFromQR && data.table_valid === false) { tableFromQR = null; showWhere(); }
+    const { data } = await dbClient.rpc('menu_context', { p_table: isTakeaway() ? 0 : tableFromQR || 0 });
+    if (data && data.network_ok === false) {
+      if (data.wifi_message) $('access-denied').querySelector('p').textContent = data.wifi_message;
+      $('access-denied').classList.add('on'); return;
+    }
+    if (data && tableFromQR && !isTakeaway() && data.table_valid === false) { tableFromQR = null; showWhere(); }
   } catch (e) { /* إذا فشل الفحص بيضل المنيو مفتوح، والسيرفر بيرفض الطلب من برّا */ }
   const refresh = () => { loadMenu().catch(() => {}); loadTape().catch(() => {}); loadTapeStyle().catch(() => {}); };
   // أول تحميل. إذا فشل منكمّل التحديث لحتى يرجع النت

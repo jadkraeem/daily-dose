@@ -47,7 +47,8 @@ function render() {
   const board = $('#board');
   if (!board) return;
   setHTML(board, html`${COLS.map((c) => {
-    const list = orders.filter((o) => o.status === c.key);
+    // الجاهز بينشال من الشاشة بعد ٢٠ دقيقة (التسليم صار عند الكاشير بالتحصيل)
+    const list = orders.filter((o) => o.status === c.key && (c.key !== 'ready' || minutesSince(o.ready_at || o.created_at) < 20));
     return html`<section class="k-col" data-col="${c.key}">
       <div class="k-col-head"><h2>${c.title}</h2><span class="badge num">${list.length}</span></div>
       <div class="k-col-body">${list.length ? list.map((o) => orderCard(o, c)) : html`<div class="state">لا توجد طلبات</div>`}</div>

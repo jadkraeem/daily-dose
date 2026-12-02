@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Daily Dose">
-<script src="js/pwa.js?v=130" defer></script>
+<script src="js/pwa.js?v=134" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700&family=Aref+Ruqaa:wght@700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -23,10 +23,10 @@
   ونفس قاعدة البيانات: products + categories + promotions + events + place_order + loyalty_card.
 -->
 
-<link rel="stylesheet" href="css/menu.css?v=130">
-<script src="vendor/supabase.js?v=130"></script>
-<script src="js/tape-style.js?v=130"></script>
-<script type="module" src="js/menu.js?v=130"></script>
+<link rel="stylesheet" href="css/menu.css?v=134">
+<script src="vendor/supabase.js?v=134"></script>
+<script src="js/tape-style.js?v=134"></script>
+<script type="module" src="js/menu.js?v=134"></script>
 </head>
 <body>
 
@@ -71,9 +71,9 @@
   <div class="tape-wrap" aria-hidden="true"><div class="tape"><div class="tape-track" id="tape"></div></div></div>
 
   <div class="svc-top" id="svcTop" role="group" aria-label="نداء الخدمة" hidden>
-    <button type="button" data-call="waiter">🙋 نادي النادل</button>
-    <button type="button" data-call="charcoal">🔥 غيّر الفحم</button>
-    <button type="button" data-call="bill">🧾 اطلب الفاتورة</button>
+    <button type="button" data-call="waiter"><img class="emo" src="icons/emoji/waiter.png" alt="" width="20" height="20">نادي النادل</button>
+    <button type="button" data-call="charcoal"><img class="emo" src="icons/emoji/fire.png" alt="" width="20" height="20">غيّر الفحم</button>
+    <button type="button" data-call="bill"><img class="emo" src="icons/emoji/bill.png" alt="" width="20" height="20">اطلب الفاتورة</button>
   </div>
   <nav class="tabs" aria-label="أقسام المنيو"><div class="tabs-in" id="tabs"><i class="bar" id="tabBar"></i></div></nav>
   <div id="menu"><p class="state" id="menuState">عم نجهّز المنيو…</p></div>
@@ -110,11 +110,11 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="svc away" id="svc" hidden>
   <div class="svc-menu" id="svcMenu" hidden>
-    <button type="button" data-call="waiter">🙋 نادي النادل</button>
-    <button type="button" data-call="charcoal">🔥 غيّر الفحم</button>
-    <button type="button" data-call="bill">🧾 اطلب الفاتورة</button>
+    <button type="button" data-call="waiter"><img class="emo" src="icons/emoji/waiter.png" alt="" width="20" height="20">نادي النادل</button>
+    <button type="button" data-call="charcoal"><img class="emo" src="icons/emoji/fire.png" alt="" width="20" height="20">غيّر الفحم</button>
+    <button type="button" data-call="bill"><img class="emo" src="icons/emoji/bill.png" alt="" width="20" height="20">اطلب الفاتورة</button>
   </div>
-  <button type="button" class="svc-fab" id="svcFab" aria-expanded="false" aria-controls="svcMenu">🛎️ <span>خدمة</span></button>
+  <button type="button" class="svc-fab" id="svcFab" aria-expanded="false" aria-controls="svcMenu"><img class="emo" src="icons/emoji/bell.png" alt="" width="20" height="20"><span>خدمة</span></button>
 </div>
 
 </body>

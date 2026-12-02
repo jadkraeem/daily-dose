@@ -1,7 +1,7 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
 import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl } from './util.js';
-import { kitchenTpl } from './receipt.js';
+import { kitchenTpl, printKitchen } from './receipt.js';
 import { search as fuzzy } from '../search.js';
 import { printThermal } from './thermal.js';
 import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, syncNow } from '../offline.js';
@@ -36,16 +36,16 @@ export function mount(el, ctx) {
     if (!(isOffline() && saved)) {
       const [c, i, t, o] = await Promise.all([
         sb.from('categories').select('id, name').eq('active', true).order('sort').order('id'),
-        sb.from('menu_items').select('id, category_id, name, name_en, price, sold_out, sort').order('sort').order('id'),
+        sb.from('menu_items').select('id, category_id, name, name_en, price, sold_out, sort, off_label, hidden').order('sort').order('id'),
         sb.from('cafe_tables').select('number, label').eq('active', true).order('number'),
-        sb.from('offers').select('id, discount_type, discount_value, item_id, category_id, starts_at, ends_at, active'),
+        sb.from('offers').select('id, discount_type, discount_value, item_id, item_ids, category_id, starts_at, ends_at, active'),
       ].map((q) => withTimeout(q)));
       const err = c.error || i.error || t.error || o.error;
       if (!err) { saved = { cats: c.data, items: i.data, tables: t.data, offers: o.data }; remember('pos', saved); markDown(false); }
       else if (isNetworkError(err) && saved) markDown(true);
       else { if (!quiet) setHTML(el, errorTpl(err)); return; }
     }
-    cats = saved.cats; items = saved.items.filter((x) => cats.some((k) => k.id === x.category_id)); tables = saved.tables; offers = saved.offers;
+    cats = saved.cats; items = saved.items.filter((x) => !x.hidden && cats.some((k) => k.id === x.category_id)); tables = saved.tables; offers = saved.offers;
     if (!quiet || !$('[data-tiles]', el)) { renderShell(); return; }
     // تحديث لحظي (سعر أو صنف): الطلب اللي عم يتسجّل بيضل متل ما هو
     lines = lines.filter((l) => itemById(l.item_id));
@@ -115,7 +115,7 @@ export function mount(el, ctx) {
     setHTML($('[data-tiles]', el), list.length ? html`${list.map((i) => html`
       <button class="pos-tile ${i.sold_out ? 'sold' : ''}" data-item="${i.id}" type="button" ${i.sold_out ? html`disabled` : ''}>
         ${qtyOf(i.id) ? html`<span class="in-cart num">${qtyOf(i.id)}</span>` : ''}
-        <b>${i.name}</b><small class="num">${i.sold_out ? 'نفد' : money(i.price)}</small></button>`)}`
+        <b>${i.name}</b><small class="num">${i.sold_out ? i.off_label || 'نفد' : money(i.price)}</small></button>`)}`
       : emptyTpl('لا توجد أصناف'));
   }
 
@@ -221,8 +221,9 @@ export function mount(el, ctx) {
         order_items: data.lines.map((l) => ({ item_name: l.item_name, qty: l.qty, note: l.note, line_total: l.line_total })) };
       lines = []; tableNo = '';
       renderTiles(); renderTicket();
-      if (kitchenPaper()) printThermal(kitchenTpl(order));
-      if (andPay) await openPayment(order, ctx);
+      // طلب الكاشير منعتبره انطبع للمطبخ، وإذا الطاولة إلها طلب مفتوح بينضم إله
+      const t = await printKitchen(order, ctx, { print: kitchenPaper() });
+      if (andPay) await openPayment(t?.merged ? (ctx.feed.get(t.order_id) || order) : order, ctx);
     });
   }
 

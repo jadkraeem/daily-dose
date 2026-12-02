@@ -4,7 +4,7 @@ import { loadingTpl, errorTpl, emptyTpl, printTpl, intOr } from './util.js';
 
 export function tableUrl(n) {
   const u = new URL('index.html', location.href);
-  u.search = `?table=${n}`;
+  u.search = `?table=${n === 'takeaway' ? 'takeaway' : Number(n)}`;
   u.hash = '';
   return u.href;
 }
@@ -12,7 +12,7 @@ export function tableUrl(n) {
 /** SVG رمز QR — يُولَّد محلياً من رابط نبنيه نحن (رقم صحيح فقط) */
 function qrSvg(n) {
   const qr = window.qrcode(0, 'M');
-  qr.addData(tableUrl(Number(n)));
+  qr.addData(tableUrl(n));
   qr.make();
   return raw(qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }));
 }
@@ -37,7 +37,14 @@ export function mount(el) {
     if (error) { setHTML(list, errorTpl(error)); return; }
     tables = data;
     $('#tb-num', el).placeholder = `مثال: ${Math.max(0, ...tables.map((t) => t.number)) + 1}`;
-    setHTML(list, tables.length ? html`<div class="cards">${tables.map((t) => html`
+    setHTML(list, html`<div class="cards">
+      <article class="tile qr-tile" data-takeaway>
+        <header><b>🥡 سفري</b><span class="badge badge-gold">للكاشير</span></header>
+        <div class="qr-box">${qrSvg('takeaway')}</div>
+        <p class="muted" style="font-size:12px">حطه عند الكاشير: الزبون بيطلب ويكتب اسمه ورقمه.</p>
+        <footer><button class="btn btn-sm btn-soft" data-print-takeaway type="button">🖨 طباعة</button></footer>
+      </article>
+      ${tables.map((t) => html`
       <article class="tile qr-tile ${t.active ? '' : 'off'}" data-table="${t.id}">
         <header><b>🪑 طاولة ${t.number}</b>${t.active ? '' : html`<span class="badge badge-danger">متوقفة</span>`}</header>
         <div class="qr-box">${qrSvg(t.number)}</div>
@@ -47,7 +54,8 @@ export function mount(el) {
           <button class="btn btn-sm ${t.active ? 'btn-warn' : 'btn-ok'}" data-toggle type="button">${t.active ? 'إيقاف' : 'تفعيل'}</button>
           <button class="btn btn-sm btn-red" data-del type="button">حذف 🗑️</button>
         </footer>
-      </article>`)}</div>` : emptyTpl('لا توجد طاولات', 'أضف طاولاتك لتطلع رموز QR.'));
+      </article>`)}</div>
+      ${tables.length ? '' : emptyTpl('لا توجد طاولات', 'أضف طاولاتك لتطلع رموز QR.')}`);
   }
 
   form.addEventListener('submit', async (e) => {
@@ -65,6 +73,9 @@ export function mount(el) {
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-print-all]')) return printTpl(sheet(tables.filter((t) => t.active)));
+    if (e.target.closest('[data-print-takeaway]')) {
+      return printTpl(html`<div class="qr-print"><div>${qrSvg('takeaway')}<b>Daily Dose · سفري</b><span>امسح الرمز واطلب، وبتستلم من الكاشير</span></div></div>`);
+    }
     const card = e.target.closest('[data-table]');
     if (!card) return;
     const t = tables.find((x) => x.id === Number(card.dataset.table));

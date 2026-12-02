@@ -4,7 +4,7 @@
 //   - طابور طلبات بيترفع لحاله لما يرجع النت
 //   - كل طلب إله رقم فريد (ref) فالسيرفر ما بيسجّله مرتين
 // =========================================================
-import { sb } from './common.js?v=130';
+import { sb } from './common.js?v=134';
 
 const QUEUE = 'ddpro-offline-queue';
 const SEQ = 'ddpro-offline-seq';
@@ -125,7 +125,7 @@ export function quoteLocal({ items, offers, settings }, lines) {
     (offers || []).forEach((o) => {
       if (o.active === false || o.discount_type === 'none') return;
       if ((o.starts_at && Date.parse(o.starts_at) > now) || (o.ends_at && Date.parse(o.ends_at) <= now)) return;
-      if (!(o.item_id === it.id || o.category_id === it.category_id || (o.item_id == null && o.category_id == null))) return;
+      if (!(o.item_id === it.id || o.category_id === it.category_id || (o.item_ids || []).includes(it.id) || (o.item_id == null && o.category_id == null && o.item_ids == null))) return;
       const d = o.discount_type === 'percent' ? Math.round(it.price * o.discount_value / 100) : Math.round(o.discount_value);
       off = Math.max(off, Math.min(it.price, d));
     });

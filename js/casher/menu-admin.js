@@ -1,8 +1,8 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=130';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=130';
-import { search as fuzzy } from '../search.js?v=130';
-import { sypPrice, parseMoney } from './fx.js?v=130';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=134';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=134';
+import { search as fuzzy } from '../search.js?v=134';
+import { sypPrice, parseMoney } from './fx.js?v=134';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -72,15 +72,52 @@ export function mount(el, ctx) {
     const shown = fuzzy(inCat, search, (it) => [it.name, it.name_en]);
     setHTML(list, shown.length ? html`<div class="cards">${shown.map((it) => html`
       <article class="tile" data-item="${it.id}">
-        <header><b>${it.name}</b><span class="badge ${it.sold_out ? 'badge-danger' : 'badge-ok'}">${it.sold_out ? 'نفد من المخزون' : 'متوفر'}</span></header>
+        <header><b>${it.name}</b>${statusBadge(it)}</header>
         <p class="muted">القسم: <strong>${cats.find((c) => c.id === it.category_id)?.name ?? '—'}</strong>${it.track_stock ? ` · الكمية: ${it.stock_qty}` : ''}</p>
         <p class="price num">السعر: ${money(it.price)}${usd.has(it.id) ? html` <span class="badge badge-gold" dir="ltr">${usd.get(it.id)} $</span>` : ''}</p>
         <footer>
-          <button class="btn btn-sm ${it.available ? 'btn-warn' : 'btn-ok'}" data-toggle type="button">${it.available ? 'إيقاف' : 'تفعيل'}</button>
+          <button class="btn btn-sm ${it.available ? 'btn-warn' : 'btn-ok'}" data-status type="button">الحالة ▾</button>
           <button class="btn btn-sm btn-soft" data-edit type="button">تعديل ✏️</button>
           <button class="btn btn-sm btn-red" data-del type="button">حذف 🗑️</button>
         </footer>
       </article>`)}</div>` : emptyTpl(items.length ? 'لا توجد نتائج' : 'لا توجد أصناف بعد'));
+  }
+
+  function statusBadge(it) {
+    if (it.hidden) return html`<span class="badge">🙈 مخفي</span>`;
+    if (!it.available) return html`<span class="badge badge-warn">${it.off_label || 'نفد'}</span>`;
+    if (it.sold_out) return html`<span class="badge badge-danger">نفد من المخزون</span>`;
+    return html`<span class="badge badge-ok">متوفر</span>`;
+  }
+
+  /** حالة الصنف: متوفر، نفد، قريبًا، حالة بتكتبها إنت، أو مخفي عن الزبون */
+  function statusModal(it) {
+    const cur = it.hidden ? 'hidden' : it.available ? 'on' : !it.off_label ? 'out' : it.off_label === 'قريبًا' ? 'soon' : 'custom';
+    const opt = (v, label, hint) => html`<label class="check status-opt"><input type="radio" name="st" value="${v}" ${cur === v ? html`checked` : ''}>
+      <span><b>${label}</b><small class="muted">${hint}</small></span></label>`;
+    const m = openModal(`حالة «${it.name}»`, html`<form novalidate>
+      ${opt('on', '✅ متوفر', 'بينطلب عادي')}
+      ${opt('out', '⛔ نفد', 'بيظهر بالمنيو ومكتوب عليه «نفد»')}
+      ${opt('soon', '⏳ قريبًا', 'بيظهر بالمنيو ومكتوب عليه «قريبًا»')}
+      ${opt('custom', '✏️ حالة بكتبها أنا', 'متل: «بعد الساعة ٦» أو «موسمي»')}
+      <input class="input" name="label" maxlength="30" placeholder="اكتب الحالة (٣٠ حرف)" value="${cur === 'custom' ? it.off_label : ''}" style="margin:-4px 0 10px">
+      ${opt('hidden', '🙈 مخفي', 'ما بيظهر للزبون أبدًا')}
+      <p class="form-error" role="alert"></p>
+      <button class="btn btn-gold" type="submit">حفظ</button></form>`);
+    const f = $('form', m.body);
+    f.label.addEventListener('input', () => { f.querySelector('[value=custom]').checked = true; });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const st = formData(f).st;
+      const label = String(f.label.value || '').trim();
+      if (st === 'custom' && !label) { $('.form-error', f).textContent = 'اكتب الحالة.'; return; }
+      const row = { available: st === 'on', hidden: st === 'hidden', off_label: st === 'soon' ? 'قريبًا' : st === 'custom' ? label : null };
+      await withBusy(f.querySelector('[type=submit]'), async () => {
+        const { error } = await sb.from('menu_items').update(row).eq('id', it.id);
+        if (error) { $('.form-error', f).textContent = error.code === 'PGRST204' ? 'القاعدة بدها ملف التحديث dd_0020.' : errMsg(error); return; }
+        m.close(); toast(`«${it.name}»: ${st === 'on' ? 'متوفر' : st === 'hidden' ? 'مخفي' : row.off_label || 'نفد'}`, 'success'); load();
+      });
+    });
   }
 
   function startEdit(it) {
@@ -191,14 +228,7 @@ export function mount(el, ctx) {
     if (!card) return;
     const it = items.find((x) => x.id === Number(card.dataset.item));
     if (e.target.closest('[data-edit]')) return startEdit(it);
-    const tg = e.target.closest('[data-toggle]');
-    if (tg) {
-      return withBusy(tg, async () => {
-        const { error } = await sb.rpc('set_item_available', { p_item_id: it.id, p_available: !it.available });
-        if (error) { toast(errMsg(error), 'error'); return; }
-        toast(it.available ? `«${it.name}» صار «نفد»` : `«${it.name}» متوفر`, 'success'); load();
-      });
-    }
+    if (e.target.closest('[data-status]')) return statusModal(it);
     if (e.target.closest('[data-del]')) {
       if (!(await confirmDialog(`حذف «${it.name}» من المنيو؟ الطلبات القديمة بتضل متل ما هي.`, { danger: true, okLabel: 'حذف' }))) return;
       const { error } = await sb.from('menu_items').delete().eq('id', it.id);

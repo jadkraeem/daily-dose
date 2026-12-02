@@ -290,3 +290,12 @@ fieldset.duties.hidden { display: none; }
   .net-bar { flex-wrap: nowrap; padding: 6px 8px; font-size: 11.5px; line-height: 1.5; }
   .net-bar .btn { white-space: nowrap; min-height: 30px; }
 }
+
+/* حالة الصنف وتعديل الطلب */
+.status-opt { align-items: flex-start; margin-bottom: 10px; }
+.status-opt span { display: flex; flex-direction: column; }
+.status-opt small { font-size: 12px; }
+.edit-line { display: grid; grid-template-columns: 1fr 110px auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.edit-line .input { min-height: 36px; }
+.items-pick { max-height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 10px; margin-bottom: 10px; }
+.items-pick .check { margin: 4px 0; }

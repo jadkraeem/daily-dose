@@ -1,7 +1,7 @@
 // تبويب العروض (المدير)
-import { sb, html, setHTML, $, money, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=130';
-import { errorTpl, emptyTpl } from './util.js?v=130';
-import { mountTapePanel } from './tape-panel.js?v=130';
+import { sb, html, setHTML, $, money, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=134';
+import { errorTpl, emptyTpl } from './util.js?v=134';
+import { mountTapePanel } from './tape-panel.js?v=134';
 
 /** تحويل timestamptz إلى قيمة datetime-local (بتوقيت المتصفح) */
 function toLocalInput(ts) {
@@ -39,7 +39,8 @@ export function mount(el, ctx) {
     render();
   }
 
-  const target = (o) => o.item_id ? `الصنف: ${items.find((x) => x.id === o.item_id)?.name ?? '—'}`
+  const target = (o) => o.item_ids?.length ? `الأصناف: ${o.item_ids.map((id) => items.find((x) => x.id === id)?.name).filter(Boolean).join('، ')}`
+    : o.item_id ? `الصنف: ${items.find((x) => x.id === o.item_id)?.name ?? '—'}`
     : o.category_id ? `القسم: ${cats.find((x) => x.id === o.category_id)?.name ?? '—'}` : 'كل المنيو';
   const value = (o) => o.discount_type === 'percent' ? `${Number(o.discount_value)}%` : money(o.discount_value);
   function liveBadge(o) {
@@ -94,7 +95,8 @@ export function mount(el, ctx) {
   });
 
   function form(o = null) {
-    const scope = o?.item_id ? 'item' : o?.category_id ? 'category' : 'all';
+    const scope = o?.item_ids?.length || o?.item_id ? 'items' : o?.category_id ? 'category' : 'all';
+    const chosen = new Set(o?.item_ids || (o?.item_id ? [o.item_id] : []));
     const m = openModal(o ? 'تعديل العرض' : 'عرض جديد', html`
       <form novalidate>
         <div class="field"><label for="of-title">عنوان العرض</label>
@@ -114,11 +116,12 @@ export function mount(el, ctx) {
           <select class="input" id="of-scope" name="scope">
             <option value="all" ${scope === 'all' ? html`selected` : ''}>كل المنيو</option>
             <option value="category" ${scope === 'category' ? html`selected` : ''}>قسم محدد</option>
-            <option value="item" ${scope === 'item' ? html`selected` : ''}>صنف محدد</option></select></div>
+            <option value="items" ${scope === 'items' ? html`selected` : ''}>صنف أو أكتر</option></select></div>
         <div class="field ${scope === 'category' ? '' : 'hidden'}" data-for="category"><label for="of-cat">القسم</label>
           <select class="input" id="of-cat" name="category_id">${cats.map((c) => html`<option value="${c.id}" ${o?.category_id === c.id ? html`selected` : ''}>${c.name}</option>`)}</select></div>
-        <div class="field ${scope === 'item' ? '' : 'hidden'}" data-for="item"><label for="of-item">الصنف</label>
-          <select class="input" id="of-item" name="item_id">${items.map((i) => html`<option value="${i.id}" ${o?.item_id === i.id ? html`selected` : ''}>${i.name}</option>`)}</select></div>
+        <div class="field ${scope === 'items' ? '' : 'hidden'}" data-for="items"><label>الأصناف <span class="muted num" data-picked>(${chosen.size})</span></label>
+          <input class="input" type="search" data-pick-search placeholder="🔍 دوّر على صنف…" style="margin-bottom:6px">
+          <div class="items-pick">${items.map((i) => html`<label class="check" data-pick-name="${i.name}"><input type="checkbox" name="item" value="${i.id}" ${chosen.has(i.id) ? html`checked` : ''}> ${i.name}</label>`)}</div></div>
         <div class="grid-2">
           <div class="field"><label for="of-start">يبدأ (اختياري)</label>
             <input class="input" id="of-start" name="starts_at" type="datetime-local" value="${toLocalInput(o?.starts_at)}"></div>
@@ -135,9 +138,16 @@ export function mount(el, ctx) {
     $('#of-scope', f).addEventListener('change', (e) => {
       f.querySelectorAll('[data-for]').forEach((d) => d.classList.toggle('hidden', d.dataset.for !== e.target.value));
     });
+    const picked = () => [...f.querySelectorAll('[name=item]:checked')].map((x) => Number(x.value));
+    f.addEventListener('change', (e) => { if (e.target.name === 'item') $('[data-picked]', f).textContent = `(${picked().length})`; });
+    $('[data-pick-search]', f).addEventListener('input', (e) => {
+      const q = e.target.value.trim();
+      f.querySelectorAll('[data-pick-name]').forEach((x) => x.classList.toggle('hidden', !!q && !x.dataset.pickName.includes(q)));
+    });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const d = formData(f);
+      const ids = picked();
       const val = d.discount_type === 'none' ? 1 : Number(d.discount_value);
       const row = {
         title: (d.title || '').trim(),
@@ -145,7 +155,8 @@ export function mount(el, ctx) {
         discount_type: d.discount_type,
         discount_value: val,
         category_id: d.scope === 'category' ? Number(d.category_id) : null,
-        item_id: d.scope === 'item' ? Number(d.item_id) : null,
+        item_id: null,
+        item_ids: d.scope === 'items' ? ids : null,
         starts_at: d.starts_at ? new Date(d.starts_at).toISOString() : null,
         ends_at: d.ends_at ? new Date(d.ends_at).toISOString() : null,
         active: !!d.active,
@@ -155,7 +166,7 @@ export function mount(el, ctx) {
       if (row.discount_type === 'percent' && val > 100) { err.textContent = 'النسبة لا تتجاوز 100%.'; return; }
       if (row.starts_at && row.ends_at && row.ends_at <= row.starts_at) { err.textContent = 'تاريخ النهاية يجب أن يكون بعد البداية.'; return; }
       if (d.scope === 'category' && !row.category_id) { err.textContent = 'اختر قسماً.'; return; }
-      if (d.scope === 'item' && !row.item_id) { err.textContent = 'اختر صنفاً.'; return; }
+      if (d.scope === 'items' && !ids.length) { err.textContent = 'اختر صنف واحد على الأقل.'; return; }
       await withBusy(f.querySelector('[type=submit]'), async () => {
         const { error } = o ? await sb.from('offers').update(row).eq('id', o.id) : await sb.from('offers').insert(row);
         if (error) { err.textContent = errMsg(error); return; }

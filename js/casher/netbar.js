@@ -1,9 +1,9 @@
 // شريط حالة الاتصال فوق لوحة الكاشير، وقائمة الطلبات الناطرة الرفع
-import { html, setHTML, openModal, money, fmtTime } from '../common.js?v=130';
-import { orderPlace } from '../orders-feed.js?v=130';
-import { onOfflineChange, syncState, syncNow, recall, quoteLocal } from '../offline.js?v=130';
-import { kitchenTpl } from './receipt.js?v=130';
-import { printThermal } from './thermal.js?v=130';
+import { html, setHTML, openModal, money, fmtTime } from '../common.js?v=134';
+import { orderPlace } from '../orders-feed.js?v=134';
+import { onOfflineChange, syncState, syncNow, recall, quoteLocal } from '../offline.js?v=134';
+import { kitchenTpl } from './receipt.js?v=134';
+import { printThermal } from './thermal.js?v=134';
 
 const place = (e) => orderPlace({ order_type: e.type, table_number: e.table });
 

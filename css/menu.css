@@ -212,3 +212,11 @@ body.open-order .svc { display: none; }
 .svc button:disabled { opacity: .6; }
 /* الموبايلات الصغيرة: اسم المحل بسطر واحد */
 @media (max-width: 360px) { .nav .logo { white-space: nowrap; font-size: 19px; } .nav .logo small { font-size: 8px; } .nav .acts { gap: 5px; } .nav .chip { padding: 0 9px; font-size: 12.5px; } }
+
+/* بيانات طلب السفري */
+.tw-contact { display: grid; gap: 8px; margin: 4px 0 10px; }
+.tw-contact input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px dashed var(--text); border-radius: 10px; background: transparent; color: inherit; font: 600 15px var(--body); }
+.tw-contact input[dir="ltr"] { text-align: end; }
+
+/* إيموجي Fluent 3D (Microsoft، رخصة MIT): نفس الشكل على كل الأجهزة */
+.emo { width: 20px; height: 20px; vertical-align: -4px; margin-inline-end: 4px; }

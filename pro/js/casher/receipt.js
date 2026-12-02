@@ -12,6 +12,7 @@ export function receiptTpl(o, settings) {
     ${settings?.phone ? html`<div class="center small">${settings.phone}</div>` : ''}
     <div class="big">${orderPlace(o)}</div>
     <div class="center small">فاتورة #${o.id} · ${fmtDateTime(o.created_at)}</div>
+    ${o.customer_phone ? html`<div class="center small">${o.customer_phone}</div>` : ''}
     <hr>
     ${(o.order_items || []).map((l) => html`<div class="item"><div class="line"><span><b>${l.qty}×</b> ${l.item_name}</span><span>${money(l.line_total)}</span></div>
       ${l.note ? html`<div class="note">✎ ${l.note}</div>` : ''}</div>`)}
@@ -40,6 +41,23 @@ export function kitchenTpl(o) {
     ${(o.order_items || []).map((l) => html`<div class="item">${l.qty}× ${l.item_name}
       ${l.note ? html`<div class="note">✎ ${l.note}</div>` : ''}</div>`)}
   </div>`;
+}
+
+/**
+ * ورقة المطبخ: بتنطبع (إذا print)، وبيتسجّل إنها انطبعت. طلب الطاولة بعدها بينضم
+ * لطلب الطاولة المفتوح، فبيصير الحساب بفاتورة وحدة. بيرجّع { order_id, merged } أو null.
+ */
+export async function printKitchen(order, ctx, { print = true } = {}) {
+  if (print) printThermal(kitchenTpl(order));
+  if (typeof order.id !== 'number') return null;   // طلب محفوظ بدون نت: بيتسجّل وقت يرتفع
+  const { data, error } = await sb.rpc('mark_ticket', { p_order_id: order.id });
+  if (error) { if (error.code !== 'PGRST202') toast(errMsg(error), 'error'); return null; }
+  ctx.feed?.patch(order.id, { ticket_at: new Date().toISOString() });
+  if (data.merged) {
+    toast(`انضم لطلب الطاولة #${data.order_id}: فاتورة وحدة`, 'success', 6000);
+    await ctx.feed?.reload();
+  }
+  return data;
 }
 
 /** طباعة فاتورة الزبون: بتنسجّل على الطلب، وبعدها الكاشير ما عاد يقدر يحذفه */

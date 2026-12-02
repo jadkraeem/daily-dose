@@ -1,37 +1,37 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=130';
+import { DB_SCHEMA } from '../config.js?v=134';
 import {
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=130';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=130';
-import { mountAssistant } from '../assistant.js?v=130';
-import { printThermal } from './thermal.js?v=130';
-import { kitchenTpl } from './receipt.js?v=130';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=130';
-import { mountNetBar } from './netbar.js?v=130';
-import * as dashboardTab from './dashboard.js?v=130';
-import * as posTab from './pos.js?v=130';
-import * as ordersTab from './orders.js?v=130';
-import * as shiftsTab from './shifts.js?v=130';
-import * as expensesTab from './expenses.js?v=130';
-import * as menuTab from './menu-admin.js?v=130';
-import * as inventoryTab from './inventory.js?v=130';
-import * as tablesTab from './tables.js?v=130';
-import * as offersTab from './offers.js?v=130';
-import * as eventsTab from './events.js?v=130';
-import * as reportsTab from './reports.js?v=130';
-import * as stocktakeTab from './stocktake.js?v=130';
-import * as staffTab from './staff.js?v=130';
-import * as wifiTab from './wifi.js?v=130';
-import * as settingsTab from './settings.js?v=130';
-import * as printerTab from './printer.js?v=130';
-import * as fxTab from './fx.js?v=130';
-import * as employeesTab from './employees.js?v=130';
-import * as auditTab from './audit.js?v=130';
-import * as loyaltyTab from './loyalty.js?v=130';
+} from '../common.js?v=134';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=134';
+import { mountAssistant } from '../assistant.js?v=134';
+import { printThermal } from './thermal.js?v=134';
+import { kitchenTpl, printKitchen } from './receipt.js?v=134';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=134';
+import { mountNetBar } from './netbar.js?v=134';
+import * as dashboardTab from './dashboard.js?v=134';
+import * as posTab from './pos.js?v=134';
+import * as ordersTab from './orders.js?v=134';
+import * as shiftsTab from './shifts.js?v=134';
+import * as expensesTab from './expenses.js?v=134';
+import * as menuTab from './menu-admin.js?v=134';
+import * as inventoryTab from './inventory.js?v=134';
+import * as tablesTab from './tables.js?v=134';
+import * as offersTab from './offers.js?v=134';
+import * as eventsTab from './events.js?v=134';
+import * as reportsTab from './reports.js?v=134';
+import * as stocktakeTab from './stocktake.js?v=134';
+import * as staffTab from './staff.js?v=134';
+import * as wifiTab from './wifi.js?v=134';
+import * as settingsTab from './settings.js?v=134';
+import * as printerTab from './printer.js?v=134';
+import * as fxTab from './fx.js?v=134';
+import * as employeesTab from './employees.js?v=134';
+import * as auditTab from './audit.js?v=134';
+import * as loyaltyTab from './loyalty.js?v=134';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
@@ -158,9 +158,9 @@ staffGate({
       ids.forEach((id) => {
         const o = list.find((x) => x.id === id);
         const key = o && `${id}|${o.created_at}`;   // مع الوقت، لأن الأرقام ممكن ترجع من ١
-        if (!o || o.created_by || done.includes(key)) return;   // طلبات الكاشير بتنطبع من نقطة البيع
+        if (!o || o.created_by || o.ticket_at || done.includes(key)) return;   // طلبات الكاشير بتنطبع من نقطة البيع
         done.push(key);
-        printThermal(kitchenTpl(o));
+        printKitchen(o, ctx);
       });
       try { localStorage.setItem(PRINTED_KEY, JSON.stringify(done.slice(-200))); } catch { /* تجاهل */ }
     }
@@ -179,13 +179,15 @@ staffGate({
       const hidden = dismissed();
       const list = [
         ...calls.filter((c) => fresh(Date.parse(c.created_at))).map((c) => ({ key: `c${c.id}`, id: c.id, kind: 'call', at: Date.parse(c.created_at), title: `طاولة ${c.table_number}`, text: CALL[c.kind] })),
+        ...ctx.orders.filter((o) => !o.ticket_at && o.status !== 'cancelled').map((o) => ({ key: `t${o.id}`, id: o.id, kind: 'ticket', at: Date.parse(o.created_at), title: orderPlace(o), text: `🎫 طلب #${o.id} ما انطبع للمطبخ` })),
         ...[...orderAlerts].filter(([id, o]) => fresh(o.at) && !hidden.includes(`${id}|${o.at}`)).map(([id, o]) => ({ key: `o${id}`, id, kind: 'order', at: o.at, title: o.place, text: `🛒 طلب جديد #${id}` })),
       ].sort((x, y) => y.at - x.at);
       setHTML($('#alerts'), list.length ? html`<h2>التنبيهات <span class="num">(${list.length})</span></h2>
         ${list.map((n) => html`<article class="alert-card ${n.kind}" data-key="${n.key}">
           <b>${n.title}</b><span>${n.text}</span>
-          <small class="num">${fmtTime(n.at)} · بينمسح بعد ${Math.max(1, Math.ceil((LIFE_MS - (Date.now() - n.at)) / 60000))} د</small>
-          <button class="btn btn-sm btn-gold" data-done="${n.id}" data-kind="${n.kind}" type="button">✓ تم</button></article>`)}` : '');
+          <small class="num">${fmtTime(n.at)}${n.kind === 'ticket' ? ' · تذكير كل دقيقة' : ` · بينمسح بعد ${Math.max(1, Math.ceil((LIFE_MS - (Date.now() - n.at)) / 60000))} د`}</small>
+          ${n.kind === 'ticket' ? html`<button class="btn btn-sm btn-gold" data-ticket-print="${n.id}" type="button">🎫 اطبع للمطبخ</button>`
+            : html`<button class="btn btn-sm btn-gold" data-done="${n.id}" data-kind="${n.kind}" type="button">✓ تم</button>`}</article>`)}` : '');
     }
     async function loadCalls() {
       const { data, error } = await sb.from('service_calls').select('id, table_number, kind, created_at')
@@ -203,6 +205,14 @@ staffGate({
       paintAlerts();
     }
     $('#alerts').addEventListener('click', async (e) => {
+      const tp = e.target.closest('[data-ticket-print]');
+      if (tp) {
+        const o = ctx.orders.find((x) => x.id === Number(tp.dataset.ticketPrint));
+        tp.disabled = true;
+        if (o) await printKitchen(o, ctx);
+        paintAlerts();
+        return;
+      }
       const b = e.target.closest('[data-done]');
       if (!b) return;
       const id = Number(b.dataset.done);
@@ -222,6 +232,11 @@ staffGate({
     setInterval(() => {
       ticks += 1;
       paintAlerts();   // يمسح اللي صار عمره خمس دقايق
+      // تذكير كل دقيقة بالطلبات اللي ما انطبعتلها ورقة مطبخ
+      if (ticks % 6 === 0) {
+        const late = ctx.orders.filter((o) => !o.ticket_at && o.status !== 'cancelled');
+        if (late.length) { beep(2); toast(`🎫 ${late.length === 1 ? `طلب #${late[0].id}` : `${late.length} طلبات`} ما انطبع للمطبخ`, 'error', 6000); }
+      }
       if (ticks % 2 === 0) { loadCalls(); if (calls.some((c) => fresh(Date.parse(c.created_at)))) beep(2); }
     }, 10000);
     loadCalls();
@@ -339,7 +354,8 @@ staffGate({
         const changed = done.filter((d) => d.data.total !== d.entry.total);
         if (changed.length) toast(`انتبه: ${changed.map((d) => `${d.entry.no} صار #${d.data.order_id} بمبلغ ${d.data.total} (على الجهاز ${d.entry.total})`).join('، ')}`, 'error', 12000);
         else toast(done.length === 1 ? `ارتفع الطلب ${done[0].entry.no} وصار #${done[0].data.order_id}` : `ارتفعت ${done.length} طلبات كانت ناطرة`, 'success', 6000);
-        ctx.feed?.reload();
+        // انطبعت ورقتها وقت انحفظت بدون نت: منسجّلها ومنضمها لطلب الطاولة
+        Promise.all(done.map((d) => printKitchen({ id: d.data.order_id }, ctx, { print: false }))).finally(() => ctx.feed?.reload());
         ctx.refreshShift();
       },
     });

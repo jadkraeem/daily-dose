@@ -4,10 +4,10 @@
 import {
   sb, html, setHTML, $, staffGate, signOut, elapsed, minutesSince, fmtTime,
   soundButton, soundOn, audioReady, beep, toast, toastError, withBusy, ROLE_LABELS, themeButtonTpl,
-} from './common.js?v=130';
-import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js?v=130';
-import { mountAssistant } from './assistant.js?v=130';
-import { pinPad } from './pin-pad.js?v=130';
+} from './common.js?v=134';
+import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js?v=134';
+import { mountAssistant } from './assistant.js?v=134';
+import { pinPad } from './pin-pad.js?v=134';
 
 const root = $('#app');
 let lateMinutes = 15;
@@ -47,7 +47,8 @@ function render() {
   const board = $('#board');
   if (!board) return;
   setHTML(board, html`${COLS.map((c) => {
-    const list = orders.filter((o) => o.status === c.key);
+    // الجاهز بينشال من الشاشة بعد ٢٠ دقيقة (التسليم صار عند الكاشير بالتحصيل)
+    const list = orders.filter((o) => o.status === c.key && (c.key !== 'ready' || minutesSince(o.ready_at || o.created_at) < 20));
     return html`<section class="k-col" data-col="${c.key}">
       <div class="k-col-head"><h2>${c.title}</h2><span class="badge num">${list.length}</span></div>
       <div class="k-col-body">${list.length ? list.map((o) => orderCard(o, c)) : html`<div class="state">لا توجد طلبات</div>`}</div>

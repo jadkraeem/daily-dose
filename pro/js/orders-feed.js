@@ -7,12 +7,12 @@
 import { DB_SCHEMA } from './config.js';
 import { sb } from './common.js';
 
-export const ORDER_SELECT = 'id, table_number, order_type, created_by, status, subtotal, discount, service, tax, total, created_at, started_at, ready_at, served_at, cancelled_at, printed_at, deleted_at, paid_at, payment_method, amount_received, change_due, order_items(id, item_name, qty, note, unit_price, unit_discount, line_total)';
+export const ORDER_SELECT = 'id, table_number, order_type, created_by, status, subtotal, discount, service, tax, total, created_at, started_at, ready_at, served_at, cancelled_at, printed_at, deleted_at, ticket_at, merged_into, customer_name, customer_phone, paid_at, payment_method, amount_received, change_due, order_items(id, item_name, qty, note, unit_price, unit_discount, line_total)';
 
 const KITCHEN = ['new', 'preparing', 'ready'];
 export const isOpenFor = (mode) => (o) => (mode === 'kitchen'
   ? KITCHEN.includes(o.status)
-  : KITCHEN.includes(o.status) || (o.status === 'served' && !o.paid_at));
+  : o.status !== 'cancelled' && !o.paid_at);   // الكاشير: كل طلب لسا ما اندفع
 
 export function startOrdersFeed({ mode = 'till', onChange, onConn, onError }) {
   const isOpen = isOpenFor(mode);
@@ -28,7 +28,7 @@ export function startOrdersFeed({ mode = 'till', onChange, onConn, onError }) {
     let q = sb.from('orders').select(ORDER_SELECT).order('created_at').limit(500);
     q = mode === 'kitchen'
       ? q.in('status', KITCHEN)
-      : q.or('status.in.(new,preparing,ready),and(status.eq.served,paid_at.is.null)');
+      : q.neq('status', 'cancelled').is('paid_at', null);
     const { data, error } = await q;
     if (error) { onError?.(error); return; }
     const newIds = firstLoad ? [] : data.filter((o) => !orders.has(o.id) && o.status === 'new').map((o) => o.id);
@@ -87,4 +87,4 @@ export async function changeStatus(id, status, reason = null) {
 }
 
 /** "طاولة 4" أو "سفري" */
-export const orderPlace = (o) => (o.order_type === 'takeaway' ? 'سفري 🥡' : `طاولة ${o.table_number}`);
+export const orderPlace = (o) => (o.order_type === 'takeaway' ? `سفري 🥡${o.customer_name ? ` · ${o.customer_name}` : ''}` : `طاولة ${o.table_number}`);

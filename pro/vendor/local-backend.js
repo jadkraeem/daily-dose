@@ -199,7 +199,7 @@
       switch (table) {
         case 'categories': return row.active;
         case 'menu_style': return true;
-        case 'menu_items': return cat(row.category_id) && networkOk(db);
+        case 'menu_items': return !row.hidden && cat(row.category_id) && networkOk(db);
         case 'offers': return row.active && (!row.starts_at || Date.parse(row.starts_at) <= t) && (!row.ends_at || Date.parse(row.ends_at) > t);
         case 'events': return row.active && (!row.ends_at || Date.parse(row.ends_at) > t) && networkOk(db);
         default: return false;
@@ -319,7 +319,7 @@
 
   const DEFAULTS = {
     categories: () => ({ sort: 0, active: true, created_at: nowISO() }),
-    menu_items: () => ({ description: null, image_url: null, name_en: null, available: true, track_stock: false, stock_qty: 0, low_stock_threshold: 5, sort: 0, created_at: nowISO(), updated_at: nowISO() }),
+    menu_items: () => ({ off_label: null, hidden: false, description: null, image_url: null, name_en: null, available: true, track_stock: false, stock_qty: 0, low_stock_threshold: 5, sort: 0, created_at: nowISO(), updated_at: nowISO() }),
     cafe_tables: () => ({ label: null, active: true, created_at: nowISO() }),
     offers: () => ({ description: null, item_id: null, category_id: null, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
     events: () => ({ description: null, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
@@ -341,7 +341,7 @@
     }
     if (table === 'offers') {
       if (txt(row.title, 200, true)) throw bad();
-      if (row.item_id && row.category_id) throw bad();
+      if ([row.item_id, row.category_id, row.item_ids].filter((x) => x != null).length > 1) throw bad();
       if (row.discount_type === 'percent' && !(row.discount_value > 0 && row.discount_value <= 100)) throw bad();
       if (row.discount_type === 'fixed' && !(row.discount_value > 0)) throw bad();
       if (row.starts_at && row.ends_at && Date.parse(row.ends_at) <= Date.parse(row.starts_at)) throw bad();
@@ -476,6 +476,7 @@
           if (T === 'menu_items' || T === 'settings') next.updated_at = nowISO();
           if (next.category_id != null) next.category_id = Number(next.category_id);
           cashierLimits(T, ctx, r); cashierLimits(T, ctx, next);
+          if (T === 'menu_items') { if (next.available && !r.available) { next.hidden = false; next.off_label = null; } if (next.hidden) next.available = false; if (next.available) next.off_label = null; }
           if (T === 'menu_items' && ctx.role !== 'manager' && r.track_stock && !next.track_stock) throw err('إيقاف تتبّع المخزون لصاحب المحل فقط.', '42501');
           validate(db, T, next, 'update');
           Object.assign(r, next);
@@ -593,6 +594,37 @@
   }
   const usdPrice = (usd, rate) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
 
+  function mergeTable(db, ctx, o, events) {
+    if (o.order_type !== 'table' || o.status === 'cancelled' || o.paid_at || !o.ticket_at) return o.id;
+    const t = db.orders.filter((x) => x.id !== o.id && x.order_type === 'table' && x.table_number === o.table_number && x.status !== 'cancelled' && !x.paid_at && x.ticket_at)
+      .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id)[0];
+    if (!t) return o.id;
+    db.order_items.forEach((l) => { if (l.order_id === o.id) l.order_id = t.id; });
+    db.stock_movements.forEach((s) => { if (s.order_id === o.id) s.order_id = t.id; });
+    Object.assign(o, { status: 'cancelled', cancelled_at: nowISO(), cancel_reason: `انضم للطلب #${t.id}`, cancelled_by: ctx.uid, merged_into: t.id });
+    if (['ready', 'served'].includes(t.status)) Object.assign(t, { status: 'preparing', ready_at: null, served_at: null });
+    events.push({ kind: 'pg', table: 'orders', event: 'UPDATE', new: clone(o) });
+    retotal(db, t, events);
+    audit(db, ctx, 'ضم طلب للطاولة', `طلب #${o.id} ← #${t.id}`, `طاولة ${o.table_number}`);
+    return t.id;
+  }
+  function editable(db, ctx, id) {
+    requireTill(ctx);
+    const o = db.orders.find((x) => x.id === id);
+    need(o, 'الطلب غير موجود.');
+    need(o.status !== 'cancelled', 'الطلب محذوف.');
+    need(!o.paid_at, 'الطلب مدفوع، ما بيتعدّل.');
+    return o;
+  }
+  function retotal(db, o, events) {
+    const lines = db.order_items.filter((x) => x.order_id === o.id);
+    const sub = lines.reduce((a, l) => a + l.unit_price * l.qty, 0), disc = lines.reduce((a, l) => a + l.unit_discount * l.qty, 0);
+    const net = sub - disc, srv = Math.round(net * o.service_percent / 100), tax = Math.round(net * o.tax_percent / 100);
+    Object.assign(o, { subtotal: sub, discount: disc, service: srv, tax, total: net + srv + tax });
+    events.push({ kind: 'pg', table: 'orders', event: 'UPDATE', new: clone(o) });
+    return { order_id: o.id, subtotal: sub, discount: disc, service: srv, tax, total: o.total };
+  }
+
   function unitDiscount(db, item) {
     const t = Date.now();
     let best = 0;
@@ -600,7 +632,7 @@
       if (!o.active || o.discount_type === 'none') return;
       if (o.starts_at && Date.parse(o.starts_at) > t) return;
       if (o.ends_at && Date.parse(o.ends_at) <= t) return;
-      if (!(o.item_id === item.id || o.category_id === item.category_id || (o.item_id == null && o.category_id == null))) return;
+      if (!(o.item_id === item.id || o.category_id === item.category_id || (o.item_ids || []).includes(item.id) || (o.item_id == null && o.category_id == null && o.item_ids == null))) return;
       const d = o.discount_type === 'percent' ? Math.round(item.price * o.discount_value / 100) : Math.round(o.discount_value);
       best = Math.max(best, Math.min(item.price, d));
     });
@@ -654,7 +686,7 @@
       subtotal: tot.subtotal, discount: tot.discount, service: tot.service, tax: tot.tax, total: tot.total,
       service_percent: tot.service_percent, tax_percent: tot.tax_percent, created_at: created,
       started_at: null, ready_at: null, served_at: null, cancelled_at: null, updated_by: null,
-      printed_at: null, deleted_at: null, paid_at: null, payment_method: null, amount_received: null, change_due: null, paid_by: null, shift_id: null,
+      printed_at: null, deleted_at: null, ticket_at: null, merged_into: null, customer_name: null, customer_phone: null, paid_at: null, payment_method: null, amount_received: null, change_due: null, paid_by: null, shift_id: null,
     };
     db.orders.push(o);
     lines.forEach((l) => db.order_items.push(Object.assign({ id: ++db.seq.order_items, order_id: id }, l)));
@@ -713,7 +745,7 @@
       return {
         cafe_name: s.cafe_name, currency: s.currency, tax_percent: s.tax_percent, service_percent: s.service_percent,
         tagline: s.tagline, about: s.about, address: s.address, phone: s.phone, opening_hours: s.opening_hours,
-        network_ok: networkOk(db), table_valid: db.cafe_tables.some((t) => t.number === Number(p.p_table) && t.active),
+        network_ok: networkOk(db), wifi_message: s.wifi_message || null, table_valid: db.cafe_tables.some((t) => t.number === Number(p.p_table) && t.active),
       };
     },
     quote_order(db, ctx, p) {
@@ -725,14 +757,21 @@
       need(networkOk(db), 'الطلب متاح فقط من شبكة واي فاي الكافيه. اتصل بالشبكة ثم أعد المحاولة.');
       const minute = Date.now() - 6e4;
       const recent = (id) => db.orders.filter((o) => !o.created_by && o.table_id === id && Date.parse(o.created_at) > minute).length;
-      if (p.p_table == null) {   // طلب عام: يستلمه الزبون من الكاشير
-        need(recent(null) < 5, 'في ضغط طلبات هلق. انتظر دقيقة أو اطلب من الكاشير.');
-        return insertOrder(db, events, null, null, 'takeaway', p.p_items, null);
-      }
+      need(p.p_table != null, 'للطلب سفري امسح رمز السفري عند الكاشير.');
       const t = db.cafe_tables.find((x) => x.number === Number(p.p_table) && x.active);
       need(t, 'رقم الطاولة غير صالح. امسح رمز QR الموجود على طاولتك مرة أخرى.');
       need(recent(t.id) < 3, 'تم إرسال طلبات كثيرة من هذه الطاولة خلال دقيقة. انتظر قليلاً ثم أعد المحاولة.');
       return insertOrder(db, events, t.id, t.number, 'table', p.p_items, null);
+    },
+    place_takeaway(db, ctx, p, events) {
+      need(networkOk(db), 'الطلب متاح فقط من شبكة واي فاي الكافيه. اتصل بالشبكة ثم أعد المحاولة.');
+      const name = String(p.p_name || '').trim().replace(/\s+/g, ' ');
+      const phone = String(p.p_phone || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[\s-]/g, '');
+      need(name.length >= 2 && name.length <= 40, 'اكتب اسمك (حرفين على الأقل).');
+      need(/^09\d{8}$/.test(phone), 'رقم الجوال لازم يبلّش بـ09 ويكون ١٠ أرقام.');
+      const r = insertOrder(db, events, null, null, 'takeaway', p.p_items, null);
+      Object.assign(db.orders.find((o) => o.id === r.order_id), { customer_name: name, customer_phone: phone });
+      return Object.assign(r, { customer_name: name });
     },
     pos_create_order(db, ctx, p, events) {
       requireTill(ctx);
@@ -741,6 +780,43 @@
       const t = db.cafe_tables.find((x) => x.number === Number(p.p_table) && x.active);
       need(t, 'اختر طاولة صحيحة وفعّالة.');
       return insertOrder(db, events, t.id, t.number, 'table', p.p_items, ctx.uid);
+    },
+    mark_ticket(db, ctx, p, events) {
+      requireTill(ctx);
+      const o = db.orders.find((x) => x.id === Number(p.p_order_id));
+      need(o, 'الطلب غير موجود.');
+      if (o.merged_into) return { order_id: o.merged_into, merged: true };
+      if (!o.ticket_at) o.ticket_at = nowISO();
+      const fin = mergeTable(db, ctx, o, events);
+      return { order_id: fin, merged: fin !== o.id };
+    },
+    set_wifi_message(db, ctx, p, events) {
+      requireTill(ctx);
+      const v = String(p.p_text || '').trim() || null;
+      need(!v || v.length <= 300, 'الرسالة طويلة (الحد ٣٠٠ حرف).');
+      db.settings[0].wifi_message = v;
+      audit(db, ctx, 'تعديل رسالة الشبكة', v ? v.slice(0, 60) : 'الرسالة الأصلية', '');
+      return v;
+    },
+    set_line_price(db, ctx, p, events) {
+      const l = db.order_items.find((x) => x.id === Number(p.p_line_id));
+      need(l, 'السطر غير موجود.');
+      const o = editable(db, ctx, l.order_id);
+      const price = Number(p.p_unit_price);
+      need(Number.isInteger(price) && price >= 0 && price <= 1e8, 'السعر غير صالح.');
+      audit(db, ctx, 'تعديل سعر بالطلب', `طلب #${o.id} · ${l.item_name}`, `${l.unit_price - l.unit_discount} ← ${price}`);
+      Object.assign(l, { unit_price: price, unit_discount: 0, line_total: price * l.qty });
+      return retotal(db, o, events);
+    },
+    add_manual_line(db, ctx, p, events) {
+      const o = editable(db, ctx, Number(p.p_order_id));
+      const name = String(p.p_name || '').trim(), price = Number(p.p_unit_price), qty = Number(p.p_qty || 1);
+      need(name && name.length <= 80, 'اكتب اسم البند.');
+      need(Number.isInteger(price) && price >= 0 && price <= 1e8, 'السعر غير صالح.');
+      need(Number.isInteger(qty) && qty >= 1 && qty <= 50, 'الكمية بين 1 و 50.');
+      db.order_items.push({ id: ++db.seq.order_items, order_id: o.id, item_id: null, item_name: name, category_name: 'يدوي', unit_price: price, unit_discount: 0, qty, note: (p.p_note || '').trim() || null, line_total: price * qty });
+      audit(db, ctx, 'إضافة بند يدوي', `طلب #${o.id} · ${name}`, `${qty} × ${price}`);
+      return retotal(db, o, events);
     },
     move_table(db, ctx, p, events) {
       requireTill(ctx);
@@ -753,6 +829,7 @@
       list.forEach((o) => { Object.assign(o, { table_id: t.id, table_number: to, updated_by: ctx.uid }); events.push({ kind: 'pg', table: 'orders', event: 'UPDATE', new: clone(o) }); });
       (db.service_calls || []).filter((c) => c.table_number === from && !c.done_at).forEach((c) => { c.table_number = to; events.push({ kind: 'pg', table: 'service_calls', event: 'UPDATE', new: clone(c) }); });
       audit(db, ctx, 'نقل طاولة', `من ${from} إلى ${to}`, 'الطلبات: ' + list.map((o) => o.id).join('، '));
+      list.forEach((o) => mergeTable(db, ctx, o, events));
       return list.length;
     },
     delete_employee(db, ctx, p) {

@@ -1,15 +1,15 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=130';
+import { DB_SCHEMA } from '../config.js?v=134';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=130';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=130';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=130';
-import { printInvoice, kitchenTpl } from './receipt.js?v=130';
-import { printThermal } from './thermal.js?v=130';
-import { askReason } from './reason.js?v=130';
-import { openPayment } from './payment.js?v=130';
+} from '../common.js?v=134';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=134';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=134';
+import { printInvoice, kitchenTpl, printKitchen } from './receipt.js?v=134';
+import { printThermal } from './thermal.js?v=134';
+import { askReason } from './reason.js?v=134';
+import { openPayment } from './payment.js?v=134';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -82,6 +82,7 @@ export function mount(el, ctx) {
       <div class="order-body">
         <div class="row" style="justify-content:space-between;margin-bottom:4px">
           <span class="muted num" style="font-size:12px">#${o.id} · ${fmtTime(o.created_at)}</span>${payBadge(o)}</div>
+        ${o.customer_phone ? html`<div style="font-size:13px;margin-bottom:4px">📞 <a href="tel:${o.customer_phone}" dir="ltr" class="num">${o.customer_phone}</a></div>` : ''}
         ${(o.order_items || []).map((l) => html`<div class="order-line"><span class="q num">${l.qty}×</span>${l.item_name}
           ${l.note ? html`<span class="note">✎ ${l.note}</span>` : ''}</div>`)}
         <div class="row" style="justify-content:space-between;margin-top:8px;font-weight:800">
@@ -89,8 +90,8 @@ export function mount(el, ctx) {
       </div>
       <div class="order-foot">
         ${!o.paid_at ? html`<button class="btn btn-sm btn-ok" data-pay type="button">💵 تحصيل</button>` : ''}
-        ${NEXT[o.status].map((a) => html`<button class="btn btn-sm ${a.cls}" data-to="${a.to}" type="button">${a.label}</button>`)}
-        <button class="btn btn-sm btn-ghost" data-ticket type="button" title="ورقة المطبخ">🎫 مطبخ</button>
+        ${!o.paid_at ? html`<button class="btn btn-sm btn-soft" data-edit-order type="button">✏️ تعديل</button>` : ''}
+        <button class="btn btn-sm ${o.ticket_at ? 'btn-ghost' : 'btn-gold'}" data-ticket type="button" title="ورقة المطبخ">🎫 ${o.ticket_at ? 'مطبخ' : 'اطبع للمطبخ'}</button>
         <button class="btn btn-sm btn-ghost" data-print type="button" title="طباعة الفاتورة">🖨</button>
         ${o.order_type === 'table' ? html`<button class="btn btn-sm btn-ghost" data-move type="button" title="نقل الزبون لطاولة تانية">🔀 نقل طاولة</button>` : ''}
         ${removeTpl(o)}
@@ -150,12 +151,66 @@ export function mount(el, ctx) {
           <td class="num">${o.id}</td><td class="num">${fmtTime(o.created_at)}</td><td>${orderPlace(o)}</td>
           <td class="wrap">${o.order_items.map((l) => `${l.qty}× ${l.item_name}`).join('، ')}</td>
           <td class="num">${money(o.total)}</td>
-          <td><span class="badge ${STATUS_BADGE[o.status]}">${o.deleted_at ? 'محذوف' : STATUS_LABELS[o.status]}</span></td>
+          <td><span class="badge ${STATUS_BADGE[o.status]}">${o.merged_into ? `انضم لـ#${o.merged_into}` : o.deleted_at ? 'محذوف' : STATUS_LABELS[o.status]}</span></td>
           <td>${o.status === 'cancelled' ? '—' : payBadge(o)}</td>
           <td><div class="row">${!o.paid_at && o.status !== 'cancelled' ? html`<button class="btn btn-sm btn-ok" data-pay type="button">تحصيل</button>` : ''}
             <button class="btn btn-sm btn-ghost" data-print type="button">🖨</button>
             ${removeTpl(o)}</div></td></tr>`)}
         </tbody></table></div>`);
+  }
+
+  /** تعديل الطلب قبل التحصيل: سعر أي سطر، أو بند يدوي */
+  function editOrder(o) {
+    const m = openModal(`تعديل الطلب #${o.id}`, html`
+      <div data-lines></div>
+      <form data-add-line novalidate style="margin-top:14px">
+        <h4 style="margin-bottom:8px">+ بند يدوي</h4>
+        <div class="field"><input class="input" name="name" maxlength="80" placeholder="اسم البند" aria-label="اسم البند"></div>
+        <div class="grid-2">
+          <div class="field"><input class="input num" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="السعر" aria-label="السعر"></div>
+          <div class="field"><input class="input num" name="qty" type="number" min="1" max="50" step="1" value="1" inputmode="numeric" aria-label="الكمية"></div>
+        </div>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-gold" type="submit">إضافة للطلب</button>
+      </form>
+      <p class="muted" style="font-size:12px;margin-top:10px">كل تعديل بينسجّل بسجل التتبع.</p>`);
+    let order = o;
+    const paint = () => setHTML($('[data-lines]', m.body), html`
+      ${(order.order_items || []).map((l) => html`<form class="edit-line" data-line="${l.id}" novalidate>
+        <span><b>${l.qty}×</b> ${l.item_name}</span>
+        <input class="input num" name="price" type="number" min="0" step="1" inputmode="numeric" value="${Number(l.unit_price) - Number(l.unit_discount || 0)}" aria-label="سعر الواحدة">
+        <button class="btn btn-sm" type="submit">حفظ</button></form>`)}
+      <div class="row" style="justify-content:space-between;margin-top:10px;font-weight:800"><span>الإجمالي</span><span class="num" style="color:var(--gold)">${money(order.total)}</span></div>`);
+    const refresh = async () => {
+      await ctx.feed.reload();
+      order = ctx.feed.get(o.id) || order;
+      paint();
+    };
+    paint();
+    m.body.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      if (f.matches('[data-line]')) {
+        const price = Number(f.price.value);
+        if (!Number.isInteger(price) || price < 0) { toast('اكتب سعر صحيح.', 'error'); return; }
+        await withBusy(f.querySelector('button'), async () => {
+          const { error } = await sb.rpc('set_line_price', { p_line_id: Number(f.dataset.line), p_unit_price: price });
+          if (error) { toast(error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0020.' : errMsg(error), 'error', 6000); return; }
+          toast('انعدّل السعر', 'success'); await refresh();
+        });
+        return;
+      }
+      const err = $('.form-error', f);
+      const name = f.name.value.trim(), price = Number(f.price.value), qty = Number(f.qty.value || 1);
+      if (!name) { err.textContent = 'اكتب اسم البند.'; return; }
+      if (!Number.isInteger(price) || price < 0) { err.textContent = 'اكتب السعر.'; return; }
+      if (!Number.isInteger(qty) || qty < 1 || qty > 50) { err.textContent = 'الكمية بين 1 و 50.'; return; }
+      await withBusy(f.querySelector('[type=submit]'), async () => {
+        const { error } = await sb.rpc('add_manual_line', { p_order_id: o.id, p_name: name, p_unit_price: price, p_qty: qty });
+        if (error) { err.textContent = error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0020.' : errMsg(error); return; }
+        err.textContent = ''; f.reset(); toast('انضاف البند', 'success'); await refresh();
+      });
+    });
   }
 
   /** الزبون بدّل طاولته: كل طلباته المفتوحة ونداءاته بتنتقل معه */
@@ -249,8 +304,9 @@ export function mount(el, ctx) {
       if (mode === 'history') renderHistory();
       return;
     }
-    if (e.target.closest('[data-ticket]')) { printThermal(kitchenTpl(o)); return; }
+    if (e.target.closest('[data-ticket]')) { await printKitchen(o, ctx); return; }
     if (e.target.closest('[data-move]')) { await moveTable(o); return; }
+    if (e.target.closest('[data-edit-order]')) { editOrder(o); return; }
     if (e.target.closest('[data-pay]')) {
       const r = await openPayment(o, ctx);
       if (r && mode === 'history') renderHistory();

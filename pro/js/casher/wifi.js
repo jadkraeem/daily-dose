@@ -6,15 +6,17 @@ export function mount(el, ctx) {
   let lock = false;
   let nets = [];
   let mine = null;
+  let message = '';
 
   async function load() {
     setHTML(el, loadingTpl());
     const [s, ip] = await Promise.all([
-      sb.from('settings').select('wifi_lock, allowed_networks').maybeSingle(),
+      sb.from('settings').select('*').maybeSingle(),
       sb.rpc('my_network_ip'),
     ]);
     if (s.error) { setHTML(el, errorTpl(s.error)); return; }
     lock = s.data.wifi_lock;
+    message = s.data.wifi_message || '';
     nets = [...(s.data.allowed_networks || [])];
     mine = ip.error ? null : ip.data;
     render();
@@ -60,6 +62,13 @@ export function mount(el, ctx) {
         <button class="btn btn-gold" data-save type="button">حفظ</button>
       </div>
 
+      <div class="card section" style="max-width:640px">
+        <h3 style="font-size:16px;margin-bottom:8px">رسالة الزبون اللي برّا الشبكة</h3>
+        <textarea class="input" data-msg maxlength="300" rows="3" style="min-height:80px" placeholder="هالصفحة بتشتغل على شبكة الواي فاي تبع ديلي دوز بس. اتصل بشبكة الكافيه، وطفّي الـVPN إذا كان شغّال.">${message}</textarea>
+        <p class="muted" style="font-size:12px;margin:6px 0 10px">فضّيها لترجع الرسالة الأصلية.</p>
+        <button class="btn btn-sm btn-gold" data-save-msg type="button">حفظ الرسالة</button>
+      </div>
+
       <div class="card" style="max-width:640px">
         <h3 style="font-size:16px;margin-bottom:8px">⚠️ مهم</h3>
         <ul class="muted" style="font-size:13px;padding-inline-start:18px;line-height:1.9">
@@ -83,6 +92,14 @@ export function mount(el, ctx) {
     const rm = e.target.closest('[data-remove]');
     if (rm) { nets = collect(); const i = Number(rm.closest('[data-i]').dataset.i); nets.splice(i, 1); lock = $('[data-lock]', el).checked; render(); return; }
 
+    const sm = e.target.closest('[data-save-msg]');
+    if (sm) {
+      return withBusy(sm, async () => {
+        const { data, error } = await sb.rpc('set_wifi_message', { p_text: $('[data-msg]', el).value });
+        if (error) { toast(error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0020.' : errMsg(error), 'error'); return; }
+        message = data || ''; toast('انحفظت الرسالة', 'success');
+      });
+    }
     const save = e.target.closest('[data-save]');
     if (save) {
       const err = $('.form-error', el);
