@@ -1,13 +1,13 @@
 // تبويب إعدادات الطباعة: ورقة المطبخ والفاتورة، كل وحدة بقياسها
-import { html, setHTML, $, toast, formData } from '../common.js?v=135';
-import { kitchenTpl, receiptTpl } from './receipt.js?v=135';
-import { printThermal, measureThermal, getPaper, setPaper, cleanPaper, PAPER_DEFAULT, LIMITS } from './thermal.js?v=135';
+import { html, setHTML, $, toast, formData } from '../common.js?v=139';
+import { kitchenTpl, receiptTpl } from './receipt.js?v=139';
+import { printThermal, measureThermal, getPaper, setPaper, cleanPaper, PAPER_DEFAULT, LIMITS } from './thermal.js?v=139';
 
 // طلب وهمي للتجربة (ما بينحفظ بالنظام)
 const sample = () => ({
   id: 'تجربة', order_type: 'table', table_number: 5, created_at: new Date().toISOString(),
   subtotal: 650, discount: 0, service: 0, tax: 0, total: 650, payment_method: 'cash', amount_received: 1000, change_due: 350,
-  order_items: [{ item_name: 'قهوة تركية', qty: 2, note: 'بلا سكر', line_total: 300 }, { item_name: 'بان كيك', qty: 1, note: null, line_total: 350 }],
+  order_items: [{ item_name: 'قهوة تركية', qty: 2, note: 'بلا سكر', unit_price: 150, unit_discount: 0, line_total: 300 }, { item_name: 'بان كيك', qty: 1, note: null, unit_price: 350, unit_discount: 0, line_total: 350 }],
 });
 const KINDS = { kitchen: '🎫 ورقة المطبخ', invoice: '🧾 فاتورة الزبون' };
 const FIELDS = { font: 'حجم الخط %', min: 'أقل طول للورقة (ملم)', extra: 'فراغ بآخر الورقة (ملم)' };
@@ -37,7 +37,18 @@ export function mount(el, ctx) {
         <p class="muted" style="font-size:13px;margin:12px 0">أقصر ورقة هي عرض الورق + ١ (يعني ٨١ ملم على ورق ٨٠)، لأن الأقصر بتطلع بالعرض. بنافذة الطباعة اختار الهوامش «بلا». وبتعريف الطابعة بالويندوز اختار ورق اللفة المستمرة (S80 x 3276).</p>
         <div class="row"><button class="btn btn-gold" type="submit">حفظ</button>
           <button class="btn" type="button" data-reset>رجّع الأصلي</button></div>
-      </form>`);
+      </form>
+      <section class="card kiosk-card" style="max-width:760px;margin-top:14px">
+        <h3 style="margin-bottom:6px">⚡ طباعة مباشرة بدون نافذة</h3>
+        <p class="muted" style="margin-bottom:10px">بتخلّي الفواتير وأوراق المطبخ تنطبع لحالها بلا ما تطلع نافذة الطباعة. بتنعمل مرة وحدة على لابتوب الكاشير، وبتشتغل مع التطبيق المثبّت.</p>
+        <ol class="kiosk-steps">
+          <li>نزّل الأداة: <a class="btn btn-sm btn-gold" href="downloads/daily-dose-print.bat" download>⬇ أداة الطباعة المباشرة</a></li>
+          <li>افتح الملف اللي نزل (دبل كليك). إذا طلع تحذير أزرق من ويندوز: «More info» ← «Run anyway».</li>
+          <li>سكّر كل نوافذ Chrome و Edge، وخلّي طابعة الفواتير هي <b>الطابعة الافتراضية</b> بويندوز.</li>
+          <li>افتح الكاشير من أيقونته واطبع «تجربة» من فوق: لازم تنطبع بلا نافذة.</li>
+        </ol>
+        <p class="muted" style="font-size:12px;margin-top:8px">بدك ترجع النافذة؟ <a href="downloads/daily-dose-print-undo.bat" download>نزّل أداة الرجوع</a> وشغّلها بنفس الطريقة.</p>
+      </section>`);
     lengths();
   }
 

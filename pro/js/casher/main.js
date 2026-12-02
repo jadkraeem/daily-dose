@@ -24,6 +24,8 @@ import * as offersTab from './offers.js';
 import * as eventsTab from './events.js';
 import * as reportsTab from './reports.js';
 import * as stocktakeTab from './stocktake.js';
+import * as itemsReportTab from './items-report.js';
+import * as backupTab from './backup.js';
 import * as staffTab from './staff.js';
 import * as wifiTab from './wifi.js';
 import * as settingsTab from './settings.js';
@@ -52,11 +54,13 @@ const GROUPS = [
     { key: 'expenses', icon: '💸', label: 'المصاريف', mod: expensesTab, roles: MC },
     { key: 'staff', icon: '🔑', label: 'حسابات الدخول', mod: staffTab, roles: MC },
     { key: 'printer', icon: '🖨️', label: 'إعدادات الطباعة', mod: printerTab, roles: MC },
+    { key: 'backup', icon: '💾', label: 'النسخ الاحتياطي', mod: backupTab, roles: MC },
   ] },
   { title: 'صاحب المحل', tabs: [
     { key: 'dashboard', icon: '🏠', label: 'نظرة عامة', mod: dashboardTab, roles: MC },
     { key: 'fx', icon: '💱', label: 'سعر الصرف', mod: fxTab, roles: M },
     { key: 'reports', icon: '📊', label: 'التقارير والمبيعات', mod: reportsTab, roles: M },
+    { key: 'items-report', icon: '🏆', label: 'تقرير الأصناف', mod: itemsReportTab, roles: M },
     { key: 'stocktake', icon: '📋', label: 'الجرد (يومي/أسبوعي/شهري)', mod: stocktakeTab, roles: M },
     { key: 'employees', icon: '👥', label: 'الموظفين والرواتب', mod: employeesTab, roles: M },
     { key: 'audit', icon: '🕵️', label: 'سجل التتبع', mod: auditTab, roles: M },
@@ -349,8 +353,19 @@ staffGate({
     }
 
     mountNetBar($('#net-bar'), ctx);
+    backupTab.startBackupScheduler();   // النسخة التلقائية (يومي/أسبوعي) على هالجهاز
     startOffline({
-      onSynced: (done) => {
+      onSynced: (all) => {
+        // التحصيل اللي انعمل بدون نت: انطبعت فاتورته من الجهاز، فمنسجّل «انطبعت»
+        const pays = all.filter((d) => d.entry.kind === 'pay');
+        if (pays.length) {
+          Promise.all(pays.map((d) => sb.rpc('mark_printed', { p_order_id: d.data.order_id }))).finally(() => ctx.feed?.reload());
+          const short = pays.filter((d) => d.data.short > 0);
+          if (short.length) toast(`انتبه: ${short.map((d) => `طلب #${d.data.order_id} صار أغلى بـ ${d.data.short} من المبلغ اللي انقبض`).join('، ')}`, 'error', 12000);
+          else toast(pays.length === 1 ? `ارتفع تحصيل الطلب #${pays[0].data.order_id}` : `ارتفع ${pays.length} تحصيل كانوا ناطرين`, 'success', 6000);
+        }
+        const done = all.filter((d) => d.entry.kind !== 'pay');
+        if (!done.length) { ctx.refreshShift(); return; }
         const changed = done.filter((d) => d.data.total !== d.entry.total);
         if (changed.length) toast(`انتبه: ${changed.map((d) => `${d.entry.no} صار #${d.data.order_id} بمبلغ ${d.data.total} (على الجهاز ${d.entry.total})`).join('، ')}`, 'error', 12000);
         else toast(done.length === 1 ? `ارتفع الطلب ${done[0].entry.no} وصار #${done[0].data.order_id}` : `ارتفعت ${done.length} طلبات كانت ناطرة`, 'success', 6000);

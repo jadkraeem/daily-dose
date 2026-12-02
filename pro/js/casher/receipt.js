@@ -1,9 +1,12 @@
 // قوالب الطباعة: فاتورة الزبون وورقة المطبخ
-import { sb, html, money, fmtDateTime, fmtTime, toast, errMsg } from '../common.js';
+import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js';
 import { orderPlace } from '../orders-feed.js';
 import { printThermal } from './thermal.js';
 
 const METHOD = { cash: 'كاش', card: 'بطاقة' };
+
+/** سعر الواحدة قبل الخصم (الخصم بينكتب تحت لحالو) */
+const unitOf = (l) => (l.unit_price != null ? Number(l.unit_price) : Math.round(Number(l.line_total || 0) / Math.max(1, Number(l.qty))));
 
 export function receiptTpl(o, settings) {
   return html`<div class="receipt">
@@ -14,14 +17,19 @@ export function receiptTpl(o, settings) {
     <div class="center small">فاتورة #${o.id} · ${fmtDateTime(o.created_at)}</div>
     ${o.customer_phone ? html`<div class="center small">${o.customer_phone}</div>` : ''}
     <hr>
-    ${(o.order_items || []).map((l) => html`<div class="item"><div class="line"><span><b>${l.qty}×</b> ${l.item_name}</span><span>${money(l.line_total)}</span></div>
-      ${l.note ? html`<div class="note">✎ ${l.note}</div>` : ''}</div>`)}
+    <table class="items">
+      <thead><tr><th>الصنف</th><th>السعر</th><th>العدد</th><th>الإجمالي</th></tr></thead>
+      <tbody>${(o.order_items || []).map((l) => html`<tr>
+        <td>${l.item_name}${l.note ? html`<div class="note">✎ ${l.note}</div>` : ''}</td>
+        <td class="n">${fmtNum(unitOf(l))}</td><td class="n">${l.qty}</td><td class="n">${fmtNum(unitOf(l) * Number(l.qty))}</td></tr>`)}</tbody>
+    </table>
     <hr>
+    <div class="line"><span>عدد القطع</span><span>${(o.order_items || []).reduce((a, l) => a + Number(l.qty), 0)}</span></div>
     ${o.discount || o.service || o.tax ? html`<div class="line"><span>المجموع</span><span>${money(o.subtotal)}</span></div>` : ''}
     ${o.discount ? html`<div class="line"><span>الخصم</span><span>− ${money(o.discount)}</span></div>` : ''}
     ${o.service ? html`<div class="line"><span>الخدمة</span><span>${money(o.service)}</span></div>` : ''}
     ${o.tax ? html`<div class="line"><span>الضريبة</span><span>${money(o.tax)}</span></div>` : ''}
-    <div class="line total"><span>الإجمالي</span><span>${money(o.total)}</span></div>
+    <div class="line total"><span>إجمالي الفاتورة</span><span>${money(o.total)}</span></div>
     ${o.payment_method ? html`
       <div class="line"><span>الدفع</span><span>${METHOD[o.payment_method]}</span></div>
       ${o.payment_method === 'cash' ? html`

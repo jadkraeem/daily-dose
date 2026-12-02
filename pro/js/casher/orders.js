@@ -10,6 +10,8 @@ import { printInvoice, kitchenTpl, printKitchen } from './receipt.js';
 import { printThermal } from './thermal.js';
 import { askReason } from './reason.js';
 import { openPayment } from './payment.js';
+import { search as fuzzy } from '../search.js';
+import { recall } from '../offline.js';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -102,7 +104,7 @@ export function mount(el, ctx) {
   function moreMenu(o) {
     const pending = !ctx.isManager && requests.some((r) => r.order_id === o.id);
     const m = openModal(`طلب #${o.id} · ${orderPlace(o)}`, html`<div class="more-menu">
-      ${!o.paid_at ? html`<button class="btn" data-act="edit" type="button">✏️ تعديل السعر أو إضافة بند</button>` : ''}
+      ${!o.paid_at ? html`<button class="btn" data-act="edit" type="button">✏️ تعديل الطلب (كمية، سعر، شيل، إضافة)</button>` : ''}
       ${o.order_type === 'table' && !o.paid_at ? html`<button class="btn" data-act="move" type="button">🔀 نقل لطاولة تانية</button>` : ''}
       <button class="btn" data-act="print" type="button">🖨 طباعة الفاتورة</button>
       ${pending ? html`<p class="muted">🕒 الحذف ناطر موافقة صاحب المحل</p>` : html`<button class="btn btn-danger" data-act="remove" type="button">🗑 حذف الطلب</button>`}
@@ -217,8 +219,12 @@ export function mount(el, ctx) {
     const m = openModal(`تعديل الطلب #${o.id}`, html`
       <div data-lines></div>
       <form data-add-line novalidate style="margin-top:14px">
-        <h4 style="margin-bottom:8px">+ بند يدوي</h4>
-        <div class="field"><input class="input" name="name" maxlength="80" placeholder="اسم البند" aria-label="اسم البند"></div>
+        <h4 style="margin-bottom:8px">+ إضافة للطلب</h4>
+        <div class="field suggest-field">
+          <input class="input" name="name" maxlength="80" placeholder="اكتب اسم الصنف…" aria-label="اسم الصنف" autocomplete="off">
+          <div class="suggest hidden" data-suggest role="listbox"></div>
+        </div>
+        <p class="picked-info muted hidden" data-picked></p>
         <div class="grid-2">
           <div class="field"><input class="input num" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="السعر" aria-label="السعر"></div>
           <div class="field"><input class="input num" name="qty" type="number" min="1" max="50" step="1" value="1" inputmode="numeric" aria-label="الكمية"></div>
@@ -228,40 +234,115 @@ export function mount(el, ctx) {
       </form>
       <p class="muted" style="font-size:12px;margin-top:10px">كل تعديل بينسجّل بسجل التتبع.</p>`);
     let order = o;
+    let changedKitchen = false;   // تغيّرت الأصناف بعد ورقة المطبخ: منعرض إعادة طباعتها
+    const unit = (l) => Number(l.unit_price) - Number(l.unit_discount || 0);
     const paint = () => setHTML($('[data-lines]', m.body), html`
       ${(order.order_items || []).map((l) => html`<form class="edit-line" data-line="${l.id}" novalidate>
-        <span><b>${l.qty}×</b> ${l.item_name}</span>
-        <input class="input num" name="price" type="number" min="0" step="1" inputmode="numeric" value="${Number(l.unit_price) - Number(l.unit_discount || 0)}" aria-label="سعر الواحدة">
-        <button class="btn btn-sm" type="submit">حفظ</button></form>`)}
-      <div class="row" style="justify-content:space-between;margin-top:10px;font-weight:800"><span>الإجمالي</span><span class="num" style="color:var(--gold)">${money(order.total)}</span></div>`);
+        <div class="el-head"><b>${l.item_name}</b><span class="num muted">${money(unit(l) * l.qty)}</span></div>
+        <div class="el-ctrl">
+          <div class="el-qty"><button class="btn btn-sm" type="button" data-q="-1" aria-label="إنقاص">−</button>
+            <input class="input num" name="qty" type="number" min="1" max="50" step="1" inputmode="numeric" value="${l.qty}" aria-label="الكمية">
+            <button class="btn btn-sm" type="button" data-q="1" aria-label="زيادة">+</button></div>
+          <label class="el-price"><span class="muted">سعر الواحدة</span>
+            <input class="input num" name="price" type="number" min="0" step="1" inputmode="numeric" value="${unit(l)}"></label>
+          <button class="btn btn-sm btn-gold" type="submit">حفظ</button>
+          <button class="btn btn-sm btn-red" type="button" data-remove-line title="شيل الصنف من الطلب" aria-label="شيل الصنف">🗑</button>
+        </div>
+        <input class="input el-note" name="note" maxlength="200" placeholder="ملاحظة (اختياري)" value="${l.note || ''}">
+      </form>`)}
+      <div class="row" style="justify-content:space-between;margin-top:10px;font-weight:800"><span>الإجمالي</span><span class="num" style="color:var(--gold)">${money(order.total)}</span></div>
+      ${changedKitchen && order.ticket_at ? html`<button class="btn" data-reticket type="button" style="margin-top:8px;width:100%">🎫 اطبع ورقة مطبخ بالتعديل</button>` : ''}`);
     const refresh = async () => {
       await ctx.feed.reload();
       order = ctx.feed.get(o.id) || order;
       paint();
     };
     paint();
+
+    // اقتراحات من أصناف المنيو
+    const addForm = $('[data-add-line]', m.body);
+    const box = $('[data-suggest]', addForm), info = $('[data-picked]', addForm);
+    let menu = (recall('pos')?.items || []).filter((i) => !i.hidden);
+    let picked = null;
+    sb.from('menu_items').select('id, name, name_en, price, hidden, sold_out, off_label').order('sort').order('id')
+      .then(({ data }) => { if (data) menu = data.filter((i) => !i.hidden); });
+    const showInfo = () => {
+      info.classList.toggle('hidden', !picked);
+      if (picked) setHTML(info, html`📋 صنف من المنيو · سعره <b class="num">${money(picked.price)}</b>${picked.sold_out ? ` · ${picked.off_label || 'نفد'}` : ''} — فيك تغيّر السعر لهالطلب`);
+    };
+    const suggest = () => {
+      const q = addForm.name.value.trim();
+      const list = q ? fuzzy(menu, q, (i) => [i.name, i.name_en]).slice(0, 6) : [];
+      box.classList.toggle('hidden', !list.length);
+      setHTML(box, html`${list.map((i) => html`<button type="button" role="option" data-pick="${i.id}">
+        <span>${i.name}</span><span class="num muted">${money(i.price)}</span></button>`)}`);
+    };
+    addForm.name.addEventListener('input', () => { picked = null; showInfo(); suggest(); });
+    addForm.name.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 150));
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pick]');
+      if (!b) return;
+      picked = menu.find((i) => i.id === Number(b.dataset.pick)) || null;
+      if (!picked) return;
+      addForm.name.value = picked.name;
+      addForm.price.value = picked.price;
+      box.classList.add('hidden');
+      showInfo();
+      addForm.qty.focus();
+    });
+
+    // الكمية بالأزرار، وشيل صنف، وإعادة ورقة المطبخ
+    m.body.addEventListener('click', async (e) => {
+      const qb = e.target.closest('[data-q]');
+      if (qb) {
+        const inp = qb.closest('.el-qty').querySelector('[name=qty]');
+        inp.value = Math.min(50, Math.max(1, Number(inp.value || 1) + Number(qb.dataset.q)));
+        return;
+      }
+      const rm = e.target.closest('[data-remove-line]');
+      if (rm) {
+        const l = order.order_items.find((x) => x.id === Number(rm.closest('[data-line]').dataset.line));
+        if (!(await confirmDialog(`شيل «${l.item_name}» من الطلب؟`, { danger: true, okLabel: 'شيل' }))) return;
+        const { error } = await sb.rpc('edit_line', { p_line_id: l.id, p_qty: 0 });
+        if (error) { toast(error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0027.' : errMsg(error), 'error', 6000); return; }
+        changedKitchen = true; toast('انشال الصنف', 'success'); await refresh();
+        return;
+      }
+      if (e.target.closest('[data-reticket]')) { printThermal(kitchenTpl({ ...order, order_items: order.order_items })); toast('انطبعت ورقة المطبخ', 'success'); }
+    });
     m.body.addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = e.target;
       if (f.matches('[data-line]')) {
-        const price = Number(f.price.value);
+        const l = order.order_items.find((x) => x.id === Number(f.dataset.line));
+        const price = Number(f.price.value), qty = Number(f.qty.value), note = f.note.value.trim();
         if (!Number.isInteger(price) || price < 0) { toast('اكتب سعر صحيح.', 'error'); return; }
-        await withBusy(f.querySelector('button'), async () => {
-          const { error } = await sb.rpc('set_line_price', { p_line_id: Number(f.dataset.line), p_unit_price: price });
-          if (error) { toast(error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0020.' : errMsg(error), 'error', 6000); return; }
-          toast('انعدّل السعر', 'success'); await refresh();
+        if (!Number.isInteger(qty) || qty < 1 || qty > 50) { toast('الكمية بين 1 و 50.', 'error'); return; }
+        await withBusy(f.querySelector('[type=submit]'), async () => {
+          if (qty !== l.qty || note !== (l.note || '')) {
+            const { error } = await sb.rpc('edit_line', { p_line_id: l.id, p_qty: qty, p_note: note || null });
+            if (error) { toast(error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0027.' : errMsg(error), 'error', 6000); return; }
+            changedKitchen = true;
+          }
+          if (price !== unit(l)) {
+            const { error } = await sb.rpc('set_line_price', { p_line_id: l.id, p_unit_price: price });
+            if (error) { toast(errMsg(error), 'error', 6000); await refresh(); return; }
+          }
+          toast('انحفظ التعديل', 'success'); await refresh();
         });
         return;
       }
       const err = $('.form-error', f);
       const name = f.name.value.trim(), price = Number(f.price.value), qty = Number(f.qty.value || 1);
-      if (!name) { err.textContent = 'اكتب اسم البند.'; return; }
+      if (!name) { err.textContent = 'اكتب اسم الصنف.'; return; }
       if (!Number.isInteger(price) || price < 0) { err.textContent = 'اكتب السعر.'; return; }
       if (!Number.isInteger(qty) || qty < 1 || qty > 50) { err.textContent = 'الكمية بين 1 و 50.'; return; }
       await withBusy(f.querySelector('[type=submit]'), async () => {
-        const { error } = await sb.rpc('add_manual_line', { p_order_id: o.id, p_name: name, p_unit_price: price, p_qty: qty });
-        if (error) { err.textContent = error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0020.' : errMsg(error); return; }
-        err.textContent = ''; f.reset(); toast('انضاف البند', 'success'); await refresh();
+        const { error } = picked
+          ? await sb.rpc('add_menu_line', { p_order_id: o.id, p_item_id: picked.id, p_qty: qty, p_unit_price: price === Number(picked.price) ? null : price })
+          : await sb.rpc('add_manual_line', { p_order_id: o.id, p_name: name, p_unit_price: price, p_qty: qty });
+        if (error) { err.textContent = error.code === 'PGRST202' ? `القاعدة بدها ملف التحديث ${picked ? 'dd_0023' : 'dd_0020'}.` : errMsg(error); return; }
+        err.textContent = ''; f.reset(); picked = null; showInfo(); changedKitchen = true; toast('انضاف للطلب', 'success'); await refresh();
       });
     });
   }

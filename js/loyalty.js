@@ -1,5 +1,5 @@
 // بطاقة الولاء (الأختام)
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=135';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=139';
 (function () {
   'use strict';
   var STORE = LOYALTY_STORE;

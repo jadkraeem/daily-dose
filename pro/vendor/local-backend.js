@@ -321,7 +321,7 @@
     categories: () => ({ sort: 0, active: true, created_at: nowISO() }),
     menu_items: () => ({ off_label: null, hidden: false, description: null, image_url: null, name_en: null, available: true, track_stock: false, stock_qty: 0, low_stock_threshold: 5, sort: 0, created_at: nowISO(), updated_at: nowISO() }),
     cafe_tables: () => ({ label: null, active: true, created_at: nowISO() }),
-    offers: () => ({ description: null, item_id: null, category_id: null, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
+    offers: () => ({ description: null, item_id: null, category_id: null, except_ids: null, show_ad: true, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
     events: () => ({ description: null, starts_at: null, ends_at: null, active: true, created_at: nowISO() }),
     employees: () => ({ pay_period: 'monthly', account_id: null, recv_waiter: false, recv_charcoal: false, job: null, phone: null, salary: 0, pay_day: 1, shift_hours: null, hired_at: null, note: null, active: true, created_at: nowISO() }),
   };
@@ -345,6 +345,8 @@
       if (row.discount_type === 'percent' && !(row.discount_value > 0 && row.discount_value <= 100)) throw bad();
       if (row.discount_type === 'fixed' && !(row.discount_value > 0)) throw bad();
       if (row.starts_at && row.ends_at && Date.parse(row.ends_at) <= Date.parse(row.starts_at)) throw bad();
+      if (row.except_ids != null && (!row.except_ids.length || row.except_ids.length > 200 || row.item_id != null || row.item_ids != null)) throw bad();
+      if (row.show_ad === false && row.discount_type === 'none') throw bad();
     }
     if (table === 'events') {
       if (txt(row.title, 80, true)) throw bad();
@@ -633,6 +635,7 @@
       if (o.starts_at && Date.parse(o.starts_at) > t) return;
       if (o.ends_at && Date.parse(o.ends_at) <= t) return;
       if (!(o.item_id === item.id || o.category_id === item.category_id || (o.item_ids || []).includes(item.id) || (o.item_id == null && o.category_id == null && o.item_ids == null))) return;
+      if ((o.except_ids || []).includes(item.id)) return;
       const d = o.discount_type === 'percent' ? Math.round(item.price * o.discount_value / 100) : Math.round(o.discount_value);
       best = Math.max(best, Math.min(item.price, d));
     });
@@ -818,6 +821,65 @@
       audit(db, ctx, 'إضافة بند يدوي', `طلب #${o.id} · ${name}`, `${qty} × ${price}`);
       return retotal(db, o, events);
     },
+    backup_export(db, ctx) {
+      requireTill(ctx);
+      const skip = ['account_pins', 'pin_failures', 'pin_secret', 'push_keys', 'push_subscriptions', 'staff_pins', 'seq'];
+      const tables = {};
+      Object.keys(db).filter((k) => Array.isArray(db[k]) && !skip.includes(k)).forEach((k) => { tables[k] = clone(db[k]); });
+      return { format: 'dailydose-backup', version: 1, created_at: nowISO(), tables };
+    },
+    backup_done(db, ctx, p) { requireTill(ctx); audit(db, ctx, 'نسخة احتياطية', p.p_kind === 'auto' ? 'تلقائية' : 'يدوية', ''); return null; },
+    report_items(db, ctx, p) {
+      need(ctx.role === 'manager', 'التقارير لصاحب المحل فقط.', '42501');
+      const f = Date.parse(p.p_from), t = Date.parse(p.p_to), prev = f - (t - f);
+      const live = db.orders.filter((o) => o.status !== 'cancelled' && !o.merged_into && Date.parse(o.created_at) >= prev && Date.parse(o.created_at) < t);
+      const map = new Map();
+      live.forEach((o) => db.order_items.filter((l) => l.order_id === o.id).forEach((l) => {
+        const k = l.item_id != null ? String(l.item_id) : 'm:' + l.item_name;
+        const a = map.get(k) || { item_id: l.item_id, item_name: l.item_name, category_name: l.category_name || 'يدوي', qty: 0, revenue: 0, discount: 0, orders: new Set(), last_sold: null, qty_prev: 0, revenue_prev: 0 };
+        if (Date.parse(o.created_at) >= f) { a.qty += l.qty; a.revenue += l.line_total; a.discount += (l.unit_discount || 0) * l.qty; a.orders.add(o.id); if (!a.last_sold || o.created_at > a.last_sold) a.last_sold = o.created_at; }
+        else { a.qty_prev += l.qty; a.revenue_prev += l.line_total; }
+        map.set(k, a);
+      }));
+      const out = db.menu_items.map((m) => {
+        const a = map.get(String(m.id)); map.delete(String(m.id));
+        return { item_id: m.id, item_name: m.name, category_name: db.categories.find((c) => c.id === m.category_id)?.name || '', price: m.price, hidden: !!m.hidden, available: m.available, track_stock: m.track_stock, stock_qty: m.stock_qty, manual: false,
+          qty: a?.qty || 0, revenue: a?.revenue || 0, discount: a?.discount || 0, orders: a ? a.orders.size : 0, last_sold: a?.last_sold || null, qty_prev: a?.qty_prev || 0, revenue_prev: a?.revenue_prev || 0 };
+      });
+      map.forEach((a) => out.push({ ...a, orders: a.orders.size, price: null, manual: a.item_id == null }));
+      return { items: out, total_qty: out.reduce((s, x) => s + x.qty, 0), total_revenue: out.reduce((s, x) => s + x.revenue, 0), prev_from: new Date(prev).toISOString() };
+    },
+    edit_line(db, ctx, p, events) {
+      const l = db.order_items.find((x) => x.id === Number(p.p_line_id));
+      need(l, 'السطر غير موجود.');
+      const o = editable(db, ctx, l.order_id);
+      const qty = Number(p.p_qty);
+      need(Number.isInteger(qty) && qty >= 0 && qty <= 50, 'الكمية بين 0 و 50.');
+      const note = String(p.p_note || '').trim() || null;
+      const delta = qty - l.qty;
+      need(!(delta < 0 && o.printed_at && ctx.role !== 'manager'), 'انطبعتله فاتورة: التنقيص أو الشيل بدو صاحب المحل.', '42501');
+      need(qty > 0 || db.order_items.filter((x) => x.order_id === o.id).length > 1, 'هاد آخر صنف بالطلب: احذف الطلب كامل بدل هيك.');
+      const m = l.item_id != null && db.menu_items.find((x) => x.id === l.item_id);
+      if (m && m.track_stock && delta) { need(delta < 0 || m.stock_qty >= delta, `الكمية المطلوبة من "${m.name}" مو موجودة بالمخزون.`); m.stock_qty -= delta; }
+      if (!qty) { db.order_items = db.order_items.filter((x) => x !== l); audit(db, ctx, 'شيل صنف من الطلب', `طلب #${o.id} · ${l.item_name}`, ''); }
+      else { Object.assign(l, { qty, note, line_total: (l.unit_price - l.unit_discount) * qty }); audit(db, ctx, 'تعديل صنف بالطلب', `طلب #${o.id} · ${l.item_name}`, ''); }
+      return retotal(db, o, events);
+    },
+    add_menu_line(db, ctx, p, events) {
+      const o = editable(db, ctx, Number(p.p_order_id));
+      const qty = Number(p.p_qty || 1);
+      need(Number.isInteger(qty) && qty >= 1 && qty <= 50, 'الكمية بين 1 و 50.');
+      const m = db.menu_items.find((x) => x.id === Number(p.p_item_id));
+      need(m, 'الصنف مو موجود بالمنيو.');
+      need(!m.track_stock || m.stock_qty >= qty, `الكمية المطلوبة من "${m.name}" مو موجودة بالمخزون.`);
+      const custom = p.p_unit_price == null ? null : Number(p.p_unit_price);
+      need(custom == null || (Number.isInteger(custom) && custom >= 0 && custom <= 1e8), 'السعر غير صالح.');
+      const cat = db.categories.find((c) => c.id === m.category_id);
+      db.order_items.push({ id: ++db.seq.order_items, order_id: o.id, item_id: m.id, item_name: m.name, category_name: cat?.name || '', unit_price: custom ?? m.price, unit_discount: 0, qty, note: (p.p_note || '').trim() || null, line_total: (custom ?? m.price) * qty });
+      if (m.track_stock) m.stock_qty -= qty;
+      audit(db, ctx, 'إضافة صنف للطلب', `طلب #${o.id} · ${m.name}`, `${qty} × ${custom ?? m.price}`);
+      return retotal(db, o, events);
+    },
     move_table(db, ctx, p, events) {
       requireTill(ctx);
       const from = Number(p.p_from), to = Number(p.p_to);
@@ -885,6 +947,20 @@
       const o = db.orders.find((x) => x.id === r.order_id);
       o.client_ref = p.p_ref;
       if (p.p_offline_at) { o.created_at = p.p_offline_at; o.offline_at = p.p_offline_at; r.created_at = p.p_offline_at; audit(db, ctx, 'طلب انسجّل بدون نت', `طلب #${o.id} (${o.total})`, ''); }
+      // سعر خاص من الكاشير (dd_0023)
+      const mine = db.order_items.filter((l) => l.order_id === o.id).sort((x, y) => x.id - y.id);
+      let changed = 0;
+      (p.p_items || []).forEach((it, i) => {
+        if (it.price == null || !mine[i]) return;
+        const price = Number(it.price);
+        need(Number.isInteger(price) && price >= 0 && price <= 1e8, 'السعر غير صالح.');
+        const l = mine[i];
+        if (price === l.unit_price - l.unit_discount) return;
+        audit(db, ctx, 'سعر خاص من الكاشير', `طلب #${o.id} · ${l.item_name}`, `${l.unit_price - l.unit_discount} ← ${price}`);
+        Object.assign(l, { unit_price: price, unit_discount: 0, line_total: price * l.qty });
+        changed += 1;
+      });
+      if (changed) { const t = retotal(db, o, events); return { ...r, ...t, order_id: o.id, lines: clone(mine) }; }
       return r;
     },
     pay_order(db, ctx, p, events) {
@@ -906,6 +982,28 @@
       events.push({ kind: 'pg', table: 'orders', event: 'UPDATE', new: clone(o) });
       audit(db, ctx, 'تحصيل طلب', `طلب #${o.id} (${o.total})`, p.p_method === 'cash' ? 'نقدي' : 'بطاقة');
       return { order_id: o.id, total: o.total, received: recv, change: recv - o.total, method: p.p_method };
+    },
+    pos_pay_offline(db, ctx, p, events) {
+      requireTill(ctx);
+      need(p.p_ref, 'رقم الدفعة من الجهاز ناقص.');
+      const dup = db.orders.find((o) => o.pay_ref === p.p_ref);
+      if (dup) return { order_id: dup.id, total: dup.total, received: dup.amount_received, change: dup.change_due, method: dup.payment_method, duplicate: true };
+      const o = p.p_order_id != null ? db.orders.find((x) => x.id === Number(p.p_order_id)) : db.orders.find((x) => x.client_ref === p.p_order_ref);
+      need(o, 'الطلب لسا ما ارتفع أو مو موجود.');
+      need(!o.merged_into, `الطلب انضم للطلب #${o.merged_into} — حصّله من هناك.`);
+      need(o.status !== 'cancelled', `الطلب #${o.id} انحذف قبل ما يرتفع التحصيل.`);
+      need(!o.paid_at, `الطلب #${o.id} مدفوع من قبل.`);
+      need(['cash', 'card'].includes(p.p_method), 'طريقة الدفع غير صالحة.');
+      const sid = currentShift(db);
+      need(sid, 'لا توجد وردية مفتوحة. افتح وردية لترتفع الدفعات الناطرة.');
+      let recv = p.p_method === 'cash' ? (p.p_received == null ? o.total : Number(p.p_received)) : o.total;
+      let short = 0;
+      if (recv < o.total) { short = o.total - recv; recv = o.total; }
+      const at = p.p_paid_at && Date.parse(p.p_paid_at) <= Date.now() ? p.p_paid_at : nowISO();
+      Object.assign(o, { paid_at: at, payment_method: p.p_method, amount_received: recv, change_due: recv - o.total, paid_by: ctx.uid, shift_id: sid, pay_ref: p.p_ref });
+      events.push({ kind: 'pg', table: 'orders', event: 'UPDATE', new: clone(o) });
+      audit(db, ctx, 'تحصيل بدون نت', `طلب #${o.id} (${o.total})`, p.p_method === 'cash' ? 'نقدي' : 'بطاقة');
+      return { order_id: o.id, total: o.total, received: recv, change: recv - o.total, method: p.p_method, short };
     },
     set_order_status(db, ctx, p, events) {
       need(isStaff(ctx.role), 'غير مصرّح. سجّل الدخول بحساب موظف فعّال.', '42501');

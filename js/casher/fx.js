@@ -1,7 +1,7 @@
 // سعر الصرف والأسعار بالدولار (صاحب المحل فقط). الزبون والكاشير بيشوفوا الليرة بس.
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, confirmDialog } from '../common.js?v=135';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=135';
-import { search as fuzzy } from '../search.js?v=135';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, confirmDialog } from '../common.js?v=139';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=139';
+import { search as fuzzy } from '../search.js?v=139';
 
 /** نفس حساب السيرفر: لأقرب ٥ لفوق (السيرفر هو المعتمد) */
 export const sypPrice = (usd, rate) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;

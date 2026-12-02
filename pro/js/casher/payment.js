@@ -1,7 +1,9 @@
 // نافذة التحصيل (مشتركة: الطلبات، نقطة البيع، الرئيسية)
 import { sb, html, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js';
 import { orderPlace } from '../orders-feed.js';
-import { printInvoice } from './receipt.js';
+import { printInvoice, receiptTpl } from './receipt.js';
+import { printThermal } from './thermal.js';
+import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js';
 
 /** فئات تقريب سريعة للمبلغ المستلم */
 function quickAmounts(total) {
@@ -72,10 +74,24 @@ export function openPayment(order, ctx) {
         err.textContent = 'المبلغ المستلم أقل من الإجمالي.'; return;
       }
       await withBusy(ok, async () => {
-        const { data, error } = await sb.rpc('pay_order', { p_order_id: order.id, p_method: method, p_received: received });
-        if (error) { err.textContent = errMsg(error); return; }
+        const local = typeof order.id !== 'number';   // طلب محفوظ على الجهاز ولسا ما ارتفع
+        if (isPaidLocally(local ? order.ref : order.id)) { err.textContent = 'هالطلب محصّل على هالجهاز وناطر يرتفع.'; return; }
+        let data = null, error = null;
+        if (!local && !isOffline()) {
+          ({ data, error } = await sb.rpc('pay_order', { p_order_id: order.id, p_method: method, p_received: received }));
+          if (error && isNetworkError(error)) { markDown(true); error = null; data = null; }
+          else if (error) { err.textContent = errMsg(error); return; }
+        }
+        if (!data) {   // بدون نت: الدفعة بتنحفظ على الجهاز وبترتفع لحالها
+          const recv = method === 'cash' ? received : Number(order.total);
+          try {
+            enqueuePay({ ref: crypto.randomUUID(), order_id: local ? null : order.id, order_ref: local ? order.ref : null, no: String(order.id),
+              method, received: method === 'cash' ? received : null, total: Number(order.total), at: new Date().toISOString() });
+          } catch { err.textContent = 'ما قدرنا نحفظ الدفعة على هالجهاز. سجّلها على ورقة.'; return; }
+          data = { order_id: order.id, total: Number(order.total), received: recv, change: recv - Number(order.total), method, offline: true };
+        }
         done = true;
-        ctx.feed?.patch(order.id, { paid_at: new Date().toISOString(), payment_method: method, amount_received: data.received, change_due: data.change });
+        if (typeof order.id === 'number') ctx.feed?.patch(order.id, { paid_at: new Date().toISOString(), payment_method: method, amount_received: data.received, change_due: data.change });
         ctx.refreshShift?.();
         setHTML_done(m, order, data, ctx);
         printPaid(order, data, ctx);   // الطبعة التانية: فاتورة الزبون وقت التحصيل
@@ -89,8 +105,11 @@ export function openPayment(order, ctx) {
 }
 
 const printPaid = (order, data, ctx) => {
-  const full = ctx.feed?.get(order.id) || order;
-  return printInvoice({ ...full, payment_method: data.method, amount_received: data.received, change_due: data.change }, ctx);
+  const full = (typeof order.id === 'number' && ctx.feed?.get(order.id)) || order;
+  const paid = { ...full, payment_method: data.method, amount_received: data.received, change_due: data.change };
+  // بدون نت: منطبع من الجهاز، وتسجيل «انطبعت» بيصير وقت ترتفع الدفعة
+  if (data.offline) return printThermal(receiptTpl(paid, ctx.settings));
+  return printInvoice(paid, ctx);
 };
 
 function setHTML_done(m, order, data, ctx) {
@@ -101,6 +120,7 @@ function setHTML_done(m, order, data, ctx) {
   box.innerHTML = html`
     <div style="font-size:46px">✅</div>
     <h3 style="margin:6px 0">تم الدفع</h3>
+    ${data.offline ? html`<p class="badge badge-warn" style="margin-bottom:6px">💾 محفوظ على الجهاز، وبيرتفع لما يرجع النت</p>` : ''}
     <p class="muted">${data.method === 'cash' ? 'كاش' : 'بطاقة'} · ${money(data.total)}</p>
     ${data.method === 'cash' && data.change > 0 ? html`<div class="pay-change num">أعطِ الزبون الباقي: ${money(data.change)}</div>` : ''}
     <div class="row" style="justify-content:center;margin-top:12px">

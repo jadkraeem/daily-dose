@@ -32,6 +32,7 @@ export function mount(el, ctx) {
       <div class="row">
         <input class="input" type="search" data-search placeholder="ابحث عن صنف…" aria-label="بحث عن صنف" style="width:200px">
         <select class="input" data-filter aria-label="القسم" style="width:auto"></select>
+        <button class="btn hidden" data-cat-status type="button">حالة القسم كامل ▾</button>
       </div></div>
     <div data-list>${loadingTpl()}</div>`);
 
@@ -68,6 +69,7 @@ export function mount(el, ctx) {
   }
 
   function render() {
+    $('[data-cat-status]', el).classList.toggle('hidden', filterCat === 'all');
     const inCat = items.filter((it) => filterCat === 'all' || it.category_id === Number(filterCat));
     const shown = fuzzy(inCat, search, (it) => [it.name, it.name_en]);
     setHTML(list, shown.length ? html`<div class="cards">${shown.map((it) => html`
@@ -90,12 +92,28 @@ export function mount(el, ctx) {
     return html`<span class="badge badge-ok">متوفر</span>`;
   }
 
+  const stateOf = (it) => (it.hidden ? 'hidden' : it.available ? 'on' : !it.off_label ? 'out' : it.off_label === 'قريبًا' ? 'soon' : 'custom');
+  const STATE_NAMES = { on: 'متوفر', out: 'نفد', soon: 'قريبًا', custom: 'حالة خاصة', hidden: 'مخفي' };
+
+  /** حالة القسم كامل: نفس خيارات الصنف، وبتنطبق على كل أصناف القسم */
+  function catStatusModal(c) {
+    const list = items.filter((x) => x.category_id === c.id);
+    if (!list.length) { toast('القسم ما فيه أصناف.', 'error'); return; }
+    statusModal(list[0], { cat: c, list });
+  }
+
   /** حالة الصنف: متوفر، نفد، قريبًا، حالة بتكتبها إنت، أو مخفي عن الزبون */
-  function statusModal(it) {
-    const cur = it.hidden ? 'hidden' : it.available ? 'on' : !it.off_label ? 'out' : it.off_label === 'قريبًا' ? 'soon' : 'custom';
+  function statusModal(it, group = null) {
+    const states = group ? group.list.map(stateOf) : [stateOf(it)];
+    const labels = new Set(group ? group.list.map((x) => x.off_label || '') : [it.off_label || '']);
+    const same = states.every((x) => x === states[0]) && (states[0] !== 'custom' || labels.size === 1);
+    const cur = same ? states[0] : null;
+    const counts = Object.entries(states.reduce((a, x) => ({ ...a, [x]: (a[x] || 0) + 1 }), {}));
     const opt = (v, label, hint) => html`<label class="check status-opt"><input type="radio" name="st" value="${v}" ${cur === v ? html`checked` : ''}>
       <span><b>${label}</b><small class="muted">${hint}</small></span></label>`;
-    const m = openModal(`حالة «${it.name}»`, html`<form novalidate>
+    const m = openModal(group ? `حالة قسم «${group.cat.name}»` : `حالة «${it.name}»`, html`<form novalidate>
+      ${group ? html`<p class="cat-status-note"><span>بتنطبق على <b class="num">${group.list.length}</b> صنف بالقسم.</span>
+        <span class="muted">هلق: ${counts.map(([k, n]) => `${STATE_NAMES[k]} ${n}`).join(' · ')}</span></p>` : ''}
       ${opt('on', '✅ متوفر', 'بينطلب عادي')}
       ${opt('out', '⛔ نفد', 'بيظهر بالمنيو ومكتوب عليه «نفد»')}
       ${opt('soon', '⏳ قريبًا', 'بيظهر بالمنيو ومكتوب عليه «قريبًا»')}
@@ -109,13 +127,16 @@ export function mount(el, ctx) {
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const st = formData(f).st;
+      if (!st) { $('.form-error', f).textContent = 'اختر الحالة.'; return; }
       const label = String(f.label.value || '').trim();
       if (st === 'custom' && !label) { $('.form-error', f).textContent = 'اكتب الحالة.'; return; }
       const row = { available: st === 'on', hidden: st === 'hidden', off_label: st === 'soon' ? 'قريبًا' : st === 'custom' ? label : null };
       await withBusy(f.querySelector('[type=submit]'), async () => {
-        const { error } = await sb.from('menu_items').update(row).eq('id', it.id);
+        const q = sb.from('menu_items').update(row);
+        const { error } = group ? await q.eq('category_id', group.cat.id) : await q.eq('id', it.id);
         if (error) { $('.form-error', f).textContent = error.code === 'PGRST204' ? 'القاعدة بدها ملف التحديث dd_0020.' : errMsg(error); return; }
-        m.close(); toast(`«${it.name}»: ${st === 'on' ? 'متوفر' : st === 'hidden' ? 'مخفي' : row.off_label || 'نفد'}`, 'success'); load();
+        const what = st === 'on' ? 'متوفر' : st === 'hidden' ? 'مخفي' : row.off_label || 'نفد';
+        m.close(); toast(group ? `قسم «${group.cat.name}» كلّه: ${what}` : `«${it.name}»: ${what}`, 'success'); load();
       });
     });
   }
@@ -192,6 +213,7 @@ export function mount(el, ctx) {
       <div>${cats.map((c) => html`<form class="row cat-row" data-cat="${c.id}">
         <input class="input" name="name" maxlength="60" value="${c.name}" aria-label="اسم القسم" style="flex:1;min-width:160px">
         <button class="btn btn-sm" type="submit">حفظ</button>
+        <button class="btn btn-sm btn-soft" type="button" data-catstate>الحالة ▾</button>
         <button class="btn btn-sm btn-red" type="button" data-catdel>حذف</button></form>`)}</div>
       <form class="row cat-row" data-cat="new"><input class="input" name="name" maxlength="60" placeholder="قسم جديد" aria-label="قسم جديد" style="flex:1;min-width:160px">
         <button class="btn btn-sm btn-gold" type="submit">+ إضافة</button></form>
@@ -209,6 +231,8 @@ export function mount(el, ctx) {
       m.close(); toast('انحفظ القسم', 'success'); load();
     });
     m.body.addEventListener('click', async (e) => {
+      const cs = e.target.closest('[data-catstate]');
+      if (cs) { const c = cats.find((x) => x.id === Number(cs.closest('[data-cat]').dataset.cat)); m.close(); catStatusModal(c); return; }
       const b = e.target.closest('[data-catdel]');
       if (!b) return;
       const c = cats.find((x) => x.id === Number(b.closest('[data-cat]').dataset.cat));
@@ -224,6 +248,7 @@ export function mount(el, ctx) {
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-cancel]')) return reset();
     if (e.target.closest('[data-cats]')) return catsModal();
+    if (e.target.closest('[data-cat-status]')) return catStatusModal(cats.find((c) => c.id === Number(filterCat)));
     const card = e.target.closest('[data-item]');
     if (!card) return;
     const it = items.find((x) => x.id === Number(card.dataset.item));
@@ -238,6 +263,7 @@ export function mount(el, ctx) {
     }
   });
   el.addEventListener('change', (e) => { if (e.target.matches('[data-filter]')) { filterCat = e.target.value; render(); } });
+  // زر «حالة القسم كامل» بيظهر لما تختار قسم
   el.addEventListener('input', (e) => { if (e.target.matches('[data-search]')) { search = e.target.value.trim(); render(); } });
   const live = () => { load(); };
   ctx.menuListeners?.add(live);

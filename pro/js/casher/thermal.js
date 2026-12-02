@@ -32,6 +32,14 @@ const css = (body, k) => {
   .item b { font-size: ${px(15)}; }
   .note { font-size: ${px(13)}; padding-inline-start: 4mm; }
   .total { font-size: ${px(19)}; font-weight: bold; }
+  .items { width: 100%; border-collapse: collapse; }
+  .items th { font-size: ${px(12)}; font-weight: bold; border-bottom: 1px solid #000; padding: .4mm .8mm; text-align: center; }
+  .items th:first-child, .items td:first-child { text-align: start; padding-inline-start: 0; }
+  .items td { padding: .8mm .8mm; vertical-align: top; border-bottom: 1px dotted #000; }
+  .items td.n { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .items td.n:last-child { font-weight: bold; padding-inline-end: 0; }
+  .items tr:last-child td { border-bottom: 0; }
+  .items .note { padding-inline-start: 0; }
   .ticket { line-height: 1.35; }
   .ticket hr { margin: 1mm 0; }
   .ticket .item { font-size: ${px(17)}; font-weight: bold; padding: .4mm 0; }

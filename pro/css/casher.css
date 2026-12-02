@@ -295,7 +295,14 @@ fieldset.duties.hidden { display: none; }
 .status-opt { align-items: flex-start; margin-bottom: 10px; }
 .status-opt span { display: flex; flex-direction: column; }
 .status-opt small { font-size: 12px; }
-.edit-line { display: grid; grid-template-columns: 1fr 110px auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.edit-line { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.edit-line .el-head { display: flex; justify-content: space-between; gap: 8px; }
+.edit-line .el-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.edit-line .el-qty { display: flex; align-items: center; gap: 4px; }
+.edit-line .el-qty .input { width: 56px; text-align: center; padding-inline: 4px; }
+.edit-line .el-price { display: flex; align-items: center; gap: 6px; font-size: 12px; flex: 1; min-width: 150px; }
+.edit-line .el-price .input { width: 100%; max-width: 120px; }
+.edit-line .el-note { min-height: 32px !important; font-size: 13px; }
 .edit-line .input { min-height: 36px; }
 .items-pick { max-height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 10px; margin-bottom: 10px; }
 .items-pick .check { margin: 4px 0; }
@@ -307,3 +314,45 @@ fieldset.duties.hidden { display: none; }
 .more-menu { display: grid; gap: 10px; }
 .more-menu .btn { min-height: 48px; justify-content: flex-start; }
 .sort-select { width: auto; min-height: 34px; padding-block: 0; font-size: 13px; }
+
+/* سعر الواحدة بسطر نقطة البيع: كبسة لتغييره */
+.line-price { background: none; border: 0; padding: 2px 0; margin-inline-end: 8px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
+.line-price:hover { color: var(--text); }
+.line-price.custom { color: var(--gold); font-weight: 800; }
+.price-edit { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.price-edit .input { width: 110px; min-height: 32px; margin: 0 !important; }
+
+/* اقتراحات الأصناف بنافذة «إضافة للطلب» */
+.suggest-field { position: relative; }
+.suggest { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow); overflow: hidden; }
+.suggest button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.suggest button:last-child { border-bottom: 0; }
+.suggest button:hover, .suggest button:focus-visible { background: color-mix(in srgb, var(--gold) 12%, transparent); outline: none; }
+.picked-info { font-size: 13px; margin: -4px 0 8px; }
+
+/* نموذج عرض الخصم: مفتاح الإعلان واختيار الأصناف */
+.switch-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-2); cursor: pointer; }
+.switch-row input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--gold); }
+.switch-row span { display: grid; gap: 2px; }
+.seg-wide { display: flex; width: 100%; }
+.seg-wide button { flex: 1; }
+.items-pick { max-height: 300px; }
+.pick-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 12px; padding: 4px 0 6px; border-bottom: 1px dashed var(--line); }
+.pick-group:last-child { border-bottom: 0; }
+.pick-group .check:not(.pick-head) { padding-inline-start: 22px; }
+.pick-head { grid-column: 1 / -1; position: sticky; top: -6px; z-index: 1; background: var(--card); padding-block: 4px; }
+
+/* حالة القسم كامل */
+.cat-status-note { margin-bottom: 10px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--bg-2); border: 1px solid var(--line); display: grid; gap: 2px; }
+.cat-status-note .muted { font-size: 12px; }
+
+/* تقرير الأصناف */
+.items-report tr.zero td { opacity: .6; }
+.items-report .share { display: flex; align-items: center; gap: 6px; min-width: 110px; }
+.items-report .share i { display: block; block-size: 6px; border-radius: var(--pill); background: var(--gold); min-inline-size: 2px; }
+.items-report .up { color: var(--ok); }
+.items-report .down { color: var(--danger); }
+
+/* طباعة مباشرة */
+.kiosk-steps { padding-inline-start: 20px; display: grid; gap: 8px; line-height: 1.7; }
+.kiosk-steps .btn { margin-inline-start: 6px; }

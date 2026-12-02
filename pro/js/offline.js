@@ -54,6 +54,22 @@ export function enqueue(entry) {
   return saved;
 }
 
+/** تحصيل بدون نت: بينحفظ ورا الطلب تبعه بالطابور، وبيرتفع بعده */
+export function enqueuePay(entry) {
+  const saved = { ...entry, kind: 'pay', error: null };
+  write([...queue(), saved]);
+  return saved;
+}
+export const pendingPays = () => queue().filter((e) => e.kind === 'pay');
+export const isPaidLocally = (orderKey) => queue().some((e) => e.kind === 'pay' && (e.order_id === orderKey || e.order_ref === orderKey));
+
+/** شيل عملية فشلت من الطابور (بعد ما الكاشير يقرر) */
+export function dropEntry(ref) { write(queue().filter((e) => e.ref !== ref)); }
+
+const sendPay = (e) => withTimeout(sb.rpc('pos_pay_offline', {
+  p_ref: e.ref, p_order_id: e.order_id, p_order_ref: e.order_ref, p_method: e.method, p_received: e.received, p_paid_at: e.at,
+}));
+
 export const sendOrder = (e, offlineAt = null) => withTimeout(sb.rpc('pos_send_order', {
   p_ref: e.ref, p_type: e.type, p_table: e.table, p_items: e.items, p_offline_at: offlineAt,
 }));
@@ -73,7 +89,7 @@ export async function syncNow({ retryFailed = false } = {}) {
   const done = [];
   try {
     for (const entry of waiting) {
-      const { data, error } = await sendOrder(entry, entry.at);
+      const { data, error } = entry.kind === 'pay' ? await sendPay(entry) : await sendOrder(entry, entry.at);
       if (error && isNetworkError(error)) { down = true; break; }
       down = false;
       if (error?.code === 'PGRST202') { needsUpdate = true; break; }
@@ -126,11 +142,25 @@ export function quoteLocal({ items, offers, settings }, lines) {
       if (o.active === false || o.discount_type === 'none') return;
       if ((o.starts_at && Date.parse(o.starts_at) > now) || (o.ends_at && Date.parse(o.ends_at) <= now)) return;
       if (!(o.item_id === it.id || o.category_id === it.category_id || (o.item_ids || []).includes(it.id) || (o.item_id == null && o.category_id == null && o.item_ids == null))) return;
+      if ((o.except_ids || []).includes(it.id)) return;
       const d = o.discount_type === 'percent' ? Math.round(it.price * o.discount_value / 100) : Math.round(o.discount_value);
       off = Math.max(off, Math.min(it.price, d));
     });
+    if (l.price != null) return { item_name: it.name, qty: l.qty, note: l.note, unit_price: l.price, unit_discount: 0, line_total: l.price * l.qty };
     return { item_name: it.name, qty: l.qty, note: l.note, unit_price: it.price, unit_discount: off, line_total: (it.price - off) * l.qty };
   });
+  return totalsOf(out, settings);
+}
+
+/** حساب السيرفر + الأسعار الخاصة اللي حطّها الكاشير (السيرفر بيطبّقها وقت الإرسال) */
+export function repriceQuote(data, lines, settings) {
+  if (!lines.some((l) => l.price != null)) return data;
+  const out = (data.lines || []).map((x, i) => (lines[i]?.price != null
+    ? { ...x, unit_price: lines[i].price, unit_discount: 0, line_total: lines[i].price * x.qty } : x));
+  return totalsOf(out, { service_percent: data.service_percent ?? settings?.service_percent, tax_percent: data.tax_percent ?? settings?.tax_percent });
+}
+
+function totalsOf(out, settings) {
   const subtotal = out.reduce((a, l) => a + l.unit_price * l.qty, 0);
   const discount = out.reduce((a, l) => a + l.unit_discount * l.qty, 0);
   const net = subtotal - discount;

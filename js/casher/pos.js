@@ -1,14 +1,14 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=135';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=135';
-import { kitchenTpl, printKitchen } from './receipt.js?v=135';
-import { search as fuzzy } from '../search.js?v=135';
-import { printThermal } from './thermal.js?v=135';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, syncNow } from '../offline.js?v=135';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=139';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=139';
+import { kitchenTpl, printKitchen } from './receipt.js?v=139';
+import { search as fuzzy } from '../search.js?v=139';
+import { printThermal } from './thermal.js?v=139';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=139';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=135';
+import { openPayment } from './payment.js?v=139';
 
 const MAX_NOTE = 200;
 
@@ -21,7 +21,8 @@ export function mount(el, ctx) {
   let search = '';
   let type = 'takeaway';
   let tableNo = '';
-  let lines = [];          // [{key, item_id, qty, note}]
+  let lines = [];          // [{key, item_id, qty, note, price}] — price: سعر خاص للواحدة (null = سعر المنيو)
+  let editingPrice = null; // مفتاح السطر اللي عم يتعدّل سعره
   let quoteSeq = 0;
   let offers = [];
 
@@ -38,7 +39,7 @@ export function mount(el, ctx) {
         sb.from('categories').select('id, name').eq('active', true).order('sort').order('id'),
         sb.from('menu_items').select('id, category_id, name, name_en, price, sold_out, sort, off_label, hidden').order('sort').order('id'),
         sb.from('cafe_tables').select('number, label').eq('active', true).order('number'),
-        sb.from('offers').select('id, discount_type, discount_value, item_id, item_ids, category_id, starts_at, ends_at, active'),
+        sb.from('offers').select('id, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at, active'),
       ].map((q) => withTimeout(q)));
       const err = c.error || i.error || t.error || o.error;
       if (!err) { saved = { cats: c.data, items: i.data, tables: t.data, offers: o.data }; remember('pos', saved); markDown(false); }
@@ -50,7 +51,7 @@ export function mount(el, ctx) {
     // تحديث لحظي (سعر أو صنف): الطلب اللي عم يتسجّل بيضل متل ما هو
     lines = lines.filter((l) => itemById(l.item_id));
     renderCats(); renderTiles();
-    if (el.contains(document.activeElement) && document.activeElement.matches('[data-note]')) refreshQuote(); else renderTicket();
+    if (el.contains(document.activeElement) && document.activeElement.matches('[data-note], [data-price-form] input')) refreshQuote(); else renderTicket();
   }
 
   function renderShell() {
@@ -97,8 +98,7 @@ export function mount(el, ctx) {
     if (!send) return;
     const off = isOffline();
     send.textContent = off ? '💾 حفظ وطباعة' : 'إرسال للمطبخ';
-    send.classList.toggle('btn-gold', off);
-    pay.classList.toggle('hidden', off);
+    pay.textContent = off ? '💵 حفظ وتحصيل' : '💵 إرسال وتحصيل';
     if (off !== wasOffline) { wasOffline = off; if (lines.length) refreshQuote(); }
   }
 
@@ -134,7 +134,14 @@ export function mount(el, ctx) {
       const it = itemById(l.item_id);
       return html`<div class="cart-line" data-key="${l.key}" style="padding:8px 0;border-bottom:1px dashed var(--line)">
         <div class="row" style="justify-content:space-between">
-          <b style="font-size:14px">${it?.name ?? 'صنف'}</b>
+          <div><b style="font-size:14px">${it?.name ?? 'صنف'}</b>
+            ${editingPrice === l.key ? html`<form class="price-edit" data-price-form novalidate>
+                <input class="input num" name="price" type="number" min="0" max="100000000" step="1" inputmode="numeric" value="${l.price ?? it?.price ?? ''}" aria-label="سعر الواحدة">
+                <button class="btn btn-sm btn-gold" type="submit">تم</button></form>`
+              : html`<button class="line-price ${l.price != null ? 'custom' : ''}" data-edit-price type="button" title="غيّر سعر الواحدة">
+                <span class="num">${money(l.price ?? it?.price ?? 0)}</span> ✎</button>
+                ${l.price != null ? html`<button class="line-price" data-reset-price type="button" title="رجّع سعر المنيو">↺ سعر المنيو</button>` : ''}`}
+          </div>
           <div class="stepper" style="display:flex;align-items:center;gap:6px">
             <button class="btn btn-sm" data-dec type="button" aria-label="إنقاص">−</button>
             <span class="num" style="min-width:20px;text-align:center;font-weight:800">${l.qty}</span>
@@ -154,14 +161,14 @@ export function mount(el, ctx) {
     let data = null, error = null;
     if (!isOffline()) {
       box.style.opacity = '.5';
-      ({ data, error } = await withTimeout(sb.rpc('quote_order', { p_items: payload() }), 6000));
+      ({ data, error } = await withTimeout(sb.rpc('quote_order', { p_items: payload().map(({ price, ...x }) => x) }), 6000));
       if (seq !== quoteSeq || !box.isConnected) return;
     }
     if (error && isNetworkError(error)) { markDown(true); error = null; data = null; }
     box.style.opacity = '1';
     if (error) { setHTML(box, html`<p class="form-error">${errMsg(error)}</p>`); return; }
     if (!lines.length) return;
-    data ||= localQuote();
+    data = data ? repriceQuote(data, payload(), ctx.settings) : localQuote();
     setHTML(box, html`<div class="totals" style="border-top:1px dashed var(--line);padding-top:8px;font-size:14px">
       <div class="row" style="justify-content:space-between"><span>المجموع</span><span class="num">${money(data.subtotal)}</span></div>
       ${data.discount ? html`<div class="row" style="justify-content:space-between"><span>الخصم</span><span class="num">− ${money(data.discount)}</span></div>` : ''}
@@ -171,7 +178,7 @@ export function mount(el, ctx) {
     </div>`);
   }
 
-  const payload = () => lines.map((l) => ({ item_id: l.item_id, qty: l.qty, note: l.note.trim() || null }));
+  const payload = () => lines.map((l) => ({ item_id: l.item_id, qty: l.qty, note: l.note.trim() || null, ...(l.price != null ? { price: l.price } : {}) }));
   const localQuote = () => quoteLocal({ items, offers, settings: ctx.settings }, payload());
 
   /** النت مقطوع: الطلب بينحفظ على الجهاز، بتنطبع ورقة المطبخ، وبيترفع لحاله بعدين */
@@ -181,20 +188,21 @@ export function mount(el, ctx) {
     let saved;
     try {
       saved = enqueue({ ref, type, table, items: payload(), at: new Date().toISOString(), total: q.total, names: q.lines.map((l) => `${l.qty}× ${l.item_name}`) });
-    } catch { err.textContent = 'ما قدرنا نحفظ الطلب على هالجهاز. سجّله على ورقة.'; return; }
-    const order = { id: saved.no, order_type: type, table_number: table, created_at: saved.at, order_items: q.lines, ...q };
+    } catch { err.textContent = 'ما قدرنا نحفظ الطلب على هالجهاز. سجّله على ورقة.'; return null; }
+    const order = { id: saved.no, ref, order_type: type, table_number: table, created_at: saved.at, order_items: q.lines, ...q };
     lines = []; tableNo = '';
     renderTiles(); renderTicket(); paintNet();
     toast(`انحفظ الطلب ${saved.no} على الجهاز، وبيترفع لما يرجع النت`, 'success', 6000);
     if (kitchenPaper()) printThermal(kitchenTpl(order));
+    return order;
   }
 
   function add(id) {
     const it = itemById(id);
     if (!it || it.sold_out) return;
     if (qtyOf(id) >= 50) { toast('الحد الأقصى 50 من الصنف الواحد.', 'error'); return; }
-    const l = lines.find((x) => x.item_id === id && !x.note);
-    if (l) l.qty += 1; else lines.push({ key: newKey(), item_id: id, qty: 1, note: '' });
+    const l = lines.find((x) => x.item_id === id && !x.note && x.price == null);
+    if (l) l.qty += 1; else lines.push({ key: newKey(), item_id: id, qty: 1, note: '', price: null });
     renderTiles(); renderTicket();
   }
 
@@ -203,22 +211,21 @@ export function mount(el, ctx) {
     err.textContent = '';
     if (!lines.length) { err.textContent = 'أضف صنفاً واحداً على الأقل.'; return; }
     if (type === 'table' && !tableNo) { err.textContent = 'اختر رقم الطاولة.'; return; }
-    if (andPay && isOffline()) { err.textContent = 'التحصيل بدون نت لسا ما بينسجّل بالنظام. اضغط «حفظ وطباعة».'; return; }
     if (andPay && !ctx.shift) { err.textContent = 'لا توجد وردية مفتوحة. افتح وردية أولاً، أو استخدم "إرسال للمطبخ" والتحصيل لاحقاً.'; return; }
     await withBusy(btn, async () => {
       const ref = crypto.randomUUID();
-      if (isOffline()) { saveOffline(ref, err); return; }
+      if (isOffline()) { const o = saveOffline(ref, err); if (o && andPay) await openPayment(o, ctx); return; }
       const entry = { ref, type, table: type === 'table' ? Number(tableNo) : null, items: payload() };
       let { data, error } = await sendOrder(entry);
       // القاعدة لسا بلا ملف التحديث: منرجع للطريقة القديمة
       if (error?.code === 'PGRST202') ({ data, error } = await sb.rpc('pos_create_order', { p_type: type, p_table: entry.table, p_items: entry.items }));
-      else if (error && isNetworkError(error)) { markDown(true); saveOffline(ref, err); return; }   // نفس الرقم: إذا كان واصل ما بيتكرر
+      else if (error && isNetworkError(error)) { markDown(true); const o = saveOffline(ref, err); if (o && andPay) await openPayment(o, ctx); return; }   // نفس الرقم: إذا كان واصل ما بيتكرر
       if (error) { err.textContent = errMsg(error); return; }
       syncNow();
       toast(`تم إرسال الطلب #${data.order_id} للمطبخ`, 'success');
       const order = { id: data.order_id, total: data.total, order_type: data.order_type, table_number: data.table_number,
         created_at: data.created_at, subtotal: data.subtotal, discount: data.discount, service: data.service, tax: data.tax,
-        order_items: data.lines.map((l) => ({ item_name: l.item_name, qty: l.qty, note: l.note, line_total: l.line_total })) };
+        order_items: data.lines.map((l) => ({ item_name: l.item_name, qty: l.qty, note: l.note, unit_price: l.unit_price, unit_discount: l.unit_discount, line_total: l.line_total })) };
       lines = []; tableNo = '';
       renderTiles(); renderTicket();
       // طلب الكاشير منعتبره انطبع للمطبخ، وإذا الطاولة إلها طلب مفتوح بينضم إله
@@ -235,11 +242,17 @@ export function mount(el, ctx) {
     if (c) { filter = c.dataset.cat; renderCats(); renderTiles(); return; }
     const t = e.target.closest('[data-type]');
     if (t) { type = t.dataset.type; renderTicket(); return; }
-    if (e.target.closest('[data-clear]')) { lines = []; renderTiles(); renderTicket(); return; }
+    if (e.target.closest('[data-clear]')) { lines = []; editingPrice = null; renderTiles(); renderTicket(); return; }
     const line = e.target.closest('[data-key]');
     if (line) {
       const l = lines.find((x) => x.key === line.dataset.key);
       if (!l) return;
+      if (e.target.closest('[data-edit-price]')) {
+        editingPrice = l.key; renderTicket();
+        const inp = $(`[data-key="${l.key}"] [data-price-form] input`, el); inp?.focus(); inp?.select();
+        return;
+      }
+      if (e.target.closest('[data-reset-price]')) { l.price = null; renderTicket(); return; }
       if (e.target.closest('[data-inc]')) { if (qtyOf(l.item_id) >= 50) return; l.qty += 1; }
       else if (e.target.closest('[data-dec]')) { l.qty -= 1; if (l.qty <= 0) lines = lines.filter((x) => x !== l); }
       else return;
@@ -250,6 +263,18 @@ export function mount(el, ctx) {
     if (sp) return send(sp, true);
     const s = e.target.closest('[data-send]');
     if (s) return send(s, false);
+  });
+  // حفظ السعر الخاص للسطر
+  el.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-price-form]');
+    if (!f) return;
+    e.preventDefault();
+    const l = lines.find((x) => x.key === f.closest('[data-key]').dataset.key);
+    const v = f.elements.price.value.trim();
+    const price = Number(v);
+    if (v === '' || !Number.isInteger(price) || price < 0 || price > 100000000) { toast('اكتب سعر صحيح.', 'error'); return; }
+    if (l) l.price = price === itemById(l.item_id)?.price ? null : price;
+    editingPrice = null; renderTicket();
   });
   el.addEventListener('input', (e) => {
     if (e.target.matches('[data-search]')) { search = e.target.value.trim(); renderTiles(); return; }

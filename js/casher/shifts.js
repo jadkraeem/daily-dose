@@ -1,7 +1,8 @@
 // الوردية والصندوق: فتح وردية، متابعة الصندوق، إغلاق بعدّ الكاش
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=135';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=135';
-import { printThermal } from './thermal.js?v=135';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=139';
+import { queue } from '../offline.js?v=139';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=139';
+import { printThermal } from './thermal.js?v=139';
 
 export function mount(el, ctx) {
   let history = [];
@@ -96,6 +97,8 @@ export function mount(el, ctx) {
         const d = formData(closeForm);
         const counted = intOr(d.counted);
         if (counted === null || counted < 0) { err.textContent = 'اكتب المبلغ المعدود.'; return; }
+        // تحصيل أو طلبات محفوظة على الجهاز ولسا ما ارتفعت: الصندوق ما بيطابق قبل ما يرتفعوا
+        if (queue().length) { err.textContent = `في ${queue().length} عملية محفوظة على هالجهاز ولسا ما ارتفعت. استنّى يرجع النت وترتفع (الشريط فوق)، وبعدين سكّر الوردية.`; return; }
         if (!(await confirmDialog(`إغلاق الوردية بمبلغ معدود ${money(counted)}؟`, { okLabel: 'إغلاق الوردية' }))) return;
         await withBusy(closeForm.querySelector('[type=submit]'), async () => {
           const { data, error } = await sb.rpc('close_shift', { p_counted_cash: counted, p_note: (d.note || '').trim() || null });

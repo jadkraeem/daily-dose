@@ -1,5 +1,6 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=135';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=139';
+import { ART, artFor, catCode, CAT_EN } from './item-art.js?v=139';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -43,38 +44,16 @@ function h(tag, attrs, kids) {
   (kids || []).forEach((c) => { if (c != null) el.append(c); });
   return el;
 }
-// أيقونات خطية (نصوص ثابتة منّا، مو من القاعدة)
-const ICONS = {
-  cup: '<path d="M14 24h30v12a14 14 0 0 1-14 14h-2a14 14 0 0 1-14-14z"/><path d="M44 28h4a6 6 0 0 1 0 12h-4"/><path d="M12 54h38"/><path d="M24 12c-2 3 2 5 0 8M31 12c-2 3 2 5 0 8"/>',
-  espresso: '<path d="M20 30h20v8a10 10 0 0 1-10 10 10 10 0 0 1-10-10z"/><path d="M40 33h3a4 4 0 0 1 0 8h-3"/><path d="M14 52h34"/><path d="M27 20c-1.5 2 1.5 4 0 6M33 20c-1.5 2 1.5 4 0 6"/>',
-  tea: '<path d="M16 26h26v10a13 13 0 0 1-26 0z"/><path d="M42 29h3a5 5 0 0 1 0 10h-3"/><path d="M29 26V14"/><rect x="25" y="9" width="8" height="6" rx="1"/>',
-  frappe: '<path d="M18 22h28l-3 34a3 3 0 0 1-3 3H24a3 3 0 0 1-3-3z"/><path d="M16 17h32v5H16z"/><path d="M36 17l4-11"/><path d="M21 30c6 3 16 3 22 0"/>',
-  juice: '<path d="M20 18h24l-4 40H24z"/><path d="M21 28h22"/><path d="M36 18l6-12"/><circle cx="46" cy="19" r="6"/><path d="M46 13v12M40 19h12"/>',
-  cake: '<path d="M10 50h44"/><path d="M14 50V36l36-10v24"/><path d="M14 36l36-10"/><path d="M14 43c8-3 20-6 36-10"/>',
-  pancake: '<path d="M12 46c0 3 9 6 20 6s20-3 20-6"/><path d="M12 46v-5c0-3 9-5 20-5s20 2 20 5v5"/><path d="M14 36c0-3 8-5 18-5s18 2 18 5"/><path d="M24 31c0-5 4-9 8-9s8 4 8 9"/>',
-  shisha: '<path d="M24 58h16"/><path d="M26 58c-6-4-6-14 6-16 12 2 12 12 6 16"/><path d="M32 42V22"/><path d="M25 22h14l-2-6H27z"/><path d="M30 11h4"/><path d="M32 32c10 0 17 5 18 14"/>',
-  plus: '<path d="M32 14v36M14 32h36"/>', minus: '<path d="M14 32h36"/>'
-};
-function icon(name, cls) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 64 64'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls); s.innerHTML = ICONS[name] || ICONS.cup; return s; }
-function iconFor(code, ar) {
-  if (code === 'shisha') return 'shisha';
-  if (code === 'dessert') return /بان كيك|وافل|كريب/.test(ar) ? 'pancake' : 'cake';
-  if (code === 'cold') return /فراب|شيك|ايس|آيس|أيس|سموذي/.test(ar) ? 'frappe' : 'juice';
-  if (/شاي|زهورات|بابونج|زنجبيل|كمون|ميلو/.test(ar)) return 'tea';
-  if (/اسبريسو|تركية|ميكاتو/.test(ar)) return 'espresso';
-  return 'cup';
-}
-
+function icon(name, cls) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 64 64'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls); s.innerHTML = ART[name] || ART.plate; return s; }
 // ---------- المنيو من القاعدة ----------
 let sections = [], items = {}, cart = [], offers = [];  // cart: [{id, name, price, qty, note}]
-const codeFor = (name) => /أراكيل|أركيلة|شيشة/.test(name) ? 'shisha' : /حلو/.test(name) ? 'dessert' : /بارد|عصائر/.test(name) ? 'cold' : 'hot';
-const EN = { hot: 'HOT DRINKS', cold: 'COLD DRINKS', dessert: 'DESSERTS', shisha: 'SHISHA' };
 // خصم العرض للعرض على الشاشة فقط: السعر الحقيقي بيتحسب على السيرفر
 function discountOf(m) {
   const now = Date.now(); let best = 0;
   offers.forEach((o) => {
     if (o.discount_type === 'none' || (o.starts_at && Date.parse(o.starts_at) > now) || (o.ends_at && Date.parse(o.ends_at) <= now)) return;
     if (!(o.item_id === m.id || o.category_id === m.category_id || (o.item_ids || []).includes(m.id) || (o.item_id == null && o.category_id == null && o.item_ids == null))) return;
+    if ((o.except_ids || []).includes(m.id)) return;   // صنف مستثنى من خصم القسم
     const d = o.discount_type === 'percent' ? Math.round(m.price * o.discount_value / 100) : Math.round(o.discount_value);
     best = Math.max(best, Math.min(m.price, d));
   });
@@ -86,7 +65,7 @@ async function loadMenu() {
   const [{ data: cats, error: e1 }, { data: prods, error: e2 }, { data: offs, error: e3 }] = await Promise.all([
     dbClient.from('categories').select('id, name, sort').order('sort').order('id'),
     dbClient.from('menu_items').select('id, category_id, name, name_en, price, sort, sold_out, off_label').order('sort').order('id'),
-    dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, item_ids, category_id, starts_at, ends_at').order('id')
+    dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at').order('id')
   ]);
   if (e1 || e2 || e3 || !prods) throw (e1 || e2 || e3 || new Error('no data'));
   offers = offs || [];
@@ -95,9 +74,9 @@ async function loadMenu() {
   menuSig = sig;
   items = {};
   sections = (cats || []).map((c) => {
-    const code = codeFor(c.name);
+    const code = catCode(c.name);
     return {
-      id: c.id, name: c.name, code, en: EN[code],
+      id: c.id, name: c.name, code, en: CAT_EN[code],
       items: prods.filter((p) => p.category_id === c.id).map((p) => {
         const off = discountOf(p);
         const it = { id: String(p.id), ar: p.name, en: p.name_en || '', price: p.price - off, was: off ? p.price : 0, ok: !p.sold_out, label: p.off_label || '' };
@@ -149,7 +128,7 @@ function card(it, n, code) {
   const price = fmt(it.price);
   return h('article', { class: 'item' + (it.ok ? '' : ' off') }, [
     h('div', { class: 'top' }, [h('span', { class: 'idx', text: String(n).padStart(3, '0') }), it.ok ? null : h('span', { class: 'tag', text: it.label || 'نفد حاليًا' })]),
-    icon(iconFor(code, it.ar), 'ic'),
+    icon(artFor(code, it.ar), 'ic'),
     h('h3', { text: it.ar }),
     h('p', { class: 'sub', text: it.en }),
     h('div', { class: 'foot' }, [
@@ -308,11 +287,12 @@ async function loadTapeStyle() {
 let tapeSig = '';
 async function loadTape() {
   const [{ data: promos, error: e1 }, { data: events, error: e2 }] = await Promise.all([
-    dbClient.from('offers').select('title').order('id', { ascending: false }),
+    dbClient.from('offers').select('title, show_ad').order('id', { ascending: false }),
     dbClient.from('events').select('title, description').order('id', { ascending: false })
   ]);
   if (e1 || e2) throw (e1 || e2);
-  const words = (promos || []).map((p) => p.title).concat((events || []).map((e) => e.title + (e.description ? ' · ' + e.description : ''))).filter(Boolean);
+  const words = (promos || []).filter((p) => p.show_ad !== false).map((p) => p.title)   // الخصم بلا إعلان ما بيطلع عالشريط
+   .concat((events || []).map((e) => e.title + (e.description ? ' · ' + e.description : ''))).filter(Boolean);
   const sig = JSON.stringify(words); if (sig === tapeSig) return; tapeSig = sig;   // بلا إعادة رسم إذا ما تغيّر شي
   renderTape(words.length ? words : TAPE_DEFAULT);
 }
