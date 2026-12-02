@@ -1,8 +1,8 @@
 // الموظفون والرواتب (صاحب المحل): بيانات الموظف، يوم القبض، السلف والمكافآت والخصومات
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js?v=134';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=134';
-import { askReason } from './reason.js?v=134';
-import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js?v=134';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js?v=135';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=135';
+import { askReason } from './reason.js?v=135';
+import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js?v=135';
 
 const KINDS = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
 // الوظيفة بتحدد تلقائيًا شو بيوصله (وبتقدر تغيّره بإيدك)
@@ -21,6 +21,8 @@ export function mount(el, ctx) {
   let accounts = [];
   let pinned = [];   // أرقام الموظفين اللي إلهم رمز دخول
   let month = todayYMD().slice(0, 7);
+  let period = 'all';   // فلتر: كل الموظفين أو يومي/أسبوعي/شهري
+  let sortBy = (() => { try { return localStorage.getItem('ddpro-emp-sort') || 'due'; } catch { return 'due'; } })();
 
   async function load() {
     const [e, p, a] = await Promise.all([
@@ -54,7 +56,16 @@ export function mount(el, ctx) {
   }
 
   function render() {
-    const shown = staff.filter((s) => !s.deleted_at);   // المحذوفين بيضل اسمهم بس بجدول الدفعات
+    const alive = staff.filter((s) => !s.deleted_at);   // المحذوفين بيضل اسمهم بس بجدول الدفعات
+    const accAll = new Map(alive.map((s) => [s.id, account(s)]));
+    const SORTS = {
+      due: (a, b) => dueDate(a, refDate()).localeCompare(dueDate(b, refDate())) || a.name.localeCompare(b.name, 'ar'),
+      name: (a, b) => a.name.localeCompare(b.name, 'ar'),
+      new: (a, b) => String(b.hired_at || b.created_at || '').localeCompare(String(a.hired_at || a.created_at || '')),
+    };
+    const shown = alive.filter((s) => period === 'all' || periodOf(s) === period).sort((a, b) => (b.active - a.active) || SORTS[sortBy](a, b));
+    const leftOf = (p) => alive.filter((s) => s.active && periodOf(s) === p).reduce((n, s) => n + Math.max(0, accAll.get(s.id).left), 0);
+    const countOf = (p) => alive.filter((s) => p === 'all' || periodOf(s) === p).length;
     const active = shown.filter((s) => s.active);
     const acc = new Map(staff.map((s) => [s.id, account(s)]));
     const total = active.reduce((a, s) => a + acc.get(s.id).due, 0);
@@ -70,10 +81,20 @@ export function mount(el, ctx) {
           <button class="btn btn-gold" data-add type="button">+ موظف</button>
         </div></div>
       <div class="kpis">
+        <div class="kpi ${leftOf('daily') ? 'warn' : 'ok'}"><small>يومي · الباقي اليوم</small><b>${money(leftOf('daily'))}</b></div>
+        <div class="kpi ${leftOf('weekly') ? 'warn' : 'ok'}"><small>أسبوعي · الباقي هالأسبوع</small><b>${money(leftOf('weekly'))}</b></div>
+        <div class="kpi ${leftOf('monthly') ? 'warn' : 'ok'}"><small>شهري · الباقي هالشهر</small><b>${money(leftOf('monthly'))}</b></div>
+      </div>
+      <div class="kpis">
         <div class="kpi"><small>المستحق للفترة الحالية</small><b>${money(total)}</b></div>
         <div class="kpi ok"><small>المدفوع بـ${monthName(month)} (مع السلف)</small><b>${money(paid)}</b></div>
         <div class="kpi ${left ? 'warn' : 'ok'}"><small>الباقي للدفع</small><b>${money(left)}</b></div>
         <div class="kpi ${soon.length ? 'danger' : ''}"><small>قبضهم خلال 3 أيام أو متأخر</small><b class="num">${soon.length}</b></div>
+      </div>
+      <div class="filters">
+        ${[['all', 'الكل'], ['daily', 'يومي'], ['weekly', 'أسبوعي'], ['monthly', 'شهري']].map(([k, l]) => html`<button class="btn btn-sm ${period === k ? 'on' : ''}" data-period="${k}" type="button">${l} <span class="num">(${countOf(k)})</span></button>`)}
+        <select class="input sort-select" data-emp-sort aria-label="الفرز">
+          ${[['due', 'حسب موعد القبض'], ['name', 'حسب الاسم (أ ← ي)'], ['new', 'الأحدث أولاً']].map(([k, l]) => html`<option value="${k}" ${sortBy === k ? html`selected` : ''}>↕ ${l}</option>`)}</select>
       </div>
       ${shown.length ? html`<div class="table-wrap"><table class="data">
         <thead><tr><th>الموظف</th><th>الدوام</th><th>الأجر</th><th>سلف</th><th>مكافآت / خصم</th><th>الباقي</th><th>موعد القبض</th><th></th></tr></thead>
@@ -91,7 +112,7 @@ export function mount(el, ctx) {
             ${s.active && (s.recv_waiter || s.recv_charcoal || ['مطبخ', 'باريستا'].includes(s.job)) ? html`<button class="btn btn-sm" data-pin type="button">🔢 رمز الدخول</button>` : ''}
             <button class="btn btn-sm" data-edit type="button">تعديل</button>
             <button class="btn btn-sm btn-danger" data-emp-del type="button">حذف</button></div></td></tr>`; })}
-        </tbody></table></div>` : emptyTpl('ما في موظفين بعد', 'أضف الموظف مع راتبه الشهري ويوم قبضه، والنظام بيذكّرك بالموعد.')}
+        </tbody></table></div>` : emptyTpl(alive.length ? 'ما في موظفين بهالنوع' : 'ما في موظفين بعد', 'أضف الموظف مع أجره وموعد قبضه (يومي، أسبوعي أو شهري)، والنظام بيذكّرك.')}
       <div class="section"><div class="page-head"><h3>دفعات ${monthName(month)}</h3>
           ${monthPays.length ? html`<button class="btn btn-sm" data-csv type="button">⬇ CSV</button>` : ''}</div>
         ${monthPays.length ? html`<div class="table-wrap"><table class="data">
@@ -329,10 +350,13 @@ export function mount(el, ctx) {
 
   el.addEventListener('change', (e) => {
     if (e.target.id === 'emp-month' && e.target.value) { month = e.target.value; render(); }
+    if (e.target.matches('[data-emp-sort]')) { sortBy = e.target.value; try { localStorage.setItem('ddpro-emp-sort', sortBy); } catch { /* تجاهل */ } render(); }
   });
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-add]')) return empForm();
+    const pf = e.target.closest('[data-period]');
+    if (pf) { period = pf.dataset.period; return render(); }
     if (e.target.closest('[data-csv]')) {
       return downloadCSV(`dailydose-salaries-${month}.csv`, [['التاريخ', 'الموظف', 'النوع', 'المبلغ', 'ملاحظة', 'ملغاة'],
         ...pays.filter((x) => x.month === month).map((p) => [fmtDateTime(p.paid_at), staff.find((s) => s.id === p.employee_id)?.name ?? '', KINDS[p.kind], Number(p.amount), p.note ?? '', p.voided_at ? p.void_reason : ''])]);

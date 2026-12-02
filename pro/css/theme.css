@@ -214,3 +214,6 @@ table.data tfoot td { font-weight: 700; background: var(--bg-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; }
 }
+
+/* التنبيهات المنبثقة ما بتغطّي على الأزرار تحتها */
+#toasts { pointer-events: none; }

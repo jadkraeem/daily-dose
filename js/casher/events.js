@@ -1,7 +1,7 @@
 // إدارة الفعاليات والأمسيات (بترتيب الكاشير المعتاد) — بتظهر داخل الشريط المائل بالمنيو
-import { sb, html, setHTML, $, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData } from '../common.js?v=134';
-import { errorTpl, emptyTpl, loadingTpl } from './util.js?v=134';
-import { mountTapePanel } from './tape-panel.js?v=134';
+import { sb, html, setHTML, $, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData } from '../common.js?v=135';
+import { errorTpl, emptyTpl, loadingTpl } from './util.js?v=135';
+import { mountTapePanel } from './tape-panel.js?v=135';
 
 const dayOf = (ts) => (ts ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Damascus' }).format(new Date(ts)) : '');
 const fields = (ev) => html`

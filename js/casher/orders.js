@@ -1,15 +1,15 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=134';
+import { DB_SCHEMA } from '../config.js?v=135';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=134';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=134';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=134';
-import { printInvoice, kitchenTpl, printKitchen } from './receipt.js?v=134';
-import { printThermal } from './thermal.js?v=134';
-import { askReason } from './reason.js?v=134';
-import { openPayment } from './payment.js?v=134';
+} from '../common.js?v=135';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=135';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=135';
+import { printInvoice, kitchenTpl, printKitchen } from './receipt.js?v=135';
+import { printThermal } from './thermal.js?v=135';
+import { askReason } from './reason.js?v=135';
+import { openPayment } from './payment.js?v=135';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -17,9 +17,9 @@ const NEXT = {
   ready: [{ to: 'served', label: 'تم التسليم', cls: 'btn-gold' }],
   served: [],
 };
-const FILTERS = [
-  ['all', 'الكل'], ['new', 'جديد'], ['preparing', 'قيد التحضير'], ['ready', 'جاهز'], ['unpaid', 'غير مدفوع'],
-];
+const FILTERS = [['all', 'الكل'], ['table', 'طاولات'], ['takeaway', 'سفري']];
+const SORTS = { old: 'الأقدم أولاً', new: 'الأحدث أولاً', place: 'حسب الطاولة' };
+const SORT_KEY = 'ddpro-orders-sort';
 
 export const payBadge = (o) => (o.paid_at
   ? html`<span class="badge badge-paid">مدفوع ${o.payment_method === 'card' ? '💳' : '💵'}</span>`
@@ -28,6 +28,7 @@ export const payBadge = (o) => (o.paid_at
 export function mount(el, ctx) {
   let mode = 'active';
   let filter = 'all';
+  let sort = (() => { try { return localStorage.getItem(SORT_KEY) || 'old'; } catch { return 'old'; } })();
   let histDate = todayYMD();
   let histOrders = [];
   let requests = [];   // طلبات الإلغاء المنتظرة
@@ -82,6 +83,7 @@ export function mount(el, ctx) {
       <div class="order-body">
         <div class="row" style="justify-content:space-between;margin-bottom:4px">
           <span class="muted num" style="font-size:12px">#${o.id} · ${fmtTime(o.created_at)}</span>${payBadge(o)}</div>
+        ${!ctx.isManager && requests.some((r) => r.order_id === o.id) ? html`<div style="margin-bottom:4px"><span class="badge badge-warn">🕒 الحذف ناطر موافقة صاحب المحل</span></div>` : ''}
         ${o.customer_phone ? html`<div style="font-size:13px;margin-bottom:4px">📞 <a href="tel:${o.customer_phone}" dir="ltr" class="num">${o.customer_phone}</a></div>` : ''}
         ${(o.order_items || []).map((l) => html`<div class="order-line"><span class="q num">${l.qty}×</span>${l.item_name}
           ${l.note ? html`<span class="note">✎ ${l.note}</span>` : ''}</div>`)}
@@ -89,26 +91,48 @@ export function mount(el, ctx) {
           <span>الإجمالي</span><span class="num" style="color:var(--gold)">${money(o.total)}</span></div>
       </div>
       <div class="order-foot">
-        ${!o.paid_at ? html`<button class="btn btn-sm btn-ok" data-pay type="button">💵 تحصيل</button>` : ''}
-        ${!o.paid_at ? html`<button class="btn btn-sm btn-soft" data-edit-order type="button">✏️ تعديل</button>` : ''}
-        <button class="btn btn-sm ${o.ticket_at ? 'btn-ghost' : 'btn-gold'}" data-ticket type="button" title="ورقة المطبخ">🎫 ${o.ticket_at ? 'مطبخ' : 'اطبع للمطبخ'}</button>
-        <button class="btn btn-sm btn-ghost" data-print type="button" title="طباعة الفاتورة">🖨</button>
-        ${o.order_type === 'table' ? html`<button class="btn btn-sm btn-ghost" data-move type="button" title="نقل الزبون لطاولة تانية">🔀 نقل طاولة</button>` : ''}
-        ${removeTpl(o)}
+        ${!o.paid_at ? html`<button class="btn btn-ok" data-pay type="button">💵 تحصيل</button>` : ''}
+        <button class="btn ${o.ticket_at ? '' : 'btn-gold'}" data-ticket type="button">🎫 ${o.ticket_at ? 'مطبخ' : 'اطبع للمطبخ'}</button>
+        <button class="btn btn-ghost" data-more type="button" aria-label="خيارات أكتر">⋯</button>
       </div>
     </article>`;
   }
 
+  /** خيارات الطلب الأقل استعمالاً بنافذة وحدة */
+  function moreMenu(o) {
+    const pending = !ctx.isManager && requests.some((r) => r.order_id === o.id);
+    const m = openModal(`طلب #${o.id} · ${orderPlace(o)}`, html`<div class="more-menu">
+      ${!o.paid_at ? html`<button class="btn" data-act="edit" type="button">✏️ تعديل السعر أو إضافة بند</button>` : ''}
+      ${o.order_type === 'table' && !o.paid_at ? html`<button class="btn" data-act="move" type="button">🔀 نقل لطاولة تانية</button>` : ''}
+      <button class="btn" data-act="print" type="button">🖨 طباعة الفاتورة</button>
+      ${pending ? html`<p class="muted">🕒 الحذف ناطر موافقة صاحب المحل</p>` : html`<button class="btn btn-danger" data-act="remove" type="button">🗑 حذف الطلب</button>`}
+    </div>`);
+    m.body.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      m.close();
+      if (b.dataset.act === 'edit') editOrder(o);
+      if (b.dataset.act === 'move') await moveTable(o);
+      if (b.dataset.act === 'print') await printInvoice(o, ctx);
+      if (b.dataset.act === 'remove') await removeOrder(o, null);
+    });
+  }
+
   function renderActive() {
     if (mode !== 'active') return;
-    const order = { new: 0, preparing: 1, ready: 2, served: 3 };
-    const all = [...ctx.orders].sort((a, b) => order[a.status] - order[b.status] || new Date(a.created_at) - new Date(b.created_at));
-    const list = all.filter((o) => filter === 'all' || (filter === 'unpaid' ? !o.paid_at : o.status === filter));
-    const count = (f) => all.filter((o) => (f === 'all' ? true : f === 'unpaid' ? !o.paid_at : o.status === f)).length;
+    const by = {
+      old: (a, b) => new Date(a.created_at) - new Date(b.created_at),
+      new: (a, b) => new Date(b.created_at) - new Date(a.created_at),
+      place: (a, b) => (a.order_type === b.order_type ? 0 : a.order_type === 'table' ? -1 : 1) || (a.table_number || 0) - (b.table_number || 0) || new Date(a.created_at) - new Date(b.created_at),
+    };
+    const all = [...ctx.orders].sort(by[sort] || by.old);
+    const list = all.filter((o) => filter === 'all' || o.order_type === filter);
+    const count = (f) => all.filter((o) => f === 'all' || o.order_type === f).length;
     const unpaidTotal = all.filter((o) => !o.paid_at).reduce((s, o) => s + Number(o.total), 0);
     setHTML(body, html`
       <div class="filters">
         ${FILTERS.map(([k, l]) => html`<button class="btn btn-sm ${filter === k ? 'on' : ''}" data-filter="${k}" type="button">${l} <span class="num">(${count(k)})</span></button>`)}
+        <select class="input sort-select" data-sort aria-label="الفرز">${Object.entries(SORTS).map(([k, v]) => html`<option value="${k}" ${sort === k ? html`selected` : ''}>↕ ${v}</option>`)}</select>
         ${unpaidTotal ? html`<span class="badge badge-unpaid" style="margin-inline-start:auto">غير محصّل: ${money(unpaidTotal)}</span>` : ''}
       </div>
       ${list.length ? html`<div class="orders-grid">${list.map(cardTpl)}</div>`
@@ -157,6 +181,35 @@ export function mount(el, ctx) {
             <button class="btn btn-sm btn-ghost" data-print type="button">🖨</button>
             ${removeTpl(o)}</div></td></tr>`)}
         </tbody></table></div>`);
+  }
+
+  /** حذف الطلب: مباشر للكاشير خلال ربع ساعة، وغير هيك بموافقة صاحب المحل */
+  async function removeOrder(o, rm) {
+    const id = o.id;
+    if (!ctx.isManager && !direct(o)) {   // مرّ ربع ساعة، أو جاهز أو مطبوع أو مدفوع: بدو موافقة
+      const why = await askReason(`حذف الطلب #${id} بدو موافقة صاحب المحل`, 'سبب الحذف', 'إرسال لصاحب المحل');
+      if (!why) return;
+      await withBusy(rm, async () => {
+        const { error } = await sb.rpc('request_cancel', { p_order_id: id, p_reason: why });
+        if (error) toast(errMsg(error), 'error', 6000);
+        else toast('انبعت لصاحب المحل. الطلب ما بينحذف لحتى يوافق.', 'success', 6000);
+      });
+      await loadRequests();
+      if (mode === 'history') renderHistory();
+      return;
+    }
+    let reason = null;
+    if (ctx.isManager) {
+      reason = await askReason(`حذف الطلب #${id}${o.paid_at ? ' (مدفوع: بينشال من المبيعات)' : ''}`, 'سبب الحذف', 'حذف الطلب');
+      if (!reason) return;
+    } else if (!(await confirmDialog(`حذف الطلب #${id}؟`, { okLabel: 'حذف', danger: true }))) return;
+    await withBusy(rm, async () => {
+      const { error } = await sb.rpc('delete_order', { p_order_id: id, p_reason: reason });
+      if (error) toast(errMsg(error), 'error', 6000);
+      else { ctx.feed.patch(id, { status: 'cancelled' }); toast(`انحذف الطلب #${id}`, 'success'); ctx.refreshShift?.(); }
+    });
+    if (mode === 'history') renderHistory();
+    return;
   }
 
   /** تعديل الطلب قبل التحصيل: سعر أي سطر، أو بند يدوي */
@@ -278,33 +331,9 @@ export function mount(el, ctx) {
 
     if (e.target.closest('[data-print]')) { await printInvoice(o, ctx); return; }
     const rm = e.target.closest('[data-remove]');
-    if (rm) {
-      if (!ctx.isManager && !direct(o)) {   // مرّ ربع ساعة، أو جاهز أو مطبوع أو مدفوع: بدو موافقة
-        const why = await askReason(`حذف الطلب #${id} بدو موافقة صاحب المحل`, 'سبب الحذف', 'إرسال لصاحب المحل');
-        if (!why) return;
-        await withBusy(rm, async () => {
-          const { error } = await sb.rpc('request_cancel', { p_order_id: id, p_reason: why });
-          if (error) toast(errMsg(error), 'error', 6000);
-          else toast('انبعت لصاحب المحل. الطلب ما بينحذف لحتى يوافق.', 'success', 6000);
-        });
-        await loadRequests();
-        if (mode === 'history') renderHistory();
-        return;
-      }
-      let reason = null;
-      if (ctx.isManager) {
-        reason = await askReason(`حذف الطلب #${id}${o.paid_at ? ' (مدفوع: بينشال من المبيعات)' : ''}`, 'سبب الحذف', 'حذف الطلب');
-        if (!reason) return;
-      } else if (!(await confirmDialog(`حذف الطلب #${id}؟`, { okLabel: 'حذف', danger: true }))) return;
-      await withBusy(rm, async () => {
-        const { error } = await sb.rpc('delete_order', { p_order_id: id, p_reason: reason });
-        if (error) toast(errMsg(error), 'error', 6000);
-        else { ctx.feed.patch(id, { status: 'cancelled' }); toast(`انحذف الطلب #${id}`, 'success'); ctx.refreshShift?.(); }
-      });
-      if (mode === 'history') renderHistory();
-      return;
-    }
+    if (rm) { await removeOrder(o, rm); return; }
     if (e.target.closest('[data-ticket]')) { await printKitchen(o, ctx); return; }
+    if (e.target.closest('[data-more]')) { moreMenu(o); return; }
     if (e.target.closest('[data-move]')) { await moveTable(o); return; }
     if (e.target.closest('[data-edit-order]')) { editOrder(o); return; }
     if (e.target.closest('[data-pay]')) {
@@ -324,6 +353,12 @@ export function mount(el, ctx) {
     });
   });
 
+  el.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-sort]')) return;
+    sort = e.target.value;
+    try { localStorage.setItem(SORT_KEY, sort); } catch { /* تجاهل */ }
+    renderActive();
+  });
   const onOrders = () => renderActive();
   ctx.ordersListeners.add(onOrders);
   const timer = setInterval(tick, 1000);

@@ -299,3 +299,11 @@ fieldset.duties.hidden { display: none; }
 .edit-line .input { min-height: 36px; }
 .items-pick { max-height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 10px; margin-bottom: 10px; }
 .items-pick .check { margin: 4px 0; }
+
+/* أزرار الطلب: زرين كبار + «⋯» */
+.order-foot .btn { min-height: 44px; }
+.order-foot [data-pay], .order-foot [data-ticket] { flex: 1 1 0; }
+.order-foot [data-more] { flex: 0 0 52px; font-size: 22px; line-height: 1; }
+.more-menu { display: grid; gap: 10px; }
+.more-menu .btn { min-height: 48px; justify-content: flex-start; }
+.sort-select { width: auto; min-height: 34px; padding-block: 0; font-size: 13px; }
