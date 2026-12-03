@@ -1,12 +1,13 @@
 // =========================================================
 // Daily Dose — عامل الخدمة (Service Worker) للتطبيق
-// الاستراتيجية: الشبكة أولاً.
-//   - مع الإنترنت: كل ملف يُجلب من السيرفر (آخر نسخة دائماً)، وتُحفظ نسخة احتياطية.
-//   - بدون إنترنت: تُعرض آخر نسخة محفوظة من الصفحات والملفات.
+// الاستراتيجية (فتح فوري):
+//   - الملفات اللي عليها رقم نسخة (?v=): من الجوال مباشرة (ما بتتغيّر؛ كل نشر بيغيّر الرقم).
+//   - الصفحة: من السيرفر، وإذا تأخّر أو ما في نت بتنفتح آخر نسخة محفوظة.
+//   - الصور والأيقونات: من الجوال فورًا وبتتحدّث بالخلفية.
 // لا يلمس طلبات Supabase ولا الخطوط ولا المساعد (نطاقات أخرى) ولا أي طلب غير GET.
 // عند تغيير منطق هذا الملف: غيّر رقم النسخة حتى تُحذف النسخ القديمة.
 // =========================================================
-const CACHE = 'ddpro-v51';
+const CACHE = 'ddpro-v52';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -25,37 +26,54 @@ self.addEventListener('message', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => Promise.all(urls.map((u) => c.add(u).catch(() => {})))));
 });
 
+const offlinePage = () => new Response(
+  '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+  + '<title>لا يوجد اتصال</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#f3ead8;font-family:system-ui,sans-serif;text-align:center;padding:24px">'
+  + '<div><div style="font-family:Playfair Display,Georgia,serif;font-weight:700;font-size:44px;color:#d4af37;line-height:1">Daily Dose</div><div style="font-family:Cairo,system-ui,sans-serif;font-weight:700;font-size:11px;letter-spacing:.32em;color:#f3ead8;margin-top:6px">COFFEE &amp; LOUNGE</div><h2 style="margin:12px 0 6px">لا يوجد اتصال بالإنترنت</h2><p style="color:#9a917f">تحقق من الشبكة ثم أعد فتح التطبيق.</p></div></body></html>',
+  { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+);
+
+function save(req, res) {
+  if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}); }
+  return res;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // no-cache: المتصفح بيسأل السيرفر كل مرة إذا الملف تغيّر، وما بيعرض نسخة محفوظة قديمة (السيرفر بيسمح بحفظها ١٠ دقايق)
-  event.respondWith(
-    fetch(req, { cache: 'no-cache' })
-      .then((res) => {
-        if (res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(async () => {
-        const isPage = req.mode === 'navigate';
-        const cached = await caches.match(req, { ignoreSearch: isPage });
-        if (cached) return cached;
-        if (isPage) {
-          return new Response(
-            '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            + '<title>لا يوجد اتصال</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#f3ead8;font-family:system-ui,sans-serif;text-align:center;padding:24px">'
-            + '<div><div style="font-family:Playfair Display,Georgia,serif;font-weight:700;font-size:44px;color:#d4af37;line-height:1">Daily Dose</div><div style="font-family:Cairo,system-ui,sans-serif;font-weight:700;font-size:11px;letter-spacing:.32em;color:#f3ead8;margin-top:6px">COFFEE &amp; LOUNGE</div><h2 style="margin:12px 0 6px">لا يوجد اتصال بالإنترنت</h2><p style="color:#9a917f">تحقق من الشبكة ثم أعد فتح التطبيق.</p></div></body></html>',
-            { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-          );
-        }
-        return Response.error();
-      }),
-  );
+  // 1) ملف عليه رقم نسخة (?v=…): محتواه ما بيتغيّر أبدًا، فبينفتح فورًا من الجوال بلا سؤال السيرفر.
+  //    كل نشر جديد بيغيّر الرقم، فالملف الجديد بينجاب من السيرفر لحاله.
+  if (url.searchParams.has('v')) {
+    event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => save(req, res))));
+    return;
+  }
+
+  // 2) الصفحة نفسها: من السيرفر (آخر نسخة)، وإذا تأخّر أكتر من ثانيتين ونص بتنفتح النسخة المحفوظة
+  if (req.mode === 'navigate') {
+    const net = fetch(req, { cache: 'no-cache' }).then((res) => save(req, res));
+    event.respondWith(new Promise((resolve) => {
+      let done = false;
+      const fallback = async () => {
+        const hit = await caches.match(req, { ignoreSearch: true });
+        if (hit && !done) { done = true; resolve(hit); }
+        return hit;
+      };
+      const timer = setTimeout(fallback, 2500);
+      net.then((res) => { clearTimeout(timer); if (!done) { done = true; resolve(res); } })
+        .catch(async () => { clearTimeout(timer); if (!done) { const hit = await fallback(); if (!hit && !done) { done = true; resolve(offlinePage()); } } });
+    }));
+    return;
+  }
+
+  // 3) باقي الملفات (أيقونات، صور): فورًا من الجوال إذا محفوظة، وبنفس الوقت بتتحدّث بالخلفية للمرة الجاية
+  event.respondWith(caches.match(req).then((hit) => {
+    const net = fetch(req, { cache: 'no-cache' }).then((res) => save(req, res));
+    if (hit) { event.waitUntil(net.catch(() => {})); return hit; }
+    return net.catch(() => Response.error());
+  }));
 });
 
 // ---------- إشعارات تطبيق الكرسون (بتوصل حتى والتطبيق مسكّر) ----------

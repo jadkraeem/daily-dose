@@ -1,17 +1,17 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=151';
+import { DB_SCHEMA } from '../config.js?v=152';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=151';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=151';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=151';
-import { printInvoice, kitchenTpl, printKitchen, groupLines } from './receipt.js?v=151';
-import { printThermal } from './thermal.js?v=151';
-import { askReason } from './reason.js?v=151';
-import { openPayment } from './payment.js?v=151';
-import { search as fuzzy } from '../search.js?v=151';
-import { recall } from '../offline.js?v=151';
+} from '../common.js?v=152';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=152';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=152';
+import { printInvoice, kitchenTpl, printKitchen, groupLines } from './receipt.js?v=152';
+import { printThermal } from './thermal.js?v=152';
+import { askReason } from './reason.js?v=152';
+import { openPayment } from './payment.js?v=152';
+import { search as fuzzy } from '../search.js?v=152';
+import { recall } from '../offline.js?v=152';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],

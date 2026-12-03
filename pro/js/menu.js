@@ -80,6 +80,15 @@ function discountOf(m) {
 }
 
 let menuSig = '';
+// آخر منيو انعرض بينحفظ عالجوال: بالفتحة الجاية بيبيّن فورًا، وبعدين بيتحدّث بصمت من السيرفر
+const MENU_CACHE = 'dd-menu-cache:' + location.pathname.replace(/[^/]*$/, '');
+function showCachedMenu() {
+  try {
+    const c = JSON.parse(localStorage.getItem(MENU_CACHE) || 'null');
+    if (c && Array.isArray(c.prods) && c.prods.length) { buildMenu(c.cats, c.prods, c.offs); return true; }
+  } catch { /* نسخة تالفة: منكمّل من السيرفر */ }
+  return false;
+}
 async function loadMenu() {
   const [{ data: cats, error: e1 }, { data: prods, error: e2 }, { data: offs, error: e3 }] = await Promise.all([
     dbClient.from('categories').select('id, name, sort').order('sort').order('id'),
@@ -87,6 +96,10 @@ async function loadMenu() {
     dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at').order('id')
   ]);
   if (e1 || e2 || e3 || !prods) throw (e1 || e2 || e3 || new Error('no data'));
+  try { localStorage.setItem(MENU_CACHE, JSON.stringify({ cats, prods, offs })); } catch { /* التخزين ممتلئ أو محجوب */ }
+  buildMenu(cats, prods, offs);
+}
+function buildMenu(cats, prods, offs) {
   offers = offs || [];
   const sig = JSON.stringify([cats, prods, offers]);
   if (built && sig === menuSig) return;   // ما تغيّر شي: ما منهزّ الشاشة
@@ -467,7 +480,13 @@ renderTape(TAPE_DEFAULT);
 observe(); loadLoyalty(); sync();
 
 
+// المنيو المحفوظ بيبيّن فورًا (قبل أي طلب للسيرفر)
+const hadCache = showCachedMenu();
+
 (async function start() {
+  // تحميل المنيو وفحص الشبكة بنفس الوقت (مو ورا بعض)
+  const first = loadMenu();
+  first.catch(() => {});
   try {
     const { data } = await dbClient.rpc('menu_context', { p_table: isTakeaway() ? 0 : tableFromQR || 0 });
     if (data && data.network_ok === false) {
@@ -478,8 +497,8 @@ observe(); loadLoyalty(); sync();
   } catch (e) { /* إذا فشل الفحص بيضل المنيو مفتوح، والسيرفر بيرفض الطلب من برّا */ }
   const refresh = () => { loadMenu().catch(() => {}); loadTape().catch(() => {}); loadTapeStyle().catch(() => {}); };
   // أول تحميل. إذا فشل منكمّل التحديث لحتى يرجع النت
-  try { await loadMenu(); }
-  catch (e) { if ($('menuState')) $('menuState').textContent = 'ما قدرنا نحمّل المنيو. تأكد من الإنترنت وحدّث الصفحة.'; }
+  try { await first; }
+  catch (e) { if (!hadCache && $('menuState')) $('menuState').textContent = 'ما قدرنا نحمّل المنيو. تأكد من الإنترنت وحدّث الصفحة.'; }
   loadTape().catch(() => {});
   loadTapeStyle().catch(() => {});
   document.fonts && document.fonts.ready.then(() => DDTape.speed($('tape'), tapeStyle.tape_speed));

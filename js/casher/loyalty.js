@@ -1,7 +1,7 @@
 // بطاقات الولاء: بحث، ختم، تسليم هدية، بطاقة جديدة، والإعدادات (صاحب المحل)
-import { sb, html, setHTML, $, errMsg, toast, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=151';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=151';
-import { scanCard } from './scan.js?v=151';
+import { sb, html, setHTML, $, errMsg, toast, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=152';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=152';
+import { scanCard } from './scan.js?v=152';
 
 export function mount(el, ctx) {
   let cards = [];
