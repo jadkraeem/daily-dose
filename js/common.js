@@ -1,7 +1,7 @@
 // =========================================================
 // Daily Dose — أدوات مشتركة لكل الصفحات
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=141';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=144';
 
 const PROFILE_KEY = 'ddpro-cache-profile';   // لفتح الكاشير وقت انقطاع النت
 const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
@@ -364,7 +364,7 @@ function renderBlocked(root, title, message, extra = '') {
       ${raw(extra)}
       <button class="btn" data-logout>تسجيل الخروج</button>
     </div></div>`);
-  root.querySelector('[data-logout]').onclick = () => sb.auth.signOut();
+  root.querySelector('[data-logout]').onclick = () => signOut();
 }
 
 /**
@@ -421,7 +421,9 @@ export function staffGate({ root, allowed, title, onReady, login, offline = fals
   });
 }
 
-export const signOut = () => sb.auth.signOut();
+// الخروج بيطلّع هالجهاز بس. (الافتراضي بـSupabase بيطلّع الحساب من كل الأجهزة،
+// فكان خروج الكاشير من الموبايل بيسكّر اللابتوب كمان)
+export const signOut = () => sb.auth.signOut({ scope: 'local' });
 
 // ---------------------------------------------------------
 // الوضع النهاري / الليلي

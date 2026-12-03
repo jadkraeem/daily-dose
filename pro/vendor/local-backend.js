@@ -53,7 +53,7 @@
       menu_items: [], cafe_tables: [], offers: [], events: [], orders: [], order_items: [], stock_movements: [], shifts: [], expenses: [],
       menu_style: [{ id: 1, tape_speed: 4, tape_color: '#064e3b', tape_bright: 0, tape_glow: 0 }],
       loyalty_settings: [{ id: 1, stamps_needed: 8, reward: 'قهوة مجانية', active: true, welcome_stamps: 0, daily_limit: 0, allow_signup: true, card_note: '' }],
-      loyalty_cards: [], loyalty_events: [], employees: [], salary_payments: [], cancel_requests: [], audit_log: [], service_calls: [], pins: {},
+      loyalty_cards: [], loyalty_events: [], employees: [], salary_payments: [], cancel_requests: [], edit_requests: [], audit_log: [], service_calls: [], pins: {},
       item_usd: [], fx_settings: [{ id: 1, usd_rate: null, updated_at: nowISO() }],
     };
     const items = [[1, "قهوة تركية", "Turkish Coffee", "", 150, 1], [1, "ميلو", "Milo", "", 180, 2], [1, "نسكافيه جولد وكافي ميت", "Nescafe Gold & Coffee Mate", "", 180, 3], [1, "نسكافيه 3 في 1", "Nescafe 3 in 1", "", 150, 4], [1, "نسكافيه جولد وحليب", "Nescafe Gold with Milk", "", 180, 5], [1, "اسبريسو نسله", "Nescafe Espresso", "", 180, 6], [1, "ميكاتو", "Macchiato", "", 180, 7], [1, "أمريكانو", "Americano", "", 250, 8], [1, "اسبريسو دبل", "Espresso Doppio", "", 250, 9], [1, "اسبريسو لونقو", "Espresso Lungo", "", 150, 10], [1, "اسبريسو سنقل", "Espresso Single", "", 150, 11], [1, "زنجبيل وعسل مع برتقال", "Ginger & Honey with Orange", "", 220, 12], [1, "زنجبيل وعسل", "Ginger & Honey", "", 150, 13], [1, "شاي كرك", "Karak Tea", "", 200, 14], [1, "شاي أخضر", "Green Tea", "", 120, 15], [1, "شاي مع قرفة", "Cinnamon Tea", "", 140, 16], [1, "شاي مع نعناع", "Mint Tea", "", 140, 17], [1, "شاي", "Black Tea", "", 120, 18], [1, "بابونج", "Chamomile", "", 120, 19], [1, "كمون وليمون", "Cumin & Lemon", "", 120, 20], [1, "زهورات شامية", "Chamomile Flowers", "", 120, 21], [1, "كابتشينو كراميل", "Cappuccino Caramel", "", 270, 22], [1, "كابتشينو بندق", "Cappuccino Hazelnut", "", 270, 23], [1, "كابتشينو فانيلا", "Cappuccino Vanilla", "", 270, 24], [1, "كابتشينو", "Cappuccino", "", 200, 25], [1, "هوت شوكلت أفتر إيت", "Hot Chocolate After Eight", "", 200, 26], [1, "هوت شوكلت سبايسي", "Hot Chocolate Spicy", "", 200, 27], [1, "هوت شوكلت لوتس", "Hot Chocolate Lotus", "", 200, 28], [1, "هوت شوكلت", "Hot Chocolate", "", 180, 29], [1, "جيلاتو كافي", "Gelato Coffee", "", 300, 30], [1, "بيستاشيو لاتيه", "Pistachio Latte", "", 300, 31], [1, "موكا لاتيه", "Mocha Latte", "", 300, 32], [1, "لوتس لاتيه", "Lotus Latte", "", 300, 33], [1, "بندق لاتيه", "Hazelnut Latte", "", 300, 34], [1, "كراميل لاتيه", "Caramel Latte", "", 300, 35], [1, "سبانش لاتيه", "Spanish Latte", "", 300, 36], [1, "سنيكرز لاتيه", "Snickers Latte", "", 300, 37], [1, "كلاسيك لاتيه", "Classic Latte", "", 300, 38], [2, "ايس امريكانو", "Iced Americano", "", 300, 1], [2, "ايس كافي سنيكرز", "Iced Coffee Snickers", "", 300, 2], [2, "آيس بندق", "Iced Hazelnut", "", 300, 3], [2, "ايس سبانش لاتيه", "Iced Spanish Latte", "", 300, 4], [2, "أيس كراميل", "Iced Caramel", "", 300, 5], [2, "آيس موكا لاتيه", "Iced Mocha Latte", "", 300, 6], [2, "آيس كلاسيك", "Iced Classic", "", 300, 7], [2, "فراب أوريو", "Frappe Oreo", "", 320, 8], [2, "فراب كراميل", "Frappe Caramel", "", 320, 9], [2, "فراب موكا", "Frappe Mocha", "", 320, 10], [2, "فراب ديلي دوز", "Frappe Daily Dose", "", 320, 11], [2, "موهيتو مسكه", "Mohito Musk", "", 280, 12], [2, "موهيتو ديلي دوز", "Mohito Daily Dose", "", 280, 13], [2, "موهيتو كلاسيك", "Mohito Classic", "", 280, 14], [2, "موهيتو بلو بيري", "Mohito Blueberry", "", 280, 15], [2, "موهيتو ستروبيري", "Mohito Strawberry", "", 280, 16], [2, "آيس تي ستروبيري", "Ice Tea Strawberry", "", 280, 17], [2, "آيس تي دراق", "Ice Tea Peach", "", 280, 18], [2, "اينيرجي باشن فروت", "Energy Passion Fruit", "", 280, 19], [2, "اينيرجي بلو", "Energy Blue", "", 280, 20], [2, "اينيرجي ميكس بيري", "Energy Mix Berry", "", 280, 21], [2, "سموذي هاشتاق بلو", "Smoothie Hashtag Blue", "", 300, 22], [2, "سموذي بلو ليمون", "Smoothie Blue Lemon", "", 300, 23], [2, "ميلك شيك سنيكرز", "Milkshake Snickers", "", 320, 24], [2, "شيك ديلي دوز", "Daily Dose Shake", "", 320, 25], [2, "ميلك شيك لوتس", "Milkshake Lotus", "", 320, 26], [2, "ميلك شيك أوريو", "Milkshake Oreo", "", 350, 27], [2, "ميلك شيك فريز", "Milkshake Strawberry", "", 320, 28], [2, "ميلك شيك فانيلا", "Milkshake Vanilla", "", 320, 29], [2, "ميلك شيك نوتيلا", "Milkshake Nutella", "", 350, 30], [2, "ميلك شيك شوكولا", "Milkshake Chocolate", "", 320, 31], [2, "بلو بينا", "Blue Pina", "", 340, 32], [2, "بيناكولادا دوز", "Pinacolada Dose", "", 340, 33], [2, "بلوكلادا", "Bluecolada", "", 300, 34], [2, "بيناكولادا فراولة", "Pinacolada Strawberry", "", 340, 35], [2, "موز وحليب مانغا", "Banana Milk Mango", "", 340, 36], [2, "تانغو مانغو", "Tango Mango", "", 340, 37], [2, "فواكه", "Fruits Cocktail", "", 340, 38], [2, "فريز مانغا", "Frazs & Mango", "", 340, 39], [2, "كوكتيل فريز وأناناس", "Cocktail Frazs & Pineapple", "", 340, 40], [2, "كوكتيل مانغا", "Cocktail Mango", "", 340, 41], [2, "كوكتيل فريز", "Cocktail Frazs", "", 340, 42], [2, "كوكتيل ديلي دوز", "Cocktail Daily Dose", "", 340, 43], [2, "موز وحليب", "Banana Milk", "", 250, 44], [2, "أفوكادو", "Avocado", "", 420, 45], [2, "موز وحليب شوكولا", "Banana Milk Chocolate", "", 340, 46], [2, "موز وحليب وفريز", "Banana Milk Strawberry", "", 340, 47], [2, "عصير كيوي وأناناس", "Kiwi & Pineapple Juice", "", 340, 48], [2, "عصير كيوي", "Kiwi Juice", "", 340, 49], [2, "عصير ليمون وبرتقال", "Lemon & Orange Juice", "", 280, 50], [2, "عصير ليمون", "Lemon Juice", "", 280, 51], [2, "عصير برتقال", "Orange Juice", "", 280, 52], [2, "عصير بولو", "Polo Juice", "", 280, 53], [2, "عصير توت وكرز", "Berry & Cherry Juice", "", 340, 54], [2, "عصير فريز وأناناس", "Strawberry & Pineapple Juice", "", 340, 55], [2, "عصير فريز ومنغا", "Strawberry & Mango Juice", "", 340, 56], [2, "عصير أناناس", "Pineapple Juice", "", 300, 57], [2, "عصير مانغا", "Mango Juice", "", 340, 58], [2, "عصير توت", "Berry Juice", "", 340, 59], [2, "عصير فريز", "Strawberry Juice", "", 340, 60], [3, "بان كيك", "Pancake", "", 350, 1], [3, "بان كيك فواكه", "Pancake Fruits", "", 420, 2], [3, "بان كيك ميكس", "Pancake Mix", "", 400, 3], [3, "بان كيك لوتس", "Pancake Lotus", "", 350, 4], [3, "وافل بستاشيو", "Waffle Pistachio", "", 420, 5], [3, "وافل فواكه", "Waffle Fruits", "", 480, 6], [3, "وافل ميكس", "Waffle Mix", "", 420, 7], [3, "وافل لوتس", "Waffle Lotus", "", 420, 8], [3, "وافل شوكلا", "Waffle Chocolate", "", 420, 9], [3, "براونيز", "Brownies", "", 380, 10], [3, "براونيز فوتشيني", "Brownies Fettuccine", "", 520, 11], [3, "كريب فوتشيني بستاشيو", "Crepe Fettuccine Pistachio", "", 520, 12], [3, "كريب ميكس", "Crepe Mix", "", 450, 13], [3, "كريب بستاشيو", "Crepe Pistachio", "", 450, 14], [3, "كريب فواكه", "Crepe Fruits", "", 500, 15], [3, "كريب اوريو", "Crepe Oreo", "", 450, 16], [3, "كريب لوتس", "Crepe Lotus", "", 450, 17], [3, "كريب شوكولا", "Crepe Chocolate", "", 450, 18], [4, "أركيلة لوف", "Shisha Love", "", 300, 1], [4, "أركيلة عنب ونعنع", "Shisha Grape & Mint", "", 300, 2], [4, "أركيلة بولو", "Shisha Bolu", "", 300, 3], [4, "أركيلة كاندي", "Shisha Candy", "", 300, 4], [4, "أركيلة بلو بيري", "Shisha Blueberry", "", 300, 5], [4, "أركيلة مسكه وقرفه", "Shisha Musk & Cinnamon", "", 300, 6], [4, "أركيلة مسكه ونعنع", "Shisha Musk & Mint", "", 300, 7], [4, "أركيلة نخله", "Shisha Nakhla", "", 350, 8], [4, "أركيلة فاخر", "Shisha Fakher", "", 350, 9]];
@@ -73,7 +73,7 @@
   function load() {
     try {
       const raw = localStorage.getItem(DB_KEY);
-      if (raw) { cache = JSON.parse(raw); cache.item_usd ||= []; cache.fx_settings ||= [{ id: 1, usd_rate: null, updated_at: nowISO() }]; return cache; }
+      if (raw) { cache = JSON.parse(raw); cache.item_usd ||= []; cache.edit_requests ||= []; cache.fx_settings ||= [{ id: 1, usd_rate: null, updated_at: nowISO() }]; return cache; }
     } catch (e) { /* نبدأ من جديد */ }
     cache = seed();
     persist(cache);
@@ -207,7 +207,7 @@
     }
     switch (table) {
       case 'profiles': return row.id === ctx.uid || r === 'manager';
-      case 'shifts': case 'expenses': case 'loyalty_cards': case 'loyalty_settings': case 'loyalty_events': case 'cancel_requests': return till(r);
+      case 'shifts': case 'expenses': case 'loyalty_cards': case 'loyalty_settings': case 'loyalty_events': case 'cancel_requests': case 'edit_requests': return till(r);
       case 'employees': case 'salary_payments': case 'audit_log': case 'item_usd': case 'fx_settings': return r === 'manager';
       case 'service_calls': return !!r && seesCall(db, ctx, row.kind);
       case 'stock_movements': return till(r);
@@ -617,6 +617,32 @@
     need(!o.paid_at, 'الطلب مدفوع، ما بيتعدّل.');
     return o;
   }
+  /** تطبيق عمليات تعديل طلب من السجل (متل cafe_private.apply_order_ops) */
+  function applyOps(db, ctx, o, ops, events) {
+    need(Array.isArray(ops) && ops.length >= 1 && ops.length <= 40, 'التعديل فاضي أو كبير.');
+    ops.forEach((op) => {
+      const l = op.line != null ? db.order_items.find((x) => x.id === Number(op.line) && x.order_id === o.id) : null;
+      if (['qty', 'price', 'note'].includes(op.op)) need(l, 'سطر مو من هالطلب.');
+      if (op.op === 'qty') {
+        need(Number.isInteger(op.qty) && op.qty >= 0 && op.qty <= 50, 'الكمية بين 0 و 50.');
+        if (!op.qty) db.order_items = db.order_items.filter((x) => x !== l); else Object.assign(l, { qty: op.qty, line_total: (l.unit_price - l.unit_discount) * op.qty });
+      } else if (op.op === 'price') {
+        need(Number.isInteger(op.price) && op.price >= 0, 'السعر غير صالح.');
+        Object.assign(l, { unit_price: op.price, unit_discount: 0, line_total: op.price * l.qty });
+      } else if (op.op === 'note') l.note = String(op.note || '').trim() || null;
+      else if (op.op === 'add' || op.op === 'manual') {
+        const m = op.op === 'add' ? db.menu_items.find((x) => x.id === Number(op.item)) : null;
+        need(op.op === 'manual' || m, 'الصنف مو موجود بالمنيو.');
+        const price = op.price != null ? Number(op.price) : m.price;
+        db.order_items.push({ id: ++db.seq.order_items, order_id: o.id, item_id: m ? m.id : null, item_name: m ? m.name : String(op.name).trim(), category_name: m ? '' : 'يدوي', unit_price: price, unit_discount: 0, qty: Number(op.qty), note: null, line_total: price * Number(op.qty) });
+      } else need(false, 'تعديل غير صالح.');
+    });
+    need(db.order_items.some((x) => x.order_id === o.id), 'ما بيصير الطلب يضل بلا أصناف (احذف الطلب بدل هيك).');
+    const t = retotal(db, o, events).total;
+    if (o.paid_at) { if (o.payment_method === 'cash') o.change_due = o.amount_received - t; else o.amount_received = t; }
+    return t;
+  }
+
   function retotal(db, o, events) {
     const lines = db.order_items.filter((x) => x.order_id === o.id);
     const sub = lines.reduce((a, l) => a + l.unit_price * l.qty, 0), disc = lines.reduce((a, l) => a + l.unit_discount * l.qty, 0);
@@ -857,6 +883,36 @@
       });
       map.forEach((a) => out.push({ ...a, orders: a.orders.size, price: null, manual: a.item_id == null }));
       return { items: out, total_qty: out.reduce((s, x) => s + x.qty, 0), total_revenue: out.reduce((s, x) => s + x.revenue, 0), prev_from: new Date(prev).toISOString() };
+    },
+    request_order_edit(db, ctx, p, events) {
+      requireTill(ctx);
+      const o = db.orders.find((x) => x.id === Number(p.p_order_id));
+      need(o && o.status !== 'cancelled' && !o.merged_into, 'الطلب غير موجود أو محذوف.');
+      need(!db.edit_requests.some((r) => r.order_id === o.id && r.status === 'pending'), 'في تعديل لهالطلب ناطر موافقة صاحب المحل.');
+      need(String(p.p_reason || '').trim().length >= 3, 'اكتب السبب.');
+      const snap = JSON.stringify({ items: db.order_items, o, menu: db.menu_items });
+      const before = o.total;
+      const t = applyOps(db, ctx, o, p.p_ops, events);
+      const mgr = ctx.role === 'manager';
+      if (!mgr) { const back = JSON.parse(snap); db.order_items = back.items; Object.assign(o, back.o); db.menu_items = back.menu; }
+      db.seq.edit_requests = (db.seq.edit_requests || 0) + 1;
+      const row = { id: db.seq.edit_requests, order_id: o.id, ops: p.p_ops, summary: p.p_summary || null, reason: String(p.p_reason).trim(), old_total: before, new_total: t,
+        status: mgr ? 'approved' : 'pending', requested_by: ctx.uid, requested_by_name: (db.profiles.find((x) => x.id === ctx.uid) || {}).full_name, requested_at: nowISO(), decided_by: mgr ? ctx.uid : null, decided_at: mgr ? nowISO() : null };
+      db.edit_requests.push(row);
+      events.push({ kind: 'pg', table: 'edit_requests', event: 'INSERT', new: clone(row) });
+      audit(db, ctx, mgr ? 'تعديل طلب من السجل' : 'طلب تعديل طلب', `طلب #${o.id}`, `${before} ← ${t}`);
+      return { id: row.id, applied: mgr, old_total: before, new_total: t };
+    },
+    decide_order_edit(db, ctx, p, events) {
+      need(ctx.role === 'manager', 'هذه العملية لصاحب المحل فقط.', '42501');
+      const r = db.edit_requests.find((x) => x.id === Number(p.p_id));
+      need(r && r.status === 'pending', 'الطلب مو موجود أو انحسم من قبل.');
+      const o = db.orders.find((x) => x.id === r.order_id);
+      if (p.p_approve) r.new_total = applyOps(db, ctx, o, r.ops, events);
+      Object.assign(r, { status: p.p_approve ? 'approved' : 'rejected', decided_by: ctx.uid, decided_at: nowISO() });
+      events.push({ kind: 'pg', table: 'edit_requests', event: 'UPDATE', new: clone(r) });
+      audit(db, ctx, p.p_approve ? 'موافقة على تعديل طلب' : 'رفض تعديل طلب', `طلب #${r.order_id}`, r.reason);
+      return { order_id: r.order_id, approved: !!p.p_approve };
     },
     edit_line(db, ctx, p, events) {
       const l = db.order_items.find((x) => x.id === Number(p.p_line_id));

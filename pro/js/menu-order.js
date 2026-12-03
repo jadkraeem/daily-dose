@@ -14,10 +14,12 @@ const FAMILIES = [
   ['برغر', 'برجر'], ['زنجر'], ['كريسبي', 'كرسبي'], ['اسكالوب'], ['شيش'], ['تشيكن'], ['دجاج'], ['فاهيتا'], ['بطاطا', 'فرايز'],
 ];
 
+const FAMILY_KEYS = FAMILIES.map((keys) => keys.map(norm));   // نفس تطبيع البحث (ق=ك، ط=ت…)
+
 /** اسم العائلة للصنف (أو أول كلمة إذا ما انعرف) */
 export function familyOf(name) {
   const n = ` ${norm(name)} `;
-  for (const keys of FAMILIES) if (keys.some((k) => n.includes(` ${k} `) || n.includes(` ${k}`))) return keys[0];
+  for (const keys of FAMILY_KEYS) if (keys.some((k) => n.includes(` ${k} `) || n.includes(` ${k}`))) return keys[0];
   return norm(name).split(' ')[0] || '';
 }
 

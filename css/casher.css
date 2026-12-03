@@ -356,3 +356,26 @@ fieldset.duties.hidden { display: none; }
 /* طباعة مباشرة */
 .kiosk-steps { padding-inline-start: 20px; display: grid; gap: 8px; line-height: 1.7; }
 .kiosk-steps .btn { margin-inline-start: 6px; }
+
+/* خانات الجرد */
+.counter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.counter-card { display: grid; gap: 2px; padding: 12px 14px; }
+.counter-card b { font-size: 28px; color: var(--gold); line-height: 1.2; }
+
+/* صفحة الإخطارات */
+.notice-group { margin-bottom: 18px; }
+.notice-group h3 { font-size: 15px; margin-bottom: 8px; }
+.notice-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.notice { display: grid; gap: 4px; padding: 12px 14px; border-inline-start: 4px solid var(--line); }
+.notice.call { border-inline-start-color: var(--warn); animation: call-pulse 1.4s ease-in-out infinite; }
+.notice.order, .notice.ticket { border-inline-start-color: var(--gold); }
+.notice.stock { border-inline-start-color: var(--danger); }
+.notice.cancel, .notice.edit { border-inline-start-color: var(--ok); }
+.notice-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.notice-head b { font-size: 16px; color: var(--gold); }
+.notice-detail { font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
+.notice-actions { gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .notice.call { animation: none; } }
+.edit-line.removed { opacity: .5; }
+.edit-line.removed .el-head b { text-decoration: line-through; }
+.edit-line.added .el-head { align-items: center; }

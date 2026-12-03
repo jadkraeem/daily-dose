@@ -1,8 +1,8 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=141';
-import { ART, artFor, catCode, CAT_EN } from './item-art.js?v=141';
-import { suggestFromNote } from './search.js?v=141';
-import { arrange } from './menu-order.js?v=141';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=144';
+import { ART, artFor, catCode, CAT_EN } from './item-art.js?v=144';
+import { suggestFromNote } from './search.js?v=144';
+import { arrange } from './menu-order.js?v=144';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -38,6 +38,21 @@ if (scanned) {
   history.replaceState(null, '', location.pathname + location.hash);
 }
 let tableFromQR = scanned || readScan();
+
+// التطبيق مثبّت ومفتوح وانمسح كود طاولة تانية: منبدّل للطاولة الجديدة فورًا (كان يضل على القديمة)
+const tableFromURL = (u) => {
+  const v = new URL(u, location.href).searchParams.get('table');
+  return v && v.trim() === 'takeaway' ? 'takeaway' : v && /^[0-9]{1,3}$/.test(v.trim()) ? Number(v.trim()) : null;
+};
+if ('launchQueue' in window) {
+  window.launchQueue.setConsumer((params) => {
+    const t = params && params.targetURL ? tableFromURL(params.targetURL) : null;
+    if (!t || t === tableFromQR) return;
+    tableFromQR = t; touchScan(); cart = []; sync(); showWhere();
+    history.replaceState(null, '', location.pathname + location.hash);
+    toast(t === 'takeaway' ? 'طلب سفري' : 'صرت على طاولة ' + t);
+  });
+}
 
 // بناء آمن: كل نص من القاعدة بيروح textContent
 function h(tag, attrs, kids) {

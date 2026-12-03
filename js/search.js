@@ -1,10 +1,14 @@
-// بحث متسامح بالعربي: بيتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات، وبيسمح بغلطة حرف أو حرفين
+// بحث متسامح بالعربي: بيتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات، وبيسمح بغلطة حرف أو حرفين،
+// وبيعتبر الحروف المتشابهة باللفظ وحدة (متل ما الناس بتكتب بالعامية): س/ص/ث، ت/ط، ز/ذ/ظ، د/ض، ك/ق، ه/ح
 
 export const norm = (s) => String(s || '').toLowerCase()
   .replace(/[ً-ْٰـ]/g, '')          // التشكيل والتطويل
-  .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ک/g, 'ك').replace(/[غگ]/g, 'ج')       // «مانجا» و«مانغا» نفس الشي
+  .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ء/g, '').replace(/ک/g, 'ك').replace(/[غگ]/g, 'ج')       // «مانجا» و«مانغا» نفس الشي
+  .replace(/[صث]/g, 'س').replace(/ط/g, 'ت').replace(/[ذظ]/g, 'ز').replace(/ض/g, 'د').replace(/ق/g, 'ك').replace(/ح/g, 'ه')   // «سبانش/صبانش»، «قهوة/كهوة»، «شوكولا/شوكلا»
   .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  .replace(/[^\p{L}\p{N}]+/gu, ' ')
+  .replace(/(\p{L})\1+/gu, '$1')   // حرف مكرر بالغلط («كابتشيينو»)
+  .trim();
 
 /** أقل عدد تعديلات ليصير a بداية من b (حذف/إضافة/تبديل/قلب حرفين) */
 function prefixDistance(a, b) {
@@ -64,7 +68,7 @@ export function search(items, query, textsOf) {
 
 // ---------- اقتراح صنف من نص الملاحظة ----------
 // الزبون كتب بالملاحظة «قهوة دبل بلا سكر»: إذا عنا صنف اسمه قريب («قهوة تركية دبل») منقترحه.
-const NOTE_FILLER = new Set(['مع', 'بلا', 'بدون', 'من', 'على', 'او', 'و', 'شوي', 'كتير', 'زياده', 'قليل', 'خفيف', 'تقيل', 'سكر', 'ثلج', 'سخن', 'بارد', 'كبير', 'صغير', 'وسط', 'لو', 'سمحت', 'بدي', 'اذا', 'ممكن', 'كمان', 'تاني', 'وحده', 'واحد']);
+const NOTE_FILLER = new Set(['مع', 'بلا', 'بدون', 'من', 'على', 'او', 'و', 'شوي', 'كتير', 'زياده', 'قليل', 'خفيف', 'تقيل', 'سكر', 'ثلج', 'سخن', 'بارد', 'كبير', 'صغير', 'وسط', 'لو', 'سمحت', 'بدي', 'اذا', 'ممكن', 'كمان', 'تاني', 'وحده', 'واحد', 'حطلي', 'زيدلي'].map(norm));
 const sameWord = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a) || prefixDistance(a, b) <= 1));
 
 /** بيرجّع لحد صنفين مقترحين من نص الملاحظة (الأقرب أولاً) */
@@ -80,5 +84,20 @@ export function suggestFromNote(note, items, nameOf) {
     // الاسم كلّه موجود، أو أغلبه (كلمتين ع الأقل)
     if (hit === name.length || (hit >= 2 && ratio >= 0.6)) out.push({ it, score: ratio + hit * 0.01 - name.length * 0.001 });
   });
-  return out.sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.it);
+  if (out.length) return out.sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.it);
+  // كلمات عامّة بالعامية: «قهوة» (حتى «قهوة سادة» أو «قهوة بلا سكر») يعني قهوة تركية، مو اسبريسو
+  const alias = ALIASES.find(([keys]) => keys.some((k) => words.includes(k)));
+  if (!alias) return [];
+  const want = words.includes(norm('دبل')) ? [`${alias[1]} دبل`, alias[1]] : [alias[1]];
+  for (const name of want) {
+    const it = items.find((x) => norm(nameOf(x)) === norm(name));
+    if (it) return [it];
+  }
+  return [];
 }
+
+/** [كلمات الزبون، اسم الصنف المقصود] */
+const ALIASES = [
+  [['قهوه', 'قهوة', 'تركي', 'تركيه', 'سادة', 'سادا'].map(norm), 'قهوة تركية'],
+  [['نسكافيه', 'نسكافي', 'نسكفيه'].map(norm), 'نسكافيه بحليب'],
+];

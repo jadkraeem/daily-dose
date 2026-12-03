@@ -1,44 +1,46 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=141';
+import { DB_SCHEMA } from '../config.js?v=144';
 import {
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=141';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=141';
-import { mountAssistant } from '../assistant.js?v=141';
-import { printThermal } from './thermal.js?v=141';
-import { kitchenTpl, printKitchen } from './receipt.js?v=141';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=141';
-import { mountNetBar } from './netbar.js?v=141';
-import * as dashboardTab from './dashboard.js?v=141';
-import * as posTab from './pos.js?v=141';
-import * as ordersTab from './orders.js?v=141';
-import * as shiftsTab from './shifts.js?v=141';
-import * as expensesTab from './expenses.js?v=141';
-import * as menuTab from './menu-admin.js?v=141';
-import * as inventoryTab from './inventory.js?v=141';
-import * as tablesTab from './tables.js?v=141';
-import * as offersTab from './offers.js?v=141';
-import * as eventsTab from './events.js?v=141';
-import * as reportsTab from './reports.js?v=141';
-import * as stocktakeTab from './stocktake.js?v=141';
-import * as itemsReportTab from './items-report.js?v=141';
-import * as backupTab from './backup.js?v=141';
-import * as staffTab from './staff.js?v=141';
-import * as wifiTab from './wifi.js?v=141';
-import * as settingsTab from './settings.js?v=141';
-import * as printerTab from './printer.js?v=141';
-import * as fxTab from './fx.js?v=141';
-import * as employeesTab from './employees.js?v=141';
-import * as auditTab from './audit.js?v=141';
-import * as loyaltyTab from './loyalty.js?v=141';
+} from '../common.js?v=144';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=144';
+import { mountAssistant } from '../assistant.js?v=144';
+import { printThermal } from './thermal.js?v=144';
+import { kitchenTpl, printKitchen } from './receipt.js?v=144';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=144';
+import { mountNetBar } from './netbar.js?v=144';
+import * as dashboardTab from './dashboard.js?v=144';
+import * as posTab from './pos.js?v=144';
+import * as ordersTab from './orders.js?v=144';
+import * as shiftsTab from './shifts.js?v=144';
+import * as expensesTab from './expenses.js?v=144';
+import * as menuTab from './menu-admin.js?v=144';
+import * as inventoryTab from './inventory.js?v=144';
+import * as tablesTab from './tables.js?v=144';
+import * as offersTab from './offers.js?v=144';
+import * as eventsTab from './events.js?v=144';
+import * as reportsTab from './reports.js?v=144';
+import * as stocktakeTab from './stocktake.js?v=144';
+import * as itemsReportTab from './items-report.js?v=144';
+import * as backupTab from './backup.js?v=144';
+import * as staffTab from './staff.js?v=144';
+import * as wifiTab from './wifi.js?v=144';
+import * as settingsTab from './settings.js?v=144';
+import * as printerTab from './printer.js?v=144';
+import * as fxTab from './fx.js?v=144';
+import * as employeesTab from './employees.js?v=144';
+import * as auditTab from './audit.js?v=144';
+import * as loyaltyTab from './loyalty.js?v=144';
+import * as alertsTab from './alerts.js?v=144';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
 const GROUPS = [
   { title: 'الشغل اليومي', tabs: [
+    { key: 'alerts', icon: '🔔', label: 'الإخطارات', mod: alertsTab, roles: MC, alertBadge: true },
     { key: 'orders', icon: '🛒', label: 'الطلبات الواردة', mod: ordersTab, roles: MC, badge: true },
     { key: 'pos', icon: '🧾', label: 'طلب جديد (بيع)', mod: posTab, roles: MC },
     { key: 'shifts', icon: '💵', label: 'الوردية والصندوق', mod: shiftsTab, roles: MC },
@@ -108,7 +110,7 @@ staffGate({
             <div class="side-group"><div class="side-title">${g.title}</div>
               ${g.tabs.map((t) => html`<button class="side-link" data-tab="${t.key}" type="button">
                 <span class="side-ico" aria-hidden="true">${t.icon}</span><span>${t.label}</span>
-                ${t.badge ? html`<span class="count hidden" id="new-count">0</span>` : ''}${t.stock ? html`<span class="count hidden" id="stock-count">0</span>` : ''}</button>`)}
+                ${t.badge ? html`<span class="count hidden" id="new-count">0</span>` : ''}${t.alertBadge ? html`<span class="count hidden" id="alert-count">0</span>` : ''}${t.stock ? html`<span class="count hidden" id="stock-count">0</span>` : ''}</button>`)}
             </div>`)}
           </nav>
           <div class="side-user">
@@ -169,29 +171,44 @@ staffGate({
       try { localStorage.setItem(PRINTED_KEY, JSON.stringify(done.slice(-200))); } catch { /* تجاهل */ }
     }
 
-    // ---------- عمود التنبيهات: نداءات الطاولات وطلبات الزبائن ----------
-    // كل تنبيه بينمسح لحاله بعد ٥ دقايق، أو بكبسة «تم»
+    // ---------- الإخطارات: كل التنبيهات التلقائية بصفحة وحدة (تبويب «الإخطارات») ----------
+    // برّا هالصفحة: صوت + رقم على التبويب بس، بلا نوافذ ولا عمود جانبي
     const LIFE_MS = 5 * 60000;
     const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم', bill: '🧾 بدها الفاتورة' };
     const DISMISS_KEY = 'ddpro-dismissed-alerts';
     let calls = [];
+    let cancelReqs = [];
+    let editReqs = [];
+    let stockLow = [];
     const orderAlerts = new Map();   // رقم الطلب ← { at, place }
     const seenCalls = new Set();
     const fresh = (t) => Date.now() - t < LIFE_MS;
     const dismissed = () => { try { return JSON.parse(localStorage.getItem(DISMISS_KEY) || '[]'); } catch { return []; } };
+    ctx.notices = [];
+    ctx.noticeListeners = new Set();
+    const mine = (r) => r.requested_by === profile.id;
     function paintAlerts() {
       const hidden = dismissed();
       const list = [
         ...calls.filter((c) => fresh(Date.parse(c.created_at))).map((c) => ({ key: `c${c.id}`, id: c.id, kind: 'call', at: Date.parse(c.created_at), title: `طاولة ${c.table_number}`, text: CALL[c.kind] })),
         ...ctx.orders.filter((o) => !o.ticket_at && o.status !== 'cancelled').map((o) => ({ key: `t${o.id}`, id: o.id, kind: 'ticket', at: Date.parse(o.created_at), title: orderPlace(o), text: `🎫 طلب #${o.id} ما انطبع للمطبخ` })),
         ...[...orderAlerts].filter(([id, o]) => fresh(o.at) && !hidden.includes(`${id}|${o.at}`)).map(([id, o]) => ({ key: `o${id}`, id, kind: 'order', at: o.at, title: o.place, text: `🛒 طلب جديد #${id}` })),
+        ...cancelReqs.filter((r) => ctx.isManager || mine(r)).map((r) => ({ key: `x${r.id}`, id: r.id, kind: 'cancel', at: Date.parse(r.requested_at), title: `طلب حذف · #${r.order_id}`, text: ctx.isManager ? `${r.requested_by_name || 'كاشير'}: ${r.reason}` : 'ناطر موافقة صاحب المحل', req: r })),
+        ...editReqs.filter((r) => ctx.isManager || mine(r)).map((r) => ({ key: `e${r.id}`, id: r.id, kind: 'edit', at: Date.parse(r.requested_at), title: `تعديل طلب · #${r.order_id}`, text: ctx.isManager ? `${r.requested_by_name || 'كاشير'}: ${r.reason}` : 'ناطر موافقة صاحب المحل', req: r })),
+        ...stockLow.map((i) => ({ key: `s${i.id}`, id: i.id, kind: 'stock', at: 0, title: i.name, text: i.stock_qty <= 0 ? '⛔ نفد من المخزون' : `⚠️ قرّب يخلص: باقي ${i.stock_qty}` })),
       ].sort((x, y) => y.at - x.at);
-      setHTML($('#alerts'), list.length ? html`<h2>التنبيهات <span class="num">(${list.length})</span></h2>
-        ${list.map((n) => html`<article class="alert-card ${n.kind}" data-key="${n.key}">
+      ctx.notices = list;
+      // العمود الجانبي: نداءات الطاولات والطلبات الجديدة وورقة المطبخ (بيضلّوا كمان بصفحة «الإخطارات»)
+      const now = list.filter((n) => ['call', 'order', 'ticket'].includes(n.kind));
+      setHTML($('#alerts'), now.length ? html`<h2>التنبيهات <span class="num">(${now.length})</span></h2>
+        ${now.map((n) => html`<article class="alert-card ${n.kind}" data-key="${n.key}">
           <b>${n.title}</b><span>${n.text}</span>
           <small class="num">${fmtTime(n.at)}${n.kind === 'ticket' ? ' · تذكير كل دقيقة' : ` · بينمسح بعد ${Math.max(1, Math.ceil((LIFE_MS - (Date.now() - n.at)) / 60000))} د`}</small>
-          ${n.kind === 'ticket' ? html`<button class="btn btn-sm btn-gold" data-ticket-print="${n.id}" type="button">🎫 اطبع للمطبخ</button>`
-            : html`<button class="btn btn-sm btn-gold" data-done="${n.id}" data-kind="${n.kind}" type="button">✓ تم</button>`}</article>`)}` : '');
+          ${n.kind === 'ticket' ? html`<button class="btn btn-sm btn-gold" data-col-act="ticket" type="button">🎫 اطبع للمطبخ</button>`
+            : html`<button class="btn btn-sm btn-gold" data-col-act="${n.kind === 'call' ? 'call' : 'seen'}" type="button">✓ تم</button>`}</article>`)}` : '');
+      const badge = $('#alert-count');
+      if (badge) { badge.textContent = list.length; badge.classList.toggle('hidden', !list.length); }
+      ctx.noticeListeners.forEach((fn) => fn(list));
     }
     async function loadCalls() {
       const { data, error } = await sb.from('service_calls').select('id, table_number, kind, created_at')
@@ -202,35 +219,55 @@ staffGate({
       calls.forEach((c) => seenCalls.add(c.id));
       paintAlerts();
     }
+    async function loadRequests() {
+      const [c, e] = await Promise.all([
+        sb.from('cancel_requests').select('*').eq('status', 'pending').order('id'),
+        sb.from('edit_requests').select('*').eq('status', 'pending').order('id'),
+      ]);
+      if (!c.error) cancelReqs = c.data;
+      if (!e.error) editReqs = e.data;
+      paintAlerts();
+    }
     function trackOrderAlerts(list) {
       const open = new Set(list.filter((o) => o.status === 'new' && !o.created_by).map((o) => o.id));
       list.forEach((o) => { if (open.has(o.id)) orderAlerts.set(o.id, { at: Date.parse(o.created_at), place: orderPlace(o) }); });
       [...orderAlerts.keys()].forEach((id) => { if (!open.has(id)) orderAlerts.delete(id); });
       paintAlerts();
     }
+    /** أزرار صفحة الإخطارات */
+    ctx.noticeAction = async (act, n) => {
+      if (act === 'ticket') { const o = ctx.orders.find((x) => x.id === n.id); if (o) await printKitchen(o, ctx); paintAlerts(); return; }
+      if (act === 'seen') {
+        try { localStorage.setItem(DISMISS_KEY, JSON.stringify([...dismissed(), `${n.id}|${orderAlerts.get(n.id)?.at}`].slice(-200))); } catch { /* تجاهل */ }
+        orderAlerts.delete(n.id); paintAlerts(); return;
+      }
+      if (act === 'call') { const { error } = await sb.rpc('resolve_call', { p_id: n.id }); if (error) toastError(error); loadCalls(); return; }
+      if (act === 'cancel-yes' || act === 'cancel-no') {
+        const { error } = await sb.rpc('decide_cancel', { p_id: n.id, p_approve: act === 'cancel-yes' });
+        if (error) toastError(error); else toast(act === 'cancel-yes' ? 'انحذف الطلب' : 'انرفض طلب الحذف', 'success');
+        loadRequests(); ctx.feed?.reload(); return;
+      }
+      if (act === 'edit-yes' || act === 'edit-no') {
+        const { error } = await sb.rpc('decide_order_edit', { p_id: n.id, p_approve: act === 'edit-yes' });
+        if (error) toastError(error); else toast(act === 'edit-yes' ? 'انطبق التعديل' : 'انرفض التعديل', 'success');
+        loadRequests(); ctx.feed?.reload(); return;
+      }
+      if (act === 'go') show(n.go);
+    };
+    ctx.loadRequests = loadRequests;
     $('#alerts').addEventListener('click', async (e) => {
-      const tp = e.target.closest('[data-ticket-print]');
-      if (tp) {
-        const o = ctx.orders.find((x) => x.id === Number(tp.dataset.ticketPrint));
-        tp.disabled = true;
-        if (o) await printKitchen(o, ctx);
-        paintAlerts();
-        return;
-      }
-      const b = e.target.closest('[data-done]');
+      const b = e.target.closest('[data-col-act]');
       if (!b) return;
-      const id = Number(b.dataset.done);
-      if (b.dataset.kind === 'order') {
-        try { localStorage.setItem(DISMISS_KEY, JSON.stringify([...dismissed(), `${id}|${orderAlerts.get(id)?.at}`].slice(-200))); } catch { /* تجاهل */ }
-        orderAlerts.delete(id);
-        paintAlerts();
-        return;
-      }
+      const n = ctx.notices.find((x) => x.key === b.closest('[data-key]').dataset.key);
+      if (!n) return;
       b.disabled = true;
-      const { error } = await sb.rpc('resolve_call', { p_id: id });
-      if (error) toastError(error);
-      loadCalls();
+      await ctx.noticeAction(b.dataset.colAct, n);
     });
+    sb.channel('approval-requests')
+      .on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'cancel_requests' }, (p) => { if (p.eventType === 'INSERT' && ctx.isManager) beep(2); loadRequests(); })
+      .on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'edit_requests' }, (p) => { if (p.eventType === 'INSERT' && ctx.isManager) beep(2); loadRequests(); })
+      .subscribe();
+    loadRequests();
     sb.channel('service-calls').on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'service_calls' }, loadCalls).subscribe();
     let ticks = 0;
     setInterval(() => {
@@ -239,7 +276,7 @@ staffGate({
       // تذكير كل دقيقة بالطلبات اللي ما انطبعتلها ورقة مطبخ
       if (ticks % 6 === 0) {
         const late = ctx.orders.filter((o) => !o.ticket_at && o.status !== 'cancelled');
-        if (late.length) { beep(2); toast(`🎫 ${late.length === 1 ? `طلب #${late[0].id}` : `${late.length} طلبات`} ما انطبع للمطبخ`, 'error', 6000); }
+        if (late.length) beep(2);   // التفاصيل بصفحة «الإخطارات»
       }
       if (ticks % 2 === 0) { loadCalls(); if (calls.some((c) => fresh(Date.parse(c.created_at)))) beep(2); }
     }, 10000);
@@ -304,10 +341,9 @@ staffGate({
       const fresh = low.filter((i) => stockSeen?.get(i.id) !== level(i));
       const first = stockSeen === null;
       stockSeen = new Map(low.map((i) => [i.id, level(i)]));
-      if (!fresh.length) return;
-      if (first || fresh.length > 1) toast(`⚠️ المخزون: ${fresh.length} ${fresh.length === 1 ? 'صنف بدو' : 'أصناف بدها'} توريد`, 'error', 7000);
-      else toast(fresh[0].stock_qty <= 0 ? `⛔ نفد «${fresh[0].name}»` : `⚠️ «${fresh[0].name}» قرّب يخلص: باقي ${fresh[0].stock_qty}`, 'error', 7000);
-      if (!first) beep(2);
+      stockLow = low;
+      paintAlerts();
+      if (fresh.length && !first) beep(2);   // التفاصيل بصفحة «الإخطارات»
     };
     let stockTimer;
     const stockSoon = () => { clearTimeout(stockTimer); stockTimer = setTimeout(ctx.checkStock, 500); };
@@ -333,9 +369,7 @@ staffGate({
         if (badge) { badge.textContent = n; badge.classList.toggle('hidden', n === 0); }
         document.title = n ? `(${n}) Daily Dose — الكاشير` : 'Daily Dose — الكاشير والإدارة';
         if (newIds.length) {
-          beep(3);
-          const t = list.find((o) => o.id === newIds[0]);
-          toast(newIds.length > 1 ? `${newIds.length} طلبات جديدة` : `طلب جديد #${newIds[0]} — ${t ? orderPlace(t) : ''}`);
+          beep(3);   // التفاصيل بصفحة «الإخطارات» وعلى «الطلبات الواردة»
           if (soundOn() && !audioReady()) toast('اضغط بأي مكان ليشتغل صوت التنبيه.', 'error');
           printNewTickets(list, newIds);
         }
@@ -346,11 +380,6 @@ staffGate({
       onError: (e) => { if (!isNetworkError(e)) toastError(e); },   // الانقطاع إله شريط خاص
     });
 
-    if (ctx.isManager) {
-      sb.channel('cancel-alerts').on('postgres_changes', { event: 'INSERT', schema: DB_SCHEMA, table: 'cancel_requests' }, (p) => {
-        beep(2); toast(`طلب حذف للطلب #${p.new.order_id}: وافق أو ارفض من «الطلبات الواردة»`, 'error', 7000);
-      }).subscribe();
-    }
 
     mountNetBar($('#net-bar'), ctx);
     backupTab.startBackupScheduler();   // النسخة التلقائية (يومي/أسبوعي) على هالجهاز

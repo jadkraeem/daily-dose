@@ -1,5 +1,5 @@
 // أجوبة فورية للمساعد: محسوبة مباشرة من بيانات المحل (دقيقة، وبتشتغل حتى لو خدمة الذكاء الاصطناعي وقفت)
-import { sb, money, fmtNum, todayYMD, dayStart, addDays, minutesSince } from './common.js?v=141';
+import { sb, money, fmtNum, todayYMD, dayStart, addDays, minutesSince } from './common.js?v=144';
 
 const STATUS = { new: 'جديد', preparing: 'قيد التحضير', ready: 'جاهز' };
 const place = (o) => (o.order_type === 'takeaway' ? 'سفري' : `طاولة ${o.table_number}`);

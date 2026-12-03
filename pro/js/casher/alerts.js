@@ -1,0 +1,59 @@
+// صفحة «الإخطارات»: كل التنبيهات التلقائية بمكان واحد (نداءات، طلبات جديدة، ورقة مطبخ، مخزون، طلبات حذف وتعديل)
+// برّا هالصفحة ما في غير صوت ورقم على التبويب.
+import { html, setHTML, money, fmtTime, withBusy } from '../common.js';
+import { emptyTpl } from './util.js';
+
+const GROUPS = [
+  ['approve', '✅ بدها موافقة', ['cancel', 'edit']],
+  ['now', '🛎️ هلق', ['call', 'order', 'ticket']],
+  ['stock', '📦 المخزون', ['stock']],
+];
+
+export function mount(el, ctx) {
+  const actions = (n) => {
+    switch (n.kind) {
+      case 'call': return html`<button class="btn btn-sm btn-gold" data-act="call" type="button">✓ تم</button>`;
+      case 'order': return html`<button class="btn btn-sm" data-act="go" data-go="orders" type="button">فتح الطلبات</button>
+        <button class="btn btn-sm btn-gold" data-act="seen" type="button">✓ شفته</button>`;
+      case 'ticket': return html`<button class="btn btn-sm btn-gold" data-act="ticket" type="button">🎫 اطبع للمطبخ</button>`;
+      case 'stock': return html`<button class="btn btn-sm" data-act="go" data-go="inventory" type="button">المخزون</button>`;
+      case 'cancel': return ctx.isManager ? html`<button class="btn btn-sm btn-danger" data-act="cancel-yes" type="button">موافقة على الحذف</button>
+        <button class="btn btn-sm" data-act="cancel-no" type="button">رفض</button>` : '';
+      case 'edit': return ctx.isManager ? html`<button class="btn btn-sm btn-gold" data-act="edit-yes" type="button">موافقة على التعديل</button>
+        <button class="btn btn-sm" data-act="edit-no" type="button">رفض</button>` : '';
+      default: return '';
+    }
+  };
+  const detail = (n) => {
+    if (n.kind === 'edit') {
+      const r = n.req;
+      return html`<div class="notice-detail">${r.summary ? html`<p>${r.summary}</p>` : ''}
+        <p class="num">الإجمالي: ${money(r.old_total)} ← <b>${money(r.new_total)}</b>${r.new_total !== r.old_total ? ` (${r.new_total > r.old_total ? '+' : '−'}${money(Math.abs(r.new_total - r.old_total))})` : ''}</p></div>`;
+    }
+    if (n.kind === 'cancel') return html`<div class="notice-detail"><p class="num">قيمة الطلب: ${money(n.req.total)}</p></div>`;
+    return '';
+  };
+
+  function paint(list) {
+    setHTML(el, html`<div class="page-head"><h2>🔔 الإخطارات <span class="muted num">(${list.length})</span></h2></div>
+      ${list.length ? GROUPS.map(([key, title, kinds]) => {
+        const part = list.filter((n) => kinds.includes(n.kind));
+        return part.length ? html`<section class="notice-group" data-group="${key}"><h3>${title} <span class="muted num">(${part.length})</span></h3>
+          <div class="notice-list">${part.map((n) => html`<article class="card notice ${n.kind}" data-key="${n.key}">
+            <div class="notice-head"><b>${n.title}</b>${n.at ? html`<small class="muted num">${fmtTime(n.at)}</small>` : ''}</div>
+            <span>${n.text}</span>${detail(n)}
+            <div class="row notice-actions">${actions(n)}</div></article>`)}</div></section>` : '';
+      }) : emptyTpl('ما في إخطارات هلق', 'أي نداء أو طلب أو تنبيه مخزون أو طلب موافقة بيطلع هون لحاله.')}`);
+  }
+
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const n = ctx.notices.find((x) => x.key === b.closest('[data-key]').dataset.key);
+    if (!n) return;
+    await withBusy(b, () => ctx.noticeAction(b.dataset.act, { ...n, go: b.dataset.go }));
+  });
+  ctx.noticeListeners.add(paint);
+  paint(ctx.notices);
+  return () => ctx.noticeListeners.delete(paint);
+}

@@ -5,6 +5,23 @@ import { printThermal } from './thermal.js';
 
 const METHOD = { cash: 'كاش', card: 'بطاقة' };
 
+/**
+ * الأصناف المتطابقة بسطر واحد: بعد ضم طلبات الطاولة (بعد ورقة المطبخ) نفس الصنف بنفس السعر بيصير سطر وحد
+ * بكمية مجموعة، والملاحظات المختلفة بتنكتب تحته.
+ */
+export function groupLines(lines) {
+  const map = new Map();
+  (lines || []).forEach((l) => {
+    const key = `${l.item_id ?? l.item_name}|${l.unit_price ?? ''}|${l.unit_discount ?? 0}`;
+    const g = map.get(key);
+    if (!g) { map.set(key, { ...l, qty: Number(l.qty), line_total: Number(l.line_total || 0), notes: l.note ? [l.note] : [] }); return; }
+    g.qty += Number(l.qty);
+    g.line_total += Number(l.line_total || 0);
+    if (l.note && !g.notes.includes(l.note)) g.notes.push(l.note);
+  });
+  return [...map.values()].map((g) => ({ ...g, note: g.notes.join(' · ') || null }));
+}
+
 /** سعر الواحدة قبل الخصم (الخصم بينكتب تحت لحالو) */
 const unitOf = (l) => (l.unit_price != null ? Number(l.unit_price) : Math.round(Number(l.line_total || 0) / Math.max(1, Number(l.qty))));
 
@@ -19,7 +36,7 @@ export function receiptTpl(o, settings) {
     <hr>
     <table class="items">
       <thead><tr><th>الصنف</th><th>السعر</th><th>العدد</th><th>الإجمالي</th></tr></thead>
-      <tbody>${(o.order_items || []).map((l) => html`<tr>
+      <tbody>${groupLines(o.order_items).map((l) => html`<tr>
         <td>${l.item_name}${l.note ? html`<div class="note">✎ ${l.note}</div>` : ''}</td>
         <td class="n">${fmtNum(unitOf(l))}</td><td class="n">${l.qty}</td><td class="n">${fmtNum(unitOf(l) * Number(l.qty))}</td></tr>`)}</tbody>
     </table>

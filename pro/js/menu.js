@@ -39,6 +39,21 @@ if (scanned) {
 }
 let tableFromQR = scanned || readScan();
 
+// التطبيق مثبّت ومفتوح وانمسح كود طاولة تانية: منبدّل للطاولة الجديدة فورًا (كان يضل على القديمة)
+const tableFromURL = (u) => {
+  const v = new URL(u, location.href).searchParams.get('table');
+  return v && v.trim() === 'takeaway' ? 'takeaway' : v && /^[0-9]{1,3}$/.test(v.trim()) ? Number(v.trim()) : null;
+};
+if ('launchQueue' in window) {
+  window.launchQueue.setConsumer((params) => {
+    const t = params && params.targetURL ? tableFromURL(params.targetURL) : null;
+    if (!t || t === tableFromQR) return;
+    tableFromQR = t; touchScan(); cart = []; sync(); showWhere();
+    history.replaceState(null, '', location.pathname + location.hash);
+    toast(t === 'takeaway' ? 'طلب سفري' : 'صرت على طاولة ' + t);
+  });
+}
+
 // بناء آمن: كل نص من القاعدة بيروح textContent
 function h(tag, attrs, kids) {
   const el = document.createElement(tag);

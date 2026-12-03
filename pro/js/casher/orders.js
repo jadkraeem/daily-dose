@@ -6,7 +6,7 @@ import {
 } from '../common.js';
 import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js';
 import { loadingTpl, errorTpl, emptyTpl } from './util.js';
-import { printInvoice, kitchenTpl, printKitchen } from './receipt.js';
+import { printInvoice, kitchenTpl, printKitchen, groupLines } from './receipt.js';
 import { printThermal } from './thermal.js';
 import { askReason } from './reason.js';
 import { openPayment } from './payment.js';
@@ -33,6 +33,7 @@ export function mount(el, ctx) {
   let sort = (() => { try { return localStorage.getItem(SORT_KEY) || 'old'; } catch { return 'old'; } })();
   let histDate = todayYMD();
   let histOrders = [];
+  let pendingEdits = new Set();   // طلبات تعديل ناطرة موافقة صاحب المحل
   let requests = [];   // طلبات الإلغاء المنتظرة
 
   setHTML(el, html`
@@ -52,13 +53,7 @@ export function mount(el, ctx) {
     const { data, error } = await sb.from('cancel_requests').select('*').eq('status', 'pending').order('id');
     if (error) return;
     requests = data;
-    setHTML(cancelBox, requests.length ? html`<div class="card cancel-box" role="status">
-      <h3>⚠️ طلبات حذف بانتظار موافقة صاحب المحل</h3>
-      ${requests.map((r) => html`<div class="cancel-row" data-req="${r.id}">
-        <span><b class="num">#${r.order_id}</b> · ${money(r.total)} · ${r.requested_by_name}: ${r.reason}</span>
-        ${ctx.isManager ? html`<span class="row"><button class="btn btn-sm btn-danger" data-decide="1" type="button">موافقة على الحذف</button>
-          <button class="btn btn-sm" data-decide="0" type="button">رفض</button></span>` : ''}</div>`)}
-    </div>` : '');
+    setHTML(cancelBox, '');   // طلبات الموافقة صارت بصفحة «الإخطارات» بس
     renderActive();
   }
 
@@ -87,7 +82,7 @@ export function mount(el, ctx) {
           <span class="muted num" style="font-size:12px">#${o.id} · ${fmtTime(o.created_at)}</span>${payBadge(o)}</div>
         ${!ctx.isManager && requests.some((r) => r.order_id === o.id) ? html`<div style="margin-bottom:4px"><span class="badge badge-warn">🕒 الحذف ناطر موافقة صاحب المحل</span></div>` : ''}
         ${o.customer_phone ? html`<div style="font-size:13px;margin-bottom:4px">📞 <a href="tel:${o.customer_phone}" dir="ltr" class="num">${o.customer_phone}</a></div>` : ''}
-        ${(o.order_items || []).map((l) => html`<div class="order-line"><span class="q num">${l.qty}×</span>${l.item_name}
+        ${groupLines(o.order_items).map((l) => html`<div class="order-line"><span class="q num">${l.qty}×</span>${l.item_name}
           ${l.note ? html`<span class="note">✎ ${l.note}</span>` : ''}</div>`)}
         <div class="row" style="justify-content:space-between;margin-top:8px;font-weight:800">
           <span>الإجمالي</span><span class="num" style="color:var(--gold)">${money(o.total)}</span></div>
@@ -167,6 +162,8 @@ export function mount(el, ctx) {
     if (!box) return;
     if (error) { setHTML(box, errorTpl(error)); return; }
     histOrders = data;
+    const pe = await sb.from('edit_requests').select('order_id').eq('status', 'pending');
+    pendingEdits = new Set((pe.data || []).map((r) => r.order_id));
     if (!data.length) { setHTML(box, emptyTpl('لا توجد طلبات في هذا اليوم')); return; }
     const paid = data.filter((o) => o.paid_at && o.status !== 'cancelled').reduce((s, o) => s + Number(o.total), 0);
     setHTML(box, html`
@@ -175,11 +172,13 @@ export function mount(el, ctx) {
         <thead><tr><th>#</th><th>الوقت</th><th>المكان</th><th>الأصناف</th><th>الإجمالي</th><th>الحالة</th><th>الدفع</th><th></th></tr></thead>
         <tbody>${data.map((o) => html`<tr data-id="${o.id}">
           <td class="num">${o.id}</td><td class="num">${fmtTime(o.created_at)}</td><td>${orderPlace(o)}</td>
-          <td class="wrap">${o.order_items.map((l) => `${l.qty}× ${l.item_name}`).join('، ')}</td>
+          <td class="wrap">${groupLines(o.order_items).map((l) => `${l.qty}× ${l.item_name}`).join('، ')}</td>
           <td class="num">${money(o.total)}</td>
           <td><span class="badge ${STATUS_BADGE[o.status]}">${o.merged_into ? `انضم لـ#${o.merged_into}` : o.deleted_at ? 'محذوف' : STATUS_LABELS[o.status]}</span></td>
           <td>${o.status === 'cancelled' ? '—' : payBadge(o)}</td>
           <td><div class="row">${!o.paid_at && o.status !== 'cancelled' ? html`<button class="btn btn-sm btn-ok" data-pay type="button">تحصيل</button>` : ''}
+            ${o.status !== 'cancelled' && !o.merged_into ? (pendingEdits.has(o.id) ? html`<span class="badge badge-warn">🕒 تعديل ناطر موافقة</span>`
+              : html`<button class="btn btn-sm" data-hist-edit type="button">✏️ تعديل</button>`) : ''}
             <button class="btn btn-sm btn-ghost" data-print type="button">🖨</button>
             ${removeTpl(o)}</div></td></tr>`)}
         </tbody></table></div>`);
@@ -347,6 +346,114 @@ export function mount(el, ctx) {
     });
   }
 
+  /**
+   * تعديل طلب من «السجل» (حتى المدفوع): بتعدّل على مسودة، وبتبعتها مع السبب.
+   * الكاشير: ما بينطبق لحتى يوافق صاحب المحل من «الإخطارات». صاحب المحل: بينطبق فورًا.
+   */
+  async function requestEdit(o) {
+    const lines = (o.order_items || []).map((l) => ({ id: l.id, name: l.item_name, qty: l.qty, price: Number(l.unit_price) - Number(l.unit_discount || 0), note: l.note || '',
+      orig: { qty: l.qty, price: Number(l.unit_price) - Number(l.unit_discount || 0), note: l.note || '' } }));
+    const added = [];
+    let menu = (recall('pos')?.items || []).filter((i) => !i.hidden);
+    sb.from('menu_items').select('id, name, name_en, price, hidden').order('sort').order('id').then(({ data }) => { if (data) menu = data.filter((i) => !i.hidden); });
+    const m = openModal(`تعديل الطلب #${o.id} من السجل`, html`<div data-draft></div>
+      <form data-draft-add novalidate style="margin-top:12px"><h4 style="margin-bottom:6px">+ إضافة صنف</h4>
+        <div class="field suggest-field"><input class="input" name="name" maxlength="80" placeholder="اكتب اسم الصنف…" autocomplete="off" aria-label="اسم الصنف">
+          <div class="suggest hidden" data-suggest role="listbox"></div></div>
+        <div class="grid-2"><input class="input num" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="السعر" aria-label="السعر">
+          <input class="input num" name="qty" type="number" min="1" max="50" value="1" inputmode="numeric" aria-label="الكمية"></div>
+        <button class="btn btn-sm" type="submit" style="margin-top:8px">أضف للمسودة</button></form>
+      <div class="field" style="margin-top:12px"><label for="re-why">سبب التعديل</label>
+        <input class="input" id="re-why" maxlength="300" placeholder="مثال: الزبون رجّع صنف، غلط بالسعر"></div>
+      <p class="form-error" role="alert"></p>
+      <button class="btn btn-gold" data-draft-send type="button">${ctx.isManager ? '✓ طبّق التعديل' : '📨 أرسل لصاحب المحل'}</button>
+      <p class="muted" style="font-size:12px;margin-top:8px">${o.paid_at ? 'الطلب مدفوع: إذا تغيّر الإجمالي، الفرق بينسجّل على الطلب وبيبين بالصندوق. ' : ''}${ctx.isManager ? '' : 'ما بينطبق شي لحتى يوافق صاحب المحل.'}</p>`);
+    const box = $('[data-draft]', m.body);
+    const unit = (l) => (Number.isInteger(l.price) ? l.price : 0);
+    const total = () => lines.reduce((a, l) => a + (l.qty ? unit(l) * l.qty : 0), 0) + added.reduce((a, x) => a + x.price * x.qty, 0);
+    const paint = () => setHTML(box, html`${lines.map((l, i) => html`<div class="edit-line ${l.qty ? '' : 'removed'}" data-i="${i}">
+        <div class="el-head"><b>${l.name}</b><span class="num muted">${l.qty ? money(unit(l) * l.qty) : 'منشال'}</span></div>
+        <div class="el-ctrl">
+          <div class="el-qty"><button class="btn btn-sm" type="button" data-dq="-1">−</button><span class="num" style="min-width:24px;text-align:center">${l.qty}</span>
+            <button class="btn btn-sm" type="button" data-dq="1">+</button></div>
+          <label class="el-price"><span class="muted">سعر الواحدة</span><input class="input num" data-dprice type="number" min="0" step="1" inputmode="numeric" value="${l.price}"></label>
+          ${l.qty ? html`<button class="btn btn-sm btn-red" type="button" data-drm>🗑</button>` : html`<button class="btn btn-sm" type="button" data-dback>↺ رجّعه</button>`}
+        </div>
+        <input class="input el-note" data-dnote maxlength="200" placeholder="ملاحظة" value="${l.note}"></div>`)}
+      ${added.map((x, i) => html`<div class="edit-line added"><div class="el-head"><b>+ ${x.name}</b><span class="num">${x.qty} × ${money(x.price)}</span>
+        <button class="btn btn-sm btn-ghost" type="button" data-dadd-rm="${i}">✕</button></div></div>`)}
+      <div class="row" style="justify-content:space-between;margin-top:10px;font-weight:800"><span>الإجمالي</span>
+        <span class="num">${money(o.total)} ← <b style="color:var(--gold)">${money(total())}</b></span></div>`);
+    paint();
+    box.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-i]');
+      const da = e.target.closest('[data-dadd-rm]');
+      if (da) { added.splice(Number(da.dataset.daddRm), 1); paint(); return; }
+      if (!row) return;
+      const l = lines[Number(row.dataset.i)];
+      const q = e.target.closest('[data-dq]');
+      if (q) l.qty = Math.min(50, Math.max(0, l.qty + Number(q.dataset.dq)));
+      else if (e.target.closest('[data-drm]')) l.qty = 0;
+      else if (e.target.closest('[data-dback]')) l.qty = l.orig.qty;
+      else return;
+      paint();
+    });
+    box.addEventListener('change', (e) => {
+      const row = e.target.closest('[data-i]');
+      if (!row) return;
+      const l = lines[Number(row.dataset.i)];
+      if (e.target.matches('[data-dprice]')) { const v = Number(e.target.value); l.price = Number.isInteger(v) && v >= 0 ? v : l.orig.price; paint(); }
+      if (e.target.matches('[data-dnote]')) l.note = e.target.value.trim();
+    });
+    // إضافة صنف للمسودة (اقتراحات من المنيو)
+    const af = $('[data-draft-add]', m.body), sug = $('[data-suggest]', af);
+    let picked = null;
+    af.name.addEventListener('input', () => {
+      picked = null;
+      const q = af.name.value.trim();
+      const list = q ? fuzzy(menu, q, (i) => [i.name, i.name_en]).slice(0, 6) : [];
+      sug.classList.toggle('hidden', !list.length);
+      setHTML(sug, html`${list.map((i) => html`<button type="button" data-pick="${i.id}"><span>${i.name}</span><span class="num muted">${money(i.price)}</span></button>`)}`);
+    });
+    sug.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pick]');
+      picked = b && menu.find((i) => i.id === Number(b.dataset.pick));
+      if (!picked) return;
+      af.name.value = picked.name; af.price.value = picked.price; sug.classList.add('hidden');
+    });
+    af.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = af.name.value.trim(), price = Number(af.price.value), qty = Number(af.qty.value || 1);
+      if (!name || !Number.isInteger(price) || price < 0 || !Number.isInteger(qty) || qty < 1 || qty > 50) { toast('اكتب الاسم والسعر والكمية.', 'error'); return; }
+      added.push({ name, price, qty, item: picked?.name === name ? picked.id : null, menuPrice: picked?.price });
+      af.reset(); picked = null; paint();
+    });
+    $('[data-draft-send]', m.body).addEventListener('click', async (e) => {
+      const err = $('.form-error', m.body);
+      const ops = [], parts = [];
+      lines.forEach((l) => {
+        if (l.qty !== l.orig.qty) { ops.push({ op: 'qty', line: l.id, qty: l.qty }); parts.push(l.qty ? `${l.name}: ${l.orig.qty} ← ${l.qty}` : `شيل ${l.name}`); }
+        if (l.qty && l.price !== l.orig.price) { ops.push({ op: 'price', line: l.id, price: l.price }); parts.push(`سعر ${l.name}: ${l.orig.price} ← ${l.price}`); }
+        if (l.qty && l.note !== l.orig.note) { ops.push({ op: 'note', line: l.id, note: l.note }); parts.push(`ملاحظة ${l.name}`); }
+      });
+      added.forEach((x) => {
+        ops.push(x.item ? { op: 'add', item: x.item, qty: x.qty, ...(x.price !== Number(x.menuPrice) ? { price: x.price } : {}) } : { op: 'manual', name: x.name, qty: x.qty, price: x.price });
+        parts.push(`+ ${x.qty}× ${x.name}`);
+      });
+      const why = $('#re-why', m.body).value.trim();
+      if (!ops.length) { err.textContent = 'ما غيّرت شي.'; return; }
+      if (why.length < 3) { err.textContent = 'اكتب سبب التعديل.'; return; }
+      await withBusy(e.currentTarget, async () => {
+        const { data, error } = await sb.rpc('request_order_edit', { p_order_id: o.id, p_ops: ops, p_reason: why, p_summary: parts.join(' · ') });
+        if (error) { err.textContent = error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0031.' : errMsg(error); return; }
+        m.close();
+        toast(data.applied ? `انطبق التعديل على الطلب #${o.id}` : 'انبعت التعديل لصاحب المحل. بينطبق بعد موافقته.', 'success', 6000);
+        ctx.loadRequests?.();
+        renderHistory();
+      });
+    });
+  }
+
   /** الزبون بدّل طاولته: كل طلباته المفتوحة ونداءاته بتنتقل معه */
   async function moveTable(o) {
     const from = o.table_number;
@@ -417,6 +524,7 @@ export function mount(el, ctx) {
     if (e.target.closest('[data-more]')) { moreMenu(o); return; }
     if (e.target.closest('[data-move]')) { await moveTable(o); return; }
     if (e.target.closest('[data-edit-order]')) { editOrder(o); return; }
+    if (e.target.closest('[data-hist-edit]')) { if (o.paid_at) requestEdit(o); else editOrder(o); return; }
     if (e.target.closest('[data-pay]')) {
       const r = await openPayment(o, ctx);
       if (r && mode === 'history') renderHistory();

@@ -1,15 +1,15 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=141';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=141';
-import { kitchenTpl, printKitchen } from './receipt.js?v=141';
-import { search as fuzzy } from '../search.js?v=141';
-import { arrange } from '../menu-order.js?v=141';
-import { printThermal } from './thermal.js?v=141';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=141';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=144';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=144';
+import { kitchenTpl, printKitchen } from './receipt.js?v=144';
+import { search as fuzzy } from '../search.js?v=144';
+import { arrange } from '../menu-order.js?v=144';
+import { printThermal } from './thermal.js?v=144';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=144';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=141';
+import { openPayment } from './payment.js?v=144';
 
 const MAX_NOTE = 200;
 
