@@ -73,14 +73,53 @@
   function load() {
     try {
       const raw = localStorage.getItem(DB_KEY);
-      if (raw) { cache = JSON.parse(raw); cache.item_usd ||= []; cache.edit_requests ||= []; cache.fx_settings ||= [{ id: 1, usd_rate: null, updated_at: nowISO() }]; return cache; }
+      if (raw) { cache = JSON.parse(raw); cache.item_usd ||= []; cache.edit_requests ||= []; ingDefaults(cache); cache.fx_settings ||= [{ id: 1, usd_rate: null, updated_at: nowISO() }]; return cache; }
     } catch (e) { /* نبدأ من جديد */ }
     cache = seed();
+    ingDefaults(cache);
     persist(cache);
     return cache;
   }
   function persist(db) {
     try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { /* المتصفح يمنع التخزين: نكمل بالذاكرة */ }
+  }
+  // ---------- المواد الخام والمقادير (متل dd_0033) ----------
+  function ingDefaults(db) {
+    if (db.ingredients) return;
+    db.seq ||= {};
+    db.ingredients = []; db.recipe_lines = []; db.ingredient_movements = []; db.ing_applied = {};
+    const add = (name, unit, pack_size, pack_price, stock, low) => { const id = (db.seq.ingredients = (db.seq.ingredients || 0) + 1); db.ingredients.push({ id, name, unit, pack_size, pack_price, stock_qty: stock, low_threshold: low }); return id; };
+    // أسعار التجربة على قدّ أسعار منيو التجربة
+    const bean = add('بن تركي', 'g', 1000, 2200, 3000, 500), esp = add('بن اسبريسو', 'g', 1000, 3000, 2000, 400);
+    const milk = add('حليب', 'ml', 1000, 160, 6000, 2000), sugar = add('سكر', 'g', 1000, 120, 4000, 1000), cup = add('كاسة ورق', 'pc', 50, 250, 200, 50);
+    const rec = (re, lines) => (db.menu_items || []).filter((m) => re.test(m.name)).forEach((m) => lines.forEach(([ing, qty]) => db.recipe_lines.push({ item_id: m.id, ingredient_id: ing, qty })));
+    rec(/^قهوة/, [[bean, 10], [sugar, 8]]);
+    rec(/اسبري?سو/, [[esp, 9]]);
+    rec(/كابتشينو|لاتيه/, [[esp, 18], [milk, 150], [cup, 1]]);
+    // الطلبات الموجودة قبل الميزة: ما منخصم منها شي
+    (db.order_items || []).forEach((l) => { db.ing_applied[l.id] = { item: l.item_id, qty: l.qty }; });
+  }
+  // متل التريغر: أي سطر طلب انضاف/تغيّر/انشال (أو الطلب انحذف) بيخصم أو بيرجّع الفرق
+  function syncIngredients(db, ctx) {
+    ingDefaults(db);
+    const applied = db.ing_applied, now = {};
+    const cancelled = new Set((db.orders || []).filter((o) => o.status === 'cancelled').map((o) => o.id));
+    (db.order_items || []).forEach((l) => { now[l.id] = { item: l.item_id, qty: cancelled.has(l.order_id) ? 0 : l.qty, order: l.order_id }; });
+    const ids = new Set([...Object.keys(applied), ...Object.keys(now)]);
+    ids.forEach((id) => {
+      const was = applied[id] || { item: null, qty: 0 }, cur = now[id] || { item: was.item, qty: 0, order: null };
+      if (cur.item == null && was.item != null && now[id]) { applied[id] = { item: was.item, qty: was.qty }; return; }   // صنف انحذف من المنيو
+      const use = {};
+      db.recipe_lines.filter((r) => r.item_id === was.item).forEach((r) => { use[r.ingredient_id] = (use[r.ingredient_id] || 0) - r.qty * was.qty; });
+      db.recipe_lines.filter((r) => r.item_id === cur.item).forEach((r) => { use[r.ingredient_id] = (use[r.ingredient_id] || 0) + r.qty * cur.qty; });
+      Object.entries(use).forEach(([ing, q]) => {
+        if (!q) return;
+        const i = db.ingredients.find((x) => x.id === Number(ing)); if (!i) return;
+        i.stock_qty = Math.round((i.stock_qty - q) * 100) / 100;
+        db.ingredient_movements.push({ id: (db.seq.ingredient_movements = (db.seq.ingredient_movements || 0) + 1), ingredient_id: i.id, change: -q, reason: q > 0 ? 'sale' : 'cancel', order_id: cur.order, note: null, created_by: ctx?.uid || null, created_at: nowISO() });
+      });
+      if (now[id]) applied[id] = { item: cur.item, qty: cur.qty }; else delete applied[id];
+    });
   }
   function commit(db, events) {
     persist(db);
@@ -1095,6 +1134,80 @@
       events.push({ kind: 'pg', table: 'orders', event: 'UPDATE', new: clone(o) });
       return null;
     },
+    // ---------- التكلفة والمقادير (dd_0033) ----------
+    costing_data(db, ctx) {
+      need(ctx.role === 'manager', 'هذه العملية لصاحب المحل فقط.', '42501');
+      ingDefaults(db);
+      const name = (id) => db.profiles.find((x) => x.id === id)?.full_name;
+      return {
+        ingredients: db.ingredients.map((i) => ({ ...i, used_in: db.recipe_lines.filter((r) => r.ingredient_id === i.id).length })).sort((a, b) => a.name.localeCompare(b.name, 'ar')),
+        recipes: db.recipe_lines.map((r) => ({ ...r })),
+        moves: db.ingredient_movements.slice(-80).reverse().map((m) => { const i = db.ingredients.find((x) => x.id === m.ingredient_id); return { ...m, name: i?.name || '—', unit: i?.unit, by: name(m.created_by) || (m.reason === 'sale' ? 'زبون' : null) }; }),
+      };
+    },
+    ingredients_stock(db, ctx) {
+      requireTill(ctx); ingDefaults(db);
+      return db.ingredients.map(({ id, name, unit, pack_size, stock_qty, low_threshold }) => ({ id, name, unit, pack_size, stock_qty, low_threshold })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    },
+    save_ingredient(db, ctx, p) {
+      need(ctx.role === 'manager', 'هذه العملية لصاحب المحل فقط.', '42501'); ingDefaults(db);
+      const name = String(p.p_name || '').trim().replace(/\s+/g, ' ');
+      need(name.length >= 1 && name.length <= 60, 'اكتب اسم المادة.');
+      need(['g', 'ml', 'pc'].includes(p.p_unit), 'اختر الوحدة.');
+      need(Number(p.p_pack_size) > 0, 'حجم العبوة غير صحيح.');
+      need(Number.isInteger(Number(p.p_pack_price)) && Number(p.p_pack_price) >= 0, 'سعر العبوة غير صحيح.');
+      need(Number(p.p_low) >= 0, 'حد التنبيه غير صحيح.');
+      need(!db.ingredients.some((i) => i.name.toLowerCase() === name.toLowerCase() && i.id !== p.p_id), 'في مادة بنفس الاسم.');
+      if (p.p_id == null) {
+        const id = (db.seq.ingredients = (db.seq.ingredients || 0) + 1);
+        db.ingredients.push({ id, name, unit: p.p_unit, pack_size: Number(p.p_pack_size), pack_price: Number(p.p_pack_price), stock_qty: Number(p.p_stock) > 0 ? Number(p.p_stock) : 0, low_threshold: Number(p.p_low) });
+        if (Number(p.p_stock) > 0) db.ingredient_movements.push({ id: (db.seq.ingredient_movements = (db.seq.ingredient_movements || 0) + 1), ingredient_id: id, change: Number(p.p_stock), reason: 'restock', order_id: null, note: 'رصيد افتتاحي', created_by: ctx.uid, created_at: nowISO() });
+        audit(db, ctx, 'إضافة مادة خام', name, '');
+        return id;
+      }
+      const i = db.ingredients.find((x) => x.id === Number(p.p_id)); need(i, 'المادة غير موجودة.');
+      need(i.unit === p.p_unit || !db.recipe_lines.some((r) => r.ingredient_id === i.id), 'ما فيك تغيّر وحدة مادة مستعملة بالمقادير. اعمل مادة جديدة.');
+      if (i.pack_price !== Number(p.p_pack_price) || i.pack_size !== Number(p.p_pack_size)) audit(db, ctx, 'تعديل سعر مادة خام', name, `${i.pack_size} بـ ${i.pack_price} ← ${p.p_pack_size} بـ ${p.p_pack_price}`);
+      Object.assign(i, { name, unit: p.p_unit, pack_size: Number(p.p_pack_size), pack_price: Number(p.p_pack_price), low_threshold: Number(p.p_low) });
+      return i.id;
+    },
+    delete_ingredient(db, ctx, p) {
+      need(ctx.role === 'manager', 'هذه العملية لصاحب المحل فقط.', '42501'); ingDefaults(db);
+      const n = db.recipe_lines.filter((r) => r.ingredient_id === Number(p.p_id)).length;
+      need(!n, `هالمادة داخلة بمقادير ${n} صنف. شيلها من المقادير أول.`);
+      const i = db.ingredients.find((x) => x.id === Number(p.p_id)); need(i, 'المادة غير موجودة.');
+      db.ingredients = db.ingredients.filter((x) => x !== i);
+      db.ingredient_movements = db.ingredient_movements.filter((m) => m.ingredient_id !== i.id);
+      audit(db, ctx, 'حذف مادة خام', i.name, '');
+      return null;
+    },
+    save_recipe(db, ctx, p) {
+      need(ctx.role === 'manager', 'هذه العملية لصاحب المحل فقط.', '42501'); ingDefaults(db);
+      const m = db.menu_items.find((x) => x.id === Number(p.p_item)); need(m, 'الصنف غير موجود.');
+      const lines = Array.isArray(p.p_lines) ? p.p_lines : null;
+      need(lines && lines.length <= 40, 'المقادير غير صالحة.');
+      need(lines.every((l) => typeof l.ingredient_id === 'number' && typeof l.qty === 'number' && l.qty > 0 && l.qty <= 100000 && db.ingredients.some((i) => i.id === l.ingredient_id)), 'المقادير غير صالحة: اختر المادة واكتب كمية أكبر من صفر.');
+      need(new Set(lines.map((l) => l.ingredient_id)).size === lines.length, 'نفس المادة مكتوبة مرتين.');
+      db.recipe_lines = db.recipe_lines.filter((r) => r.item_id !== m.id).concat(lines.map((l) => ({ item_id: m.id, ingredient_id: l.ingredient_id, qty: Math.round(l.qty * 100) / 100 })));
+      audit(db, ctx, 'تعديل مقادير صنف', m.name, `${lines.length} مادة`);
+      return null;
+    },
+    move_ingredient(db, ctx, p) {
+      requireTill(ctx); ingDefaults(db);
+      need(['restock', 'waste', 'adjust'].includes(p.p_reason), 'سبب الحركة غير صالح.');
+      need(p.p_reason === 'restock' || ctx.role === 'manager', 'التالف والجرد لصاحب المحل فقط.', '42501');
+      need(p.p_pack_price == null || ctx.role === 'manager', 'تغيير السعر لصاحب المحل فقط.', '42501');
+      const ch = Math.round(Number(p.p_change) * 100) / 100;
+      need(ch && Math.abs(ch) <= 1e8, 'الكمية غير صحيحة.');
+      need(!(p.p_reason === 'restock' && ch < 0), 'التوريد لازم يكون كمية موجبة.');
+      need(!(p.p_reason === 'waste' && ch > 0), 'التالف لازم يكون كمية سالبة.');
+      const i = db.ingredients.find((x) => x.id === Number(p.p_id)); need(i, 'المادة غير موجودة.');
+      i.stock_qty = Math.round((i.stock_qty + ch) * 100) / 100;
+      if (p.p_pack_price != null) i.pack_price = Number(p.p_pack_price);
+      db.ingredient_movements.push({ id: (db.seq.ingredient_movements = (db.seq.ingredient_movements || 0) + 1), ingredient_id: i.id, change: ch, reason: p.p_reason, order_id: null, note: (p.p_note || '').trim() || null, created_by: ctx.uid, created_at: nowISO() });
+      if (p.p_reason !== 'restock') audit(db, ctx, p.p_reason === 'waste' ? 'تالف مادة خام' : 'جرد مادة خام', i.name, String(ch));
+      return i.stock_qty;
+    },
     adjust_stock(db, ctx, p, events) {
       requireTill(ctx);
       need(ctx.role === 'manager' || p.p_reason === 'restock', 'التالف وتصحيح الجرد لصاحب المحل فقط.', '42501');
@@ -1478,6 +1591,7 @@
       const db = db0();
       const events = [];
       const data = fn(db, me(), params || {}, events);
+      syncIngredients(db, me());
       commit(db, events);
       return { data: data === undefined ? null : clone(data), error: null };
     } catch (e) {

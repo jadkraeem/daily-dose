@@ -3,6 +3,7 @@ import {
   sb, html, setHTML, $, toast, errMsg, withBusy, openModal, formData, fmtDateTime,
 } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
+import { fmtQty, levelBadge, levelOf, moveIngredientForm } from './ingredients.js';
 
 const REASON = { restock: 'توريد', sale: 'بيع', waste: 'تالف', adjust: 'تصحيح جرد', cancel: 'إرجاع (إلغاء طلب)' };
 
@@ -10,16 +11,19 @@ export function mount(el, ctx) {
   let items = [];
   let moves = [];
   let untracked = [];
+  let ings = [];   // المواد الخام (الكميات بس، بلا أسعار)
 
   async function load() {
     if (!items.length) setHTML(el, loadingTpl());
-    const [i, m, p] = await Promise.all([
+    const [i, m, p, g] = await Promise.all([
       sb.from('menu_items').select('id, name, track_stock, stock_qty, low_stock_threshold, available, categories(name)')
         .order('name'),
       sb.from('stock_movements').select('id, change, reason, note, created_at, order_id, created_by, menu_items(name)')
         .order('created_at', { ascending: false }).limit(60),
       sb.from('profiles').select('id, full_name'),
+      sb.rpc('ingredients_stock'),
     ]);
+    ings = g.error ? [] : g.data;
     if (i.error) { setHTML(el, errorTpl(i.error)); return; }
     items = i.data.filter((x) => x.track_stock).sort((a, b) => (a.stock_qty - a.low_stock_threshold) - (b.stock_qty - b.low_stock_threshold));
     untracked = i.data.filter((x) => !x.track_stock);
@@ -58,6 +62,15 @@ export function mount(el, ctx) {
             <button class="btn btn-sm btn-ghost" data-untrack type="button">إيقاف التتبّع</button>` : ''}
           </div></td></tr>`)}</tbody></table></div>`
         : emptyTpl('لسا ما في أصناف بالمخزون', 'اضغط «إضافة صنف للمخزون» واكتب الكمية الموجودة.')}
+
+      ${ings.length ? html`<div class="section"><h3>🧂 المواد الخام</h3>
+        <p class="muted" style="margin-bottom:8px">بتنخصم لحالها مع كل بيعة حسب مقادير الصنف. لما توصل بضاعة اضغط «+ توريد».${ctx.isManager ? ' الأسعار والمقادير من «التكلفة والمقادير».' : ''}</p>
+        <div class="table-wrap"><table class="data">
+        <thead><tr><th>المادة</th><th>بالمخزون</th><th>نبّهني عند</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>${[...ings].sort((a, b) => ({ out: 0, low: 1, ok: 2 }[levelOf(a)] - { out: 0, low: 1, ok: 2 }[levelOf(b)])).map((x) => html`<tr data-ing="${x.id}">
+          <td><b>${x.name}</b></td><td class="num"><b>${fmtQty(x.stock_qty, x.unit)}</b></td><td class="num">${fmtQty(x.low_threshold, x.unit)}</td>
+          <td>${levelBadge(x)}</td>
+          <td><button class="btn btn-sm btn-ok" data-ing-restock type="button">+ توريد</button></td></tr>`)}</tbody></table></div></div>` : ''}
 
       <div class="section"><h3>آخر الحركات</h3>
         ${moves.length ? html`<div class="table-wrap"><table class="data">
@@ -152,6 +165,12 @@ export function mount(el, ctx) {
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-track]')) return trackForm();
+    const ir = e.target.closest('[data-ing-restock]');
+    if (ir) {
+      const x = ings.find((y) => y.id === Number(ir.closest('[data-ing]').dataset.ing));
+      if (x) moveIngredientForm(x, 'restock', { isManager: false, onDone: load });
+      return;
+    }
     const own = e.target.closest('[data-limit], [data-untrack]');
     if (own) {
       const x = items.find((y) => y.id === Number(own.closest('[data-id]').dataset.id));

@@ -1,7 +1,7 @@
 // صفحة «الإخطارات»: كل التنبيهات التلقائية بمكان واحد (نداءات، طلبات جديدة، ورقة مطبخ، مخزون، طلبات حذف وتعديل)
 // برّا هالصفحة ما في غير صوت ورقم على التبويب.
-import { html, setHTML, money, fmtTime, withBusy } from '../common.js?v=152';
-import { emptyTpl } from './util.js?v=152';
+import { html, setHTML, money, fmtTime, withBusy } from '../common.js?v=153';
+import { emptyTpl } from './util.js?v=153';
 
 const GROUPS = [
   ['approve', '✅ بدها موافقة', ['cancel', 'edit']],
@@ -16,7 +16,9 @@ export function mount(el, ctx) {
       case 'order': return html`<button class="btn btn-sm" data-act="go" data-go="orders" type="button">فتح الطلبات</button>
         <button class="btn btn-sm btn-gold" data-act="seen" type="button">✓ شفته</button>`;
       case 'ticket': return html`<button class="btn btn-sm btn-gold" data-act="ticket" type="button">🎫 اطبع للمطبخ</button>`;
-      case 'stock': return html`<button class="btn btn-sm" data-act="go" data-go="inventory" type="button">المخزون</button>`;
+      case 'stock': return n.key.startsWith('i') && ctx.isManager
+        ? html`<button class="btn btn-sm" data-act="go" data-go="costing" type="button">المواد الخام</button>`
+        : html`<button class="btn btn-sm" data-act="go" data-go="inventory" type="button">المخزون</button>`;
       case 'cancel': return ctx.isManager ? html`<button class="btn btn-sm btn-danger" data-act="cancel-yes" type="button">موافقة على الحذف</button>
         <button class="btn btn-sm" data-act="cancel-no" type="button">رفض</button>` : '';
       case 'edit': return ctx.isManager ? html`<button class="btn btn-sm btn-gold" data-act="edit-yes" type="button">موافقة على التعديل</button>

@@ -383,3 +383,48 @@ fieldset.duties.hidden { display: none; }
 /* اقتراح صنف من الملاحظة بنقطة البيع */
 .cart-line .note-sug { margin-top: 6px; display: grid; gap: 4px; }
 .cart-line .note-sug-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 1px dashed var(--gold); border-radius: var(--r-sm); font-size: 12.5px; font-weight: 700; }
+
+/* ---------- التكلفة والمقادير ---------- */
+.cost-views { margin-bottom: 14px; flex-wrap: wrap; }
+.cost-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.cost-list { min-width: 0; }
+@media (min-width: 1100px) { .cost-layout.editing { grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); } }
+.cost-table tr[data-item] { cursor: default; transition: background .2s; }
+.cost-table tr.on td { background: var(--gold-soft); }
+.cost-table td small { font-size: 12px; }
+.pct { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: 8px; }
+.pct .bar-track { height: 8px; }
+.pct.ok .bar { background: var(--ok); } .pct.warn .bar { background: var(--warn); } .pct.danger .bar { background: var(--danger); }
+.pct.ok span, .pct-text.ok { color: var(--ok); }
+.pct.warn span, .pct-text.warn { color: var(--warn); }
+.pct.danger span, .pct-text.danger { color: var(--danger); }
+.notice-soft { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 12px; border-style: dashed; }
+
+.cost-editor { position: sticky; top: 76px; padding: 16px; max-height: calc(100vh - 96px); overflow: auto; }
+.cost-editor[hidden] { display: none; }
+@media (max-width: 1099px) { .cost-editor { position: static; max-height: none; order: -1; } }
+.ce-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.ce-head h3 { font-size: 18px; color: var(--gold-2); }
+.ce-lines { display: grid; gap: 8px; }
+.ce-line { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 84px auto; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-2); }
+.ce-qty { display: flex; align-items: center; gap: 6px; }
+.ce-qty .input { min-width: 0; }
+.ce-cost { font-size: 13px; color: var(--muted); text-align: end; }
+@media (max-width: 520px) {
+  .ce-line { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .ce-line select { grid-column: 1 / -1; }
+}
+.ce-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.ce-sum > div { background: var(--card-2); border-radius: var(--r-sm); padding: 10px 12px; }
+.ce-sum small { display: block; color: var(--muted); font-size: 12px; }
+.ce-sum b { font-size: 18px; }
+.ce-hint { padding: 8px 12px; border: 1px dashed var(--gold); border-radius: var(--r-sm); background: var(--gold-soft); font-size: 13.5px; margin-bottom: 10px; }
+
+.qty-unit { display: flex; gap: 6px; }
+.qty-unit .input:first-child { flex: 1; min-width: 0; }
+.qty-unit select { width: auto; }
+.ing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; }
+.ing-unit-cost { margin: -4px 0 12px; font-size: 13px; min-height: 1em; }
+.ing-table td .row { flex-wrap: nowrap; }
+@media (max-width: 900px) { .ing-table td .row { flex-wrap: wrap; } }
+@media (max-width: 600px) { .cost-views { display: flex; width: 100%; } .cost-views button { flex: 1; padding: 7px 6px; font-size: 12.5px; } }

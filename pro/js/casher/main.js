@@ -24,6 +24,8 @@ import * as offersTab from './offers.js';
 import * as eventsTab from './events.js';
 import * as reportsTab from './reports.js';
 import * as stocktakeTab from './stocktake.js';
+import * as costingTab from './costing.js';
+import { fmtQty } from './ingredients.js';
 import * as itemsReportTab from './items-report.js';
 import * as backupTab from './backup.js';
 import * as staffTab from './staff.js';
@@ -63,6 +65,7 @@ const GROUPS = [
     { key: 'fx', icon: '💱', label: 'سعر الصرف', mod: fxTab, roles: M },
     { key: 'reports', icon: '📊', label: 'التقارير والمبيعات', mod: reportsTab, roles: M },
     { key: 'items-report', icon: '🏆', label: 'تقرير الأصناف', mod: itemsReportTab, roles: M },
+    { key: 'costing', icon: '🧮', label: 'التكلفة والمقادير', mod: costingTab, roles: M },
     { key: 'stocktake', icon: '📋', label: 'الجرد (يومي/أسبوعي/شهري)', mod: stocktakeTab, roles: M },
     { key: 'employees', icon: '👥', label: 'الموظفين والرواتب', mod: employeesTab, roles: M },
     { key: 'audit', icon: '🕵️', label: 'سجل التتبع', mod: auditTab, roles: M },
@@ -180,6 +183,7 @@ staffGate({
     let cancelReqs = [];
     let editReqs = [];
     let stockLow = [];
+    let ingLow = [];   // المواد الخام (dd_0033)
     const orderAlerts = new Map();   // رقم الطلب ← { at, place }
     const seenCalls = new Set();
     const fresh = (t) => Date.now() - t < LIFE_MS;
@@ -196,6 +200,7 @@ staffGate({
         ...cancelReqs.filter((r) => ctx.isManager || mine(r)).map((r) => ({ key: `x${r.id}`, id: r.id, kind: 'cancel', at: Date.parse(r.requested_at), title: `طلب حذف · #${r.order_id}`, text: ctx.isManager ? `${r.requested_by_name || 'كاشير'}: ${r.reason}` : 'ناطر موافقة صاحب المحل', req: r })),
         ...editReqs.filter((r) => ctx.isManager || mine(r)).map((r) => ({ key: `e${r.id}`, id: r.id, kind: 'edit', at: Date.parse(r.requested_at), title: `تعديل طلب · #${r.order_id}`, text: ctx.isManager ? `${r.requested_by_name || 'كاشير'}: ${r.reason}` : 'ناطر موافقة صاحب المحل', req: r })),
         ...stockLow.map((i) => ({ key: `s${i.id}`, id: i.id, kind: 'stock', at: 0, title: i.name, text: i.stock_qty <= 0 ? '⛔ نفد من المخزون' : `⚠️ قرّب يخلص: باقي ${i.stock_qty}` })),
+        ...ingLow.map((i) => ({ key: `i${i.id}`, id: i.id, kind: 'stock', at: 0, title: i.name, text: Number(i.stock_qty) <= 0 ? '⛔ مادة خام خلصت' : `⚠️ مادة خام قرّبت تخلص: باقي ${fmtQty(i.stock_qty, i.unit)}` })),
       ].sort((x, y) => y.at - x.at);
       ctx.notices = list;
       // العمود الجانبي: نداءات الطاولات والطلبات الجديدة وورقة المطبخ (بيضلّوا كمان بصفحة «الإخطارات»)
@@ -332,16 +337,24 @@ staffGate({
     // ---------- تنبيهات المخزون (من أي قسم) ----------
     let stockSeen = null;   // رقم الصنف ← 'low' أو 'out'
     ctx.checkStock = async () => {
-      const { data, error } = await sb.from('menu_items').select('id, name, track_stock, stock_qty, low_stock_threshold').eq('track_stock', true);
+      const [{ data, error }, ing] = await Promise.all([
+        sb.from('menu_items').select('id, name, track_stock, stock_qty, low_stock_threshold').eq('track_stock', true),
+        sb.rpc('ingredients_stock'),
+      ]);
       if (error) return;
       const low = data.filter((i) => i.stock_qty <= i.low_stock_threshold);
+      // المواد الخام: إذا القاعدة لسا ما فيها الميزة (أو بلا نت) منكمّل بالأصناف بس
+      const ingL = ing.error ? ingLow : (ing.data || []).filter((i) => Number(i.stock_qty) <= Number(i.low_threshold));
       const badge = $('#stock-count');
-      if (badge) { badge.textContent = low.length; badge.classList.toggle('hidden', !low.length); }
-      const level = (i) => (i.stock_qty <= 0 ? 'out' : 'low');
-      const fresh = low.filter((i) => stockSeen?.get(i.id) !== level(i));
+      const total = low.length + ingL.length;
+      if (badge) { badge.textContent = total; badge.classList.toggle('hidden', !total); }
+      const level = (i) => (Number(i.stock_qty) <= 0 ? 'out' : 'low');
+      const all = [...low.map((i) => ['s' + i.id, level(i)]), ...ingL.map((i) => ['i' + i.id, level(i)])];
+      const fresh = all.filter(([k, l]) => stockSeen?.get(k) !== l);
       const first = stockSeen === null;
-      stockSeen = new Map(low.map((i) => [i.id, level(i)]));
+      stockSeen = new Map(all);
       stockLow = low;
+      ingLow = ingL;
       paintAlerts();
       if (fresh.length && !first) beep(2);   // التفاصيل بصفحة «الإخطارات»
     };

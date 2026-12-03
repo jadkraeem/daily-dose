@@ -28,6 +28,8 @@ end $$;
 -- المخزون: كل الكميات صفر (بلا سطر بسجل التتبع لكل صنف)
 select set_config('cafe.fx', '1', true);
 update cafe.menu_items set stock_qty = 0 where stock_qty <> 0;
+-- المواد الخام (إذا موجودة): بتضل بأسعارها ومقاديرها، والكمية بتصير صفر
+do $$ begin if to_regclass('cafe.ingredients') is not null then execute 'update cafe.ingredients set stock_qty = 0 where stock_qty <> 0'; end if; end $$;
 select set_config('cafe.fx', '', true);
 
 alter table cafe.audit_log disable trigger audit_log_no_truncate;
@@ -36,6 +38,7 @@ do $$ begin
   execute 'truncate cafe.order_items, cafe.cancel_requests, cafe.stock_movements, cafe.salary_payments, cafe.orders, '
        || 'cafe.expenses, cafe.shifts, cafe.service_calls, cafe.audit_log'
        || case when to_regclass('cafe.edit_requests') is not null then ', cafe.edit_requests' else '' end
+       || case when to_regclass('cafe.ingredient_movements') is not null then ', cafe.ingredient_movements' else '' end
        || ' restart identity';
 end $$;
 alter table cafe.audit_log enable trigger audit_log_no_truncate;
