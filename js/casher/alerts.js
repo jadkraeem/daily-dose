@@ -1,7 +1,7 @@
 // صفحة «الإخطارات»: كل التنبيهات التلقائية بمكان واحد (نداءات، طلبات جديدة، ورقة مطبخ، مخزون، طلبات حذف وتعديل)
 // برّا هالصفحة ما في غير صوت ورقم على التبويب.
-import { html, setHTML, money, fmtTime, withBusy } from '../common.js?v=144';
-import { emptyTpl } from './util.js?v=144';
+import { html, setHTML, money, fmtTime, withBusy } from '../common.js?v=145';
+import { emptyTpl } from './util.js?v=145';
 
 const GROUPS = [
   ['approve', '✅ بدها موافقة', ['cancel', 'edit']],

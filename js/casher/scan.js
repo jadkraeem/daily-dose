@@ -1,5 +1,5 @@
 // مسح رمز بطاقة الولاء بالكاميرا (قارئ المتصفح إذا موجود، وإلا مكتبة jsQR المرفقة)
-import { html, $, openModal } from '../common.js?v=144';
+import { html, $, openModal } from '../common.js?v=145';
 
 const CODE = /^[A-HJ-NP-Z2-9]{10}$/;
 /** يستخرج رمز البطاقة من نص الرمز (رابط ?c=… أو الرمز نفسه) */
