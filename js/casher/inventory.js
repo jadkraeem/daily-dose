@@ -1,8 +1,8 @@
 // المخزون والكميات: الكاشير بيضيف ويورّد ويحدد حد التنبيه · التالف وتصحيح الجرد لصاحب المحل
 import {
   sb, html, setHTML, $, toast, errMsg, withBusy, openModal, formData, fmtDateTime,
-} from '../common.js?v=148';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=148';
+} from '../common.js?v=151';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=151';
 
 const REASON = { restock: 'توريد', sale: 'بيع', waste: 'تالف', adjust: 'تصحيح جرد', cancel: 'إرجاع (إلغاء طلب)' };
 

@@ -138,8 +138,8 @@ export function artFor(code, item) {
 // ---------- النكهات: شارات صغيرة جنب الرسمة حسب اسم الصنف (لحد اتنين) ----------
 // مثلاً «أركيلة مسكه ونعنع» = أركيلة + نقطة مسكة + ورقة نعنع، «ميلك شيك فريز» = كاسة + فريز
 export const FLAVORS = {
-  mint: '<path d="M14 50C14 26 30 12 52 12c0 24-14 40-38 38z"/><path d="M14 50L44 20M25 39l-7-3M32 32l-4-8M39 25l2-8"/>',
-  musk: '<path d="M32 8c10 16 18 24 18 34a18 18 0 0 1-36 0c0-10 8-18 18-34z"/><path d="M24 44a8 8 0 0 0 8 8"/>',
+  mint: '<path d="M30 60C28 42 32 24 44 6"/><path d="M31 42c-13-3-22 4-24 15 11 2 22-3 24-15z"/><path d="M35 27c11-9 22-7 26 2-9 7-20 7-26-2z"/><path d="M40 15c-7-8-5-14 0-14 5 2 5 8 0 14z"/><path d="M14 52c6-3 11-6 16-9M44 28c5 0 9 0 13 1"/>',
+  musk: '<rect x="8" y="18" width="28" height="18" rx="8" transform="rotate(-14 22 27)"/><rect x="28" y="32" width="28" height="18" rx="8" transform="rotate(10 42 41)"/><path d="M14 24c3-2 8-3 12-2M34 38c4-1 8-1 12 1"/>',
   grapes: '<circle cx="24" cy="26" r="7"/><circle cx="40" cy="26" r="7"/><circle cx="32" cy="38" r="7"/><circle cx="20" cy="40" r="6"/><circle cx="44" cy="40" r="6"/><circle cx="32" cy="52" r="6"/><path d="M32 19V8M32 12c6-4 12-2 14 2"/>',
   berries: '<circle cx="22" cy="40" r="10"/><circle cx="42" cy="40" r="10"/><circle cx="32" cy="23" r="10"/><path d="M32 13c2-4 6-6 10-6"/>',
   strawberry: '<path d="M32 56C18 46 12 34 14 26c2-6 10-8 18-6 8-2 16 0 18 6 2 8-4 20-18 30z"/><path d="M22 18l10 6 10-6M32 24V10"/><path d="M24 32h.01M32 38h.01M40 32h.01M28 45h.01M36 45h.01"/>',
@@ -171,6 +171,7 @@ export const FLAVORS = {
   ginger: '<path d="M14 40c0-8 8-10 12-6 2-8 12-10 14-2 6-4 14 0 12 8-2 6-10 8-14 6-4 6-14 8-20 2-4-2-4-6-4-8z"/><path d="M24 26l-4-10M40 30l4-12"/>',
   coconut: '<circle cx="32" cy="34" r="20"/><path d="M20 26c4-4 8-4 12 0M30 26c4-4 8-4 12 0"/><circle cx="26" cy="20" r="2"/><circle cx="38" cy="20" r="2"/>',
   blue: '<path d="M32 8c10 16 18 24 18 34a18 18 0 0 1-36 0c0-10 8-18 18-34z"/><path d="M22 40h20M24 47h16"/>',
+  fruits: '<path d="M22 30c-8 0-12 6-12 13s5 13 12 13 12-6 12-13-4-13-12-13z"/><path d="M22 30c0-6 4-10 10-10"/><path d="M38 56c-2-12 4-24 16-28-1 12-6 22-16 28z"/><path d="M42 18c4-6 10-7 14-3-4 6-10 6-14 3z"/>',
   sparkle: '<path d="M32 8l5 19 19 5-19 5-5 19-5-19-19-5 19-5z"/>',
 };
 
@@ -186,7 +187,7 @@ const FLAVOR_WORDS = [
   [/مانغا|منغا|مانجا|مانجو|mango/i, 'mango'],
   [/أناناس|اناناس|pineapple/i, 'pineapple'],
   [/كيوي|kiwi/i, 'kiwi'],
-  [/موز|banana/i, 'banana'],
+  [/(^|\s)موز(\s|$)|banana/i, 'banana'],   // «موز» ككلمة (مو «موزاريلا»)
   [/دراق|خوخ|peach/i, 'peach'],
   [/جوز الهند|كوكونت|coconut/i, 'coconut'],
   [/لوتس|lotus/i, 'biscuit'],
@@ -204,11 +205,12 @@ const FLAVOR_WORDS = [
   [/نخله|نخلة|palm/i, 'palm'],
   [/فاخر|ملكي|رويال|royal|premium/i, 'crown'],
   [/بولو|polo/i, 'ring'],
-  [/سبايسي|حار|فاير|هلبينو|spicy|hot sauce|jalape/i, 'chili'],
+  [/سبايسي|حار|فاير|هلبينو|اربياتا|ماكسيكانو|مكسيكي|spicy|hot sauce|jalape|arrabbiata/i, 'chili'],
   [/جبنة|جبن|تشيز|قشقوان|موزاريلا|مونزريلا|شيدر|cheese/i, 'cheese'],
   [/ماشروم|فطر|mushroom/i, 'mushroom'],
   [/باربكيو|مدخن|مدخّن|مشوي|bbq|barbecue|smoked/i, 'flame'],
   [/(^|\s)بلو(\s|$)|هاشتاق بلو|blue/i, 'blue'],
+  [/فواكه|فروت|fruits?/i, 'fruits'],
   [/دوز|ديلي دوز|dose/i, 'sparkle'],
 ];
 
@@ -225,16 +227,29 @@ export function flavorsOf(item) {
   return list.sort((a, b) => a.at - b.at).slice(0, 2).map((h) => h.f);   // بترتيبها بالاسم
 }
 
-/** الرسمة كاملة: الشكل الأساسي + شارات النكهة جنب بعض تحت */
+// وين بتنحط النكهة متل زينة على المنتج: [x, y, حجم] للنكهة الأولى والتانية
+const GARNISH = {
+  shisha: [[30, 30, 0.5], [2, 28, 0.55]],          // ملفوفة حوالي قاعدة الأركيلة (الأولى يمين متل الاسم)
+  cup: [[34, 0, 0.44], [0, 30, 0.42]], tea: [[34, 0, 0.44], [0, 30, 0.42]], espresso: [[34, 4, 0.42], [0, 30, 0.4]],
+  frappe: [[36, 0, 0.42], [0, 30, 0.42]], juice: [[36, 0, 0.42], [0, 32, 0.42]], mojito: [[0, 6, 0.42], [0, 32, 0.42]],
+  can: [[36, 18, 0.42], [0, 18, 0.42]], energy: [[36, 18, 0.42], [0, 18, 0.42]], mate: [[36, 0, 0.42], [0, 32, 0.42]],
+  // حلويات: الإضافة فوق الحلو
+  pancake: [[22, -4, 0.42], [40, 14, 0.36]], waffle: [[34, -6, 0.44], [-4, 34, 0.4]], crepe: [[36, -6, 0.42], [-2, -6, 0.38]],
+  brownie: [[36, -8, 0.42], [-2, -4, 0.38]], cake: [[34, -2, 0.42], [-2, 8, 0.36]], icecream: [[36, 0, 0.42], [0, 8, 0.38]],
+  // أكل: الإضافة جنب الطبق أو فوقه
+  burger: [[36, 30, 0.44], [-2, 30, 0.42]], sandwich: [[22, -8, 0.44], [40, 34, 0.38]], chicken: [[-2, 30, 0.44], [36, 34, 0.4]],
+  plate: [[22, 20, 0.36], [38, -4, 0.36]], fries: [[38, 30, 0.42], [-4, 30, 0.4]], pasta: [[36, -6, 0.42], [-2, -4, 0.38]],
+  salad: [[36, -6, 0.42], [-2, -4, 0.38]], pizza: [[38, 30, 0.4], [-2, 30, 0.38]], steak: [[36, 30, 0.42], [-2, 34, 0.4]],
+  soup: [[38, 0, 0.4], [-2, 0, 0.38]], dip: [[36, -2, 0.42], [-2, -2, 0.38]], breakfast: [[38, 30, 0.4], [-2, 30, 0.38]],
+};
+
+/** الرسمة كاملة: النكهة ملفوفة على المنتج متل الزينة (نفس اللون، أفتح، بلا دواير)، والمنتج قدّام بحجمه الكامل */
 export function artSvg(code, item) {
-  const base = ART[artFor(code, item)] || ART.star;
-  // سلطة الفواكه وأمثالها: الرسمة نفسها فواكه، ما في داعي لشارة
-  const fl = ['fruitbowl'].includes(artFor(code, item)) ? [] : flavorsOf(item);
+  const kind = artFor(code, item);
+  const base = ART[kind] || ART.star;
+  const fl = ['fruitbowl'].includes(kind) ? [] : flavorsOf(item);
   if (!fl.length) return base;
-  // الشكل الأساسي فوق بالنص، والنكهات بصف تحته (بلا ما يغطّوا عليه)
-  const xs = fl.length === 1 ? [32] : [43, 21];   // من اليمين لليسار متل الاسم
-  return `<g transform="translate(11.5 -1) scale(.64)">${base}</g>` + fl.map((f, i) => {
-    const cx = xs[i], cy = 52;
-    return `<circle class="fl-bg" cx="${cx}" cy="${cy}" r="10.5"/><g class="fl" transform="translate(${cx - 8.3} ${cy - 8.3}) scale(.26)">${FLAVORS[f]}</g>`;
-  }).join('');
+  const spots = GARNISH[kind] || [[34, 0, 0.44], [0, 32, 0.42]];
+  const back = fl.map((f, i) => { const [x, y, k] = spots[i]; return `<g transform="translate(${x} ${y}) scale(${k})">${FLAVORS[f]}</g>`; }).join('');
+  return `<g class="fl-back">${back}</g>${base}`;
 }

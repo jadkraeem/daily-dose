@@ -1,40 +1,40 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=148';
+import { DB_SCHEMA } from '../config.js?v=151';
 import {
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=148';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=148';
-import { mountAssistant } from '../assistant.js?v=148';
-import { printThermal } from './thermal.js?v=148';
-import { kitchenTpl, printKitchen } from './receipt.js?v=148';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=148';
-import { mountNetBar } from './netbar.js?v=148';
-import * as dashboardTab from './dashboard.js?v=148';
-import * as posTab from './pos.js?v=148';
-import * as ordersTab from './orders.js?v=148';
-import * as shiftsTab from './shifts.js?v=148';
-import * as expensesTab from './expenses.js?v=148';
-import * as menuTab from './menu-admin.js?v=148';
-import * as inventoryTab from './inventory.js?v=148';
-import * as tablesTab from './tables.js?v=148';
-import * as offersTab from './offers.js?v=148';
-import * as eventsTab from './events.js?v=148';
-import * as reportsTab from './reports.js?v=148';
-import * as stocktakeTab from './stocktake.js?v=148';
-import * as itemsReportTab from './items-report.js?v=148';
-import * as backupTab from './backup.js?v=148';
-import * as staffTab from './staff.js?v=148';
-import * as wifiTab from './wifi.js?v=148';
-import * as settingsTab from './settings.js?v=148';
-import * as printerTab from './printer.js?v=148';
-import * as fxTab from './fx.js?v=148';
-import * as employeesTab from './employees.js?v=148';
-import * as auditTab from './audit.js?v=148';
-import * as loyaltyTab from './loyalty.js?v=148';
-import * as alertsTab from './alerts.js?v=148';
+} from '../common.js?v=151';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=151';
+import { mountAssistant } from '../assistant.js?v=151';
+import { printThermal } from './thermal.js?v=151';
+import { kitchenTpl, printKitchen } from './receipt.js?v=151';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=151';
+import { mountNetBar } from './netbar.js?v=151';
+import * as dashboardTab from './dashboard.js?v=151';
+import * as posTab from './pos.js?v=151';
+import * as ordersTab from './orders.js?v=151';
+import * as shiftsTab from './shifts.js?v=151';
+import * as expensesTab from './expenses.js?v=151';
+import * as menuTab from './menu-admin.js?v=151';
+import * as inventoryTab from './inventory.js?v=151';
+import * as tablesTab from './tables.js?v=151';
+import * as offersTab from './offers.js?v=151';
+import * as eventsTab from './events.js?v=151';
+import * as reportsTab from './reports.js?v=151';
+import * as stocktakeTab from './stocktake.js?v=151';
+import * as itemsReportTab from './items-report.js?v=151';
+import * as backupTab from './backup.js?v=151';
+import * as staffTab from './staff.js?v=151';
+import * as wifiTab from './wifi.js?v=151';
+import * as settingsTab from './settings.js?v=151';
+import * as printerTab from './printer.js?v=151';
+import * as fxTab from './fx.js?v=151';
+import * as employeesTab from './employees.js?v=151';
+import * as auditTab from './audit.js?v=151';
+import * as loyaltyTab from './loyalty.js?v=151';
+import * as alertsTab from './alerts.js?v=151';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
