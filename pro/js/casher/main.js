@@ -2,7 +2,7 @@
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
 import { DB_SCHEMA } from '../config.js';
-import {
+import { money,
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
 } from '../common.js';
@@ -87,6 +87,7 @@ staffGate({
       settings: null,
       orders: [],
       ordersListeners: new Set(),
+      expenseListeners: new Set(),   // انحسم طلب تعديل مصروف
       menuListeners: new Set(),   // تغيّر المنيو أو الأسعار
       async loadSettings() {
         let { data, error } = await sb.from('settings').select('*').maybeSingle();
@@ -182,6 +183,7 @@ staffGate({
     let calls = [];
     let cancelReqs = [];
     let editReqs = [];
+    let expReqs = [];
     let stockLow = [];
     let ingLow = [];   // المواد الخام (dd_0033)
     const orderAlerts = new Map();   // رقم الطلب ← { at, place }
@@ -199,6 +201,7 @@ staffGate({
         ...[...orderAlerts].filter(([id, o]) => fresh(o.at) && !hidden.includes(`${id}|${o.at}`)).map(([id, o]) => ({ key: `o${id}`, id, kind: 'order', at: o.at, title: o.place, text: `🛒 طلب جديد #${id}` })),
         ...cancelReqs.filter((r) => ctx.isManager || mine(r)).map((r) => ({ key: `x${r.id}`, id: r.id, kind: 'cancel', at: Date.parse(r.requested_at), title: `طلب حذف · #${r.order_id}`, text: ctx.isManager ? `${r.requested_by_name || 'كاشير'}: ${r.reason}` : 'ناطر موافقة صاحب المحل', req: r })),
         ...editReqs.filter((r) => ctx.isManager || mine(r)).map((r) => ({ key: `e${r.id}`, id: r.id, kind: 'edit', at: Date.parse(r.requested_at), title: `تعديل طلب · #${r.order_id}`, text: ctx.isManager ? `${r.requested_by_name || 'كاشير'}: ${r.reason}` : 'ناطر موافقة صاحب المحل', req: r })),
+        ...expReqs.filter((r) => ctx.isManager || mine(r)).map((r) => ({ key: `p${r.id}`, id: r.id, kind: 'expense', at: Date.parse(r.requested_at), title: `${r.changes.void ? 'إلغاء' : 'تعديل'} مصروف · ${money(r.before.amount)}`, text: ctx.isManager ? `${r.requested_by_name || 'كاشير'}: ${r.reason}` : 'ناطر موافقة صاحب المحل', req: r })),
         ...stockLow.map((i) => ({ key: `s${i.id}`, id: i.id, kind: 'stock', at: 0, title: i.name, text: i.stock_qty <= 0 ? '⛔ نفد من المخزون' : `⚠️ قرّب يخلص: باقي ${i.stock_qty}` })),
         ...ingLow.map((i) => ({ key: `i${i.id}`, id: i.id, kind: 'stock', at: 0, title: i.name, text: Number(i.stock_qty) <= 0 ? '⛔ مادة خام خلصت' : `⚠️ مادة خام قرّبت تخلص: باقي ${fmtQty(i.stock_qty, i.unit)}` })),
       ].sort((x, y) => y.at - x.at);
@@ -225,10 +228,12 @@ staffGate({
       paintAlerts();
     }
     async function loadRequests() {
-      const [c, e] = await Promise.all([
+      const [c, e, x] = await Promise.all([
         sb.from('cancel_requests').select('*').eq('status', 'pending').order('id'),
         sb.from('edit_requests').select('*').eq('status', 'pending').order('id'),
+        sb.from('expense_requests').select('*').eq('status', 'pending').order('id'),
       ]);
+      if (!x.error) expReqs = x.data;
       if (!c.error) cancelReqs = c.data;
       if (!e.error) editReqs = e.data;
       paintAlerts();
@@ -257,6 +262,11 @@ staffGate({
         if (error) toastError(error); else toast(act === 'edit-yes' ? 'انطبق التعديل' : 'انرفض التعديل', 'success');
         loadRequests(); ctx.feed?.reload(); return;
       }
+      if (act === 'expense-yes' || act === 'expense-no') {
+        const { error } = await sb.rpc('decide_expense_edit', { p_id: n.id, p_approve: act === 'expense-yes' });
+        if (error) toastError(error); else toast(act === 'expense-yes' ? 'انطبق تعديل المصروف' : 'انرفض التعديل', 'success');
+        loadRequests(); ctx.refreshShift?.(); ctx.expenseListeners.forEach((fn) => fn()); return;
+      }
       if (act === 'go') show(n.go);
     };
     ctx.loadRequests = loadRequests;
@@ -271,6 +281,7 @@ staffGate({
     sb.channel('approval-requests')
       .on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'cancel_requests' }, (p) => { if (p.eventType === 'INSERT' && ctx.isManager) beep(2); loadRequests(); })
       .on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'edit_requests' }, (p) => { if (p.eventType === 'INSERT' && ctx.isManager) beep(2); loadRequests(); })
+      .on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'expense_requests' }, (p) => { if (p.eventType === 'INSERT' && ctx.isManager && p.new?.status === 'pending') beep(2); loadRequests(); ctx.expenseListeners.forEach((fn) => fn()); })
       .subscribe();
     loadRequests();
     sb.channel('service-calls').on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'service_calls' }, loadCalls).subscribe();

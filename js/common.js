@@ -1,7 +1,7 @@
 // =========================================================
 // Daily Dose — أدوات مشتركة لكل الصفحات
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=154';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=155';
 
 const PROFILE_KEY = 'ddpro-cache-profile';   // لفتح الكاشير وقت انقطاع النت
 const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };

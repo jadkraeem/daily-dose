@@ -2,9 +2,10 @@
 // برّا هالصفحة ما في غير صوت ورقم على التبويب.
 import { html, setHTML, money, fmtTime, withBusy } from '../common.js';
 import { emptyTpl } from './util.js';
+import { EXPENSE_CATS } from './expenses.js';
 
 const GROUPS = [
-  ['approve', '✅ بدها موافقة', ['cancel', 'edit']],
+  ['approve', '✅ بدها موافقة', ['cancel', 'edit', 'expense']],
   ['now', '🛎️ هلق', ['call', 'order', 'ticket']],
   ['stock', '📦 المخزون', ['stock']],
 ];
@@ -23,8 +24,19 @@ export function mount(el, ctx) {
         <button class="btn btn-sm" data-act="cancel-no" type="button">رفض</button>` : '';
       case 'edit': return ctx.isManager ? html`<button class="btn btn-sm btn-gold" data-act="edit-yes" type="button">موافقة على التعديل</button>
         <button class="btn btn-sm" data-act="edit-no" type="button">رفض</button>` : '';
+      case 'expense': return ctx.isManager ? html`<button class="btn btn-sm btn-gold" data-act="expense-yes" type="button">موافقة</button>
+        <button class="btn btn-sm" data-act="expense-no" type="button">رفض</button>` : '';
       default: return '';
     }
+  };
+  const expenseDiff = (r) => {
+    if (r.changes.void) return html`<div class="notice-detail"><p>إلغاء المصروف كامل: <b class="num">${money(r.before.amount)}</b> · ${EXPENSE_CATS[r.before.category]}${r.before.description ? ` · ${r.before.description}` : ''}</p></div>`;
+    const a = r.before, b = r.changes;
+    return html`<div class="notice-detail">
+      <p class="num">المبلغ: ${money(a.amount)}${b.amount !== a.amount ? html` ← <b>${money(b.amount)}</b>` : ''}</p>
+      <p>النوع: ${EXPENSE_CATS[a.category]}${b.category !== a.category ? html` ← <b>${EXPENSE_CATS[b.category]}</b>` : ''}</p>
+      ${(a.description ?? '') !== (b.description ?? '') ? html`<p>الوصف: ${a.description || '—'} ← <b>${b.description || '—'}</b></p>` : a.description ? html`<p>الوصف: ${a.description}</p>` : ''}
+      ${a.from_drawer !== b.from_drawer ? html`<p>من الصندوق: ${a.from_drawer ? 'نعم' : 'لا'} ← <b>${b.from_drawer ? 'نعم' : 'لا'}</b></p>` : ''}</div>`;
   };
   const detail = (n) => {
     if (n.kind === 'edit') {
@@ -32,6 +44,7 @@ export function mount(el, ctx) {
       return html`<div class="notice-detail">${r.summary ? html`<p>${r.summary}</p>` : ''}
         <p class="num">الإجمالي: ${money(r.old_total)} ← <b>${money(r.new_total)}</b>${r.new_total !== r.old_total ? ` (${r.new_total > r.old_total ? '+' : '−'}${money(Math.abs(r.new_total - r.old_total))})` : ''}</p></div>`;
     }
+    if (n.kind === 'expense') return expenseDiff(n.req);
     if (n.kind === 'cancel') return html`<div class="notice-detail"><p class="num">قيمة الطلب: ${money(n.req.total)}</p></div>`;
     return '';
   };

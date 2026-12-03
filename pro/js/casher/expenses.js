@@ -1,5 +1,5 @@
-// المصاريف: تسجيل ومتابعة (المدير والكاشير؛ التعديل والحذف للمدير)
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, formData, downloadCSV, addDays, dayStart } from '../common.js';
+// المصاريف: تسجيل ومتابعة. صاحب المحل بيعدّل ويلغي فورًا، والكاشير بيبعت التعديل لموافقته (dd_0035)
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js';
 import { presetRange, rangeBarTpl } from './reports.js';
 import { askReason } from './reason.js';
@@ -14,19 +14,22 @@ export function mount(el, ctx) {
   let preset = 'today';
   let [from, to] = presetRange(preset);
   let rows = [];
+  let pending = new Set();   // مصاريف إلها تعديل ناطر موافقة
 
   async function load() {
     setHTML(el, html`${rangeBarTpl(preset, from, to)}<div id="ex-body">${loadingTpl()}</div>`);
-    const [ex, pr] = await Promise.all([
+    const [ex, pr, rq] = await Promise.all([
       sb.from('expenses').select('*').gte('spent_at', dayStart(from).toISOString()).lt('spent_at', dayStart(to).toISOString())
         .order('spent_at', { ascending: false }).limit(1000),
       sb.from('profiles').select('id, full_name'),
+      sb.from('expense_requests').select('expense_id').eq('status', 'pending'),
     ]);
     const body = $('#ex-body', el);
     if (!body) return;
     if (ex.error) { setHTML(body, errorTpl(ex.error)); return; }
     const names = new Map((pr.data || []).map((p) => [p.id, p.full_name]));
     rows = ex.data.map((r) => ({ ...r, by: names.get(r.created_by) }));
+    pending = new Set((rq.data || []).map((r) => r.expense_id));
     render(body);
   }
 
@@ -47,17 +50,58 @@ export function mount(el, ctx) {
         ${byCat.slice(0, 4).map(([k, v]) => html`<div class="kpi"><small>${EXPENSE_CATS[k]}</small><b>${money(v)}</b></div>`)}
       </div>
       ${rows.length ? html`<div class="table-wrap"><table class="data">
-        <thead><tr><th>التاريخ</th><th>النوع</th><th>الوصف</th><th>المبلغ</th><th>من الصندوق</th><th>بواسطة</th>${ctx.isManager ? html`<th></th>` : ''}</tr></thead>
+        <thead><tr><th>التاريخ</th><th>النوع</th><th>الوصف</th><th>المبلغ</th><th>من الصندوق</th><th>بواسطة</th><th></th></tr></thead>
         <tbody>${rows.map((r) => html`<tr data-id="${r.id}">
           <td class="num" style="font-size:12px">${fmtDateTime(r.spent_at)}</td><td>${EXPENSE_CATS[r.category]}</td>
           <td class="wrap">${r.description ?? ''}</td><td class="num"><b>${money(r.amount)}</b></td>
           <td>${r.from_drawer ? html`<span class="badge badge-warn">نعم</span>` : html`<span class="muted">لا</span>`}</td>
           <td>${r.by ?? '—'}</td>
-          ${ctx.isManager ? html`<td>${r.voided_at ? html`<span class="badge badge-danger" title="${r.void_reason}">ملغى</span>` : html`<button class="btn btn-sm btn-danger" data-del type="button">إلغاء</button>`}</td>` : ''}
+          <td>${r.voided_at ? html`<span class="badge badge-danger" title="${r.void_reason}">ملغى</span>`
+            : pending.has(r.id) ? html`<span class="badge badge-warn">ناطر موافقة</span>`
+              : html`<div class="row" style="flex-wrap:nowrap;gap:4px"><button class="btn btn-sm" data-edit type="button">✎ ${ctx.isManager ? 'تعديل' : 'طلب تعديل'}</button>
+                <button class="btn btn-sm btn-danger" data-del type="button">${ctx.isManager ? 'إلغاء' : 'طلب إلغاء'}</button></div>`}</td>
         </tr>`)}</tbody></table></div>` : emptyTpl('لا توجد مصاريف في هذه الفترة', 'سجّل كل مصروف (مشتريات، فواتير، رواتب…) لتظهر الأرباح الحقيقية في التقارير.')}`);
   }
 
+  function sent(applied, done) {
+    toast(applied ? done : 'انبعت لصاحب المحل، وما بينطبق لحتى يوافق', 'success', 5000);
+    ctx.refreshShift?.(); ctx.loadRequests?.(); load();
+  }
+
+  function editForm(r) {
+    const m = openModal(ctx.isManager ? `✎ تعديل مصروف ${money(r.amount)}` : `✎ طلب تعديل مصروف ${money(r.amount)}`, html`
+      <form novalidate>
+        <div class="field"><label for="ee-cat">النوع</label>
+          <select class="input" id="ee-cat" name="category">${Object.entries(EXPENSE_CATS).map(([k, v]) => html`<option value="${k}" ${k === r.category ? html`selected` : ''}>${v}</option>`)}</select></div>
+        <div class="field"><label for="ee-amt">المبلغ (${ctx.settings.currency})</label>
+          <input class="input num" id="ee-amt" name="amount" type="number" min="1" step="1" inputmode="numeric" value="${r.amount}"></div>
+        <div class="field"><label for="ee-desc">الوصف</label><input class="input" id="ee-desc" name="description" maxlength="200" value="${r.description ?? ''}"></div>
+        <label class="check" style="margin-bottom:10px"><input type="checkbox" name="from_drawer" ${r.from_drawer ? html`checked` : ''} ${!r.from_drawer && !ctx.shift ? html`disabled` : ''}> دُفع من صندوق الوردية</label>
+        <div class="field"><label for="ee-why">سبب التعديل</label><input class="input" id="ee-why" name="reason" maxlength="200" placeholder="مثال: المبلغ انكتب غلط"></div>
+        ${!ctx.isManager ? html`<p class="muted" style="font-size:13px;margin-bottom:8px">التعديل ما بينطبق لحتى يوافق صاحب المحل.</p>` : ''}
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-gold" type="submit">${ctx.isManager ? 'حفظ التعديل' : 'ابعت للموافقة'}</button>
+      </form>`);
+    const f = $('form', m.body);
+    const err = $('.form-error', f);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const d = formData(f);
+      const changes = { category: d.category, amount: intOr(d.amount), description: (d.description || '').trim(), from_drawer: !!f.from_drawer.checked };
+      if (!changes.amount || changes.amount <= 0) { err.textContent = 'اكتب مبلغاً صحيحاً.'; return; }
+      if (changes.category === r.category && changes.amount === Number(r.amount) && changes.description === (r.description ?? '') && changes.from_drawer === !!r.from_drawer) { err.textContent = 'ما غيّرت شي.'; return; }
+      if (String(d.reason || '').trim().length < 3) { err.textContent = 'اكتب السبب (3 أحرف على الأقل).'; return; }
+      await withBusy(f.querySelector('[type=submit]'), async () => {
+        const { data, error } = await sb.rpc('request_expense_edit', { p_expense_id: r.id, p_changes: changes, p_reason: String(d.reason).trim() });
+        if (error) { err.textContent = errMsg(error); return; }
+        m.close(); sent(data.applied, 'تم تعديل المصروف');
+      });
+    });
+  }
+
   function addForm() {
+    // مفتاح لهالنافذة: إذا ضعف النت وانعاد الحفظ، السيرفر بيعرف إنو نفس المصروف وما بيكرره
+    const key = crypto.randomUUID();
     const m = openModal('💸 مصروف جديد', html`
       <form novalidate>
         <div class="field"><label for="ex-cat">النوع</label>
@@ -115,17 +159,22 @@ export function mount(el, ctx) {
       await withBusy(f.querySelector('[type=submit]'), async () => {
         const x = picked();
         if (x) {
-          const { error } = await sb.rpc('pay_employee', { p_employee_id: x.id, p_kind: d.kind, p_amount: amount,
+          const { error } = await sb.rpc('pay_employee_once', { p_key: key, p_employee_id: x.id, p_kind: d.kind, p_amount: amount,
             p_from_drawer: !!d.from_drawer, p_note: (d.description || '').trim() || null, p_date: null });
           if (error) { err.textContent = errMsg(error); return; }
           m.close(); toast(`انسجّل: ${x.name} قبض ${money(amount)}`, 'success', 5000);
           ctx.refreshShift?.(); load();
           return;
         }
-        const { error } = await sb.rpc('add_expense', { p_category: d.category, p_amount: amount,
-          p_description: (d.description || '').trim() || null, p_from_drawer: !!d.from_drawer, p_spent_at: null });
-        if (error) { err.textContent = errMsg(error); return; }
-        m.close(); toast('تم تسجيل المصروف', 'success');
+        const save = (force) => sb.rpc('add_expense_once', { p_key: key, p_category: d.category, p_amount: amount,
+          p_description: (d.description || '').trim() || null, p_from_drawer: !!d.from_drawer, p_force: force });
+        let { data, error } = await save(false);
+        if (error?.code === 'P0097') {
+          if (!(await confirmDialog('نفس المصروف (النوع والمبلغ والوصف) تسجّل من أقل من ٣ دقايق. بدك تسجّله مرة تانية؟', { okLabel: 'إيه، سجّله' }))) { m.close(); load(); return; }
+          ({ data, error } = await save(true));
+        }
+        if (error) { err.textContent = `${errMsg(error)} إذا النت ضعيف اضغط «حفظ» مرة تانية: ما رح يتكرر.`; return; }
+        m.close(); toast(data?.repeated ? 'المصروف كان متسجّل من المحاولة الأولى ✓' : 'تم تسجيل المصروف', 'success');
         ctx.refreshShift?.();
         load();
       });
@@ -148,16 +197,22 @@ export function mount(el, ctx) {
         ...rows.map((r) => [fmtDateTime(r.spent_at), EXPENSE_CATS[r.category], r.description ?? '', Number(r.amount), r.from_drawer ? 'نعم' : 'لا', r.by ?? '']),
       ]);
     }
+    const ed = e.target.closest('[data-edit]');
+    if (ed) return editForm(rows.find((x) => x.id === Number(ed.closest('[data-id]').dataset.id)));
     const del = e.target.closest('[data-del]');
     if (del) {
       const r = rows.find((x) => x.id === Number(del.closest('[data-id]').dataset.id));
-      const reason = await askReason(`إلغاء مصروف ${money(r.amount)}`, 'سبب الإلغاء');
+      const reason = await askReason(`${ctx.isManager ? 'إلغاء' : 'طلب إلغاء'} مصروف ${money(r.amount)}`, 'سبب الإلغاء', ctx.isManager ? 'تأكيد الإلغاء' : 'ابعت للموافقة');
       if (!reason) return;
-      const { error } = await sb.rpc('void_expense', { p_id: r.id, p_reason: reason });
+      const { data, error } = await sb.rpc('request_expense_edit', { p_expense_id: r.id, p_changes: { void: true }, p_reason: reason });
       if (error) return toastError(error);
-      toast('تم إلغاء المصروف', 'success'); ctx.refreshShift?.(); load();
+      sent(data.applied, 'تم إلغاء المصروف');
     }
   });
 
+  const onRequests = () => { clearTimeout(reqTimer); reqTimer = setTimeout(load, 600); };
+  let reqTimer;
+  ctx.expenseListeners.add(onRequests);   // موافقة أو رفض من صاحب المحل
   load();
+  return () => { ctx.expenseListeners.delete(onRequests); clearTimeout(reqTimer); };
 }

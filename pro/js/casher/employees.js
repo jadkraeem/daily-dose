@@ -264,6 +264,7 @@ export function mount(el, ctx) {
       </form>`);
     const f = $('form', m.body);
     const err = $('.form-error', f);
+    const payKey = crypto.randomUUID();   // ضعف النت: إعادة الإرسال ما بتسجّل الدفعة مرتين
     f.kind.addEventListener('change', () => {
       $('[data-drawer]', f).classList.toggle('hidden', f.kind.value === 'deduction');
       f.amount.value = f.kind.value === 'salary' && a.left > 0 ? a.left : '';
@@ -275,7 +276,7 @@ export function mount(el, ctx) {
       if (!amount || amount <= 0) { err.textContent = 'اكتب مبلغاً صحيحاً.'; return; }
       if (['salary', 'advance'].includes(d.kind) && amount > a.left) { err.textContent = `المبلغ أكبر من الباقي (${money(a.left)}). الزيادة سجّلها «مكافأة».`; return; }
       await withBusy(f.querySelector('[type=submit]'), async () => {
-        const { error } = await sb.rpc('pay_employee', { p_employee_id: s.id, p_kind: d.kind, p_amount: amount, p_from_drawer: !!d.from_drawer, p_note: d.note || null, p_date: isNow() ? null : refDate() });
+        const { error } = await sb.rpc('pay_employee_once', { p_key: payKey, p_employee_id: s.id, p_kind: d.kind, p_amount: amount, p_from_drawer: !!d.from_drawer, p_note: d.note || null, p_date: isNow() ? null : refDate() });
         if (error) { err.textContent = error.code === 'PGRST202' ? 'القاعدة بدها ملف التحديث dd_0018.' : errMsg(error); return; }
         m.close(); toast('تم التسجيل', 'success'); ctx.refreshShift?.(); load();
       });
