@@ -1,7 +1,7 @@
 // قوالب الطباعة: فاتورة الزبون وورقة المطبخ
-import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js?v=153';
-import { orderPlace } from '../orders-feed.js?v=153';
-import { printThermal } from './thermal.js?v=153';
+import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js?v=154';
+import { orderPlace } from '../orders-feed.js?v=154';
+import { printThermal } from './thermal.js?v=154';
 
 const METHOD = { cash: 'كاش', card: 'بطاقة' };
 
@@ -25,23 +25,41 @@ export function groupLines(lines) {
 /** سعر الواحدة قبل الخصم (الخصم بينكتب تحت لحالو) */
 const unitOf = (l) => (l.unit_price != null ? Number(l.unit_price) : Math.round(Number(l.line_total || 0) / Math.max(1, Number(l.qty))));
 
+// شكل الفاتورة (من «إعدادات الطباعة»، محفوظ بإعدادات المحل)
+export const RECEIPT_STYLES = { classic: 'الكلاسيكي', lines: 'خطوط عريضة', boxed: 'إطارات', simple: 'بسيط' };
+export const RECEIPT_DEFAULT = {
+  style: 'classic', title: '', titleSize: 'normal', header: '', footer: 'شكراً لزيارتكم ديلي دوز!', footer2: '',
+  cup: true, address: true, phone: true, price: true, count: true, totalDark: false,
+};
+export function receiptDesign(raw) {
+  const d = { ...RECEIPT_DEFAULT };
+  Object.keys(d).forEach((k) => { if (typeof raw?.[k] === typeof d[k]) d[k] = raw[k]; });
+  if (!RECEIPT_STYLES[d.style]) d.style = 'classic';
+  if (d.titleSize !== 'big') d.titleSize = 'normal';
+  return d;
+}
+/** نص بأكتر من سطر */
+const linesTpl = (text, cls) => String(text || '').split('\n').map((t) => t.trim()).filter(Boolean).map((t) => html`<div class="${cls}">${t}</div>`);
+
 export function receiptTpl(o, settings) {
-  return html`<div class="receipt">
-    <h1>${settings?.cafe_name || 'Daily Dose'} ☕</h1>
-    ${settings?.address ? html`<div class="center small">${settings.address}</div>` : ''}
-    ${settings?.phone ? html`<div class="center small">${settings.phone}</div>` : ''}
-    <div class="big">${orderPlace(o)}</div>
+  const d = receiptDesign(settings?.receipt);
+  return html`<div class="receipt st-${d.style} ${d.totalDark ? 'total-dark' : ''}">
+    <h1 class="${d.titleSize === 'big' ? 'huge' : ''}">${d.title || settings?.cafe_name || 'Daily Dose'}${d.cup ? ' ☕' : ''}</h1>
+    ${d.address && settings?.address ? html`<div class="center small">${settings.address}</div>` : ''}
+    ${d.phone && settings?.phone ? html`<div class="center small">${settings.phone}</div>` : ''}
+    ${linesTpl(d.header, 'center head-note')}
+    <div class="big place">${orderPlace(o)}</div>
     <div class="center small">فاتورة #${o.id} · ${fmtDateTime(o.created_at)}</div>
     ${o.customer_phone ? html`<div class="center small">${o.customer_phone}</div>` : ''}
     <hr>
     <table class="items">
-      <thead><tr><th>الصنف</th><th>السعر</th><th>العدد</th><th>الإجمالي</th></tr></thead>
+      <thead><tr><th>الصنف</th>${d.price ? html`<th>السعر</th>` : ''}<th>العدد</th><th>الإجمالي</th></tr></thead>
       <tbody>${groupLines(o.order_items).map((l) => html`<tr>
         <td>${l.item_name}${l.note ? html`<div class="note">✎ ${l.note}</div>` : ''}</td>
-        <td class="n">${fmtNum(unitOf(l))}</td><td class="n">${l.qty}</td><td class="n">${fmtNum(unitOf(l) * Number(l.qty))}</td></tr>`)}</tbody>
+        ${d.price ? html`<td class="n">${fmtNum(unitOf(l))}</td>` : ''}<td class="n">${l.qty}</td><td class="n">${fmtNum(unitOf(l) * Number(l.qty))}</td></tr>`)}</tbody>
     </table>
     <hr>
-    <div class="line"><span>عدد القطع</span><span>${(o.order_items || []).reduce((a, l) => a + Number(l.qty), 0)}</span></div>
+    ${d.count ? html`<div class="line"><span>عدد القطع</span><span>${(o.order_items || []).reduce((a, l) => a + Number(l.qty), 0)}</span></div>` : ''}
     ${o.discount || o.service || o.tax ? html`<div class="line"><span>المجموع</span><span>${money(o.subtotal)}</span></div>` : ''}
     ${o.discount ? html`<div class="line"><span>الخصم</span><span>− ${money(o.discount)}</span></div>` : ''}
     ${o.service ? html`<div class="line"><span>الخدمة</span><span>${money(o.service)}</span></div>` : ''}
@@ -53,7 +71,7 @@ export function receiptTpl(o, settings) {
         <div class="line"><span>المستلم</span><span>${money(o.amount_received)}</span></div>
         <div class="line"><span>الباقي</span><span>${money(o.change_due)}</span></div>` : ''}`
     : html`<div class="line"><span>الحالة</span><span>غير مدفوع</span></div>`}
-    <div class="end">شكراً لزيارتكم ديلي دوز!</div>
+    ${d.footer.trim() || d.footer2.trim() ? html`<div class="end">${linesTpl(d.footer, 'thanks')}${linesTpl(d.footer2, 'small')}</div>` : ''}
   </div>`;
 }
 

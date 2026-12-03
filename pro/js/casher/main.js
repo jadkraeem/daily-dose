@@ -365,7 +365,7 @@ staffGate({
     sb.channel('menu-updates').on('broadcast', { event: 'changed' }, () => {
       stockSoon();
       clearTimeout(menuTimer);
-      menuTimer = setTimeout(() => ctx.menuListeners.forEach((fn) => fn()), 600);
+      menuTimer = setTimeout(() => { ctx.loadSettings().catch(() => {}); ctx.menuListeners.forEach((fn) => fn()); }, 600);   // الإعدادات كمان (شكل الفاتورة…)
     }).subscribe();
     setInterval(ctx.checkStock, 30000);
     ctx.checkStock();

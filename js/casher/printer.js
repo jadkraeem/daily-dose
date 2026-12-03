@@ -1,7 +1,7 @@
 // تبويب إعدادات الطباعة: ورقة المطبخ والفاتورة، كل وحدة بقياسها
-import { html, setHTML, $, toast, formData } from '../common.js?v=153';
-import { kitchenTpl, receiptTpl } from './receipt.js?v=153';
-import { printThermal, measureThermal, getPaper, setPaper, cleanPaper, PAPER_DEFAULT, LIMITS } from './thermal.js?v=153';
+import { sb, html, setHTML, $, toast, formData, errMsg, withBusy } from '../common.js?v=154';
+import { kitchenTpl, receiptTpl, receiptDesign, RECEIPT_DEFAULT, RECEIPT_STYLES } from './receipt.js?v=154';
+import { printThermal, measureThermal, previewThermal, getPaper, setPaper, cleanPaper, PAPER_DEFAULT, LIMITS } from './thermal.js?v=154';
 
 // طلب وهمي للتجربة (ما بينحفظ بالنظام)
 const sample = () => ({
@@ -19,8 +19,10 @@ export function mount(el, ctx) {
     const p = getPaper();
     setHTML(el, html`
       <div class="page-head"><h2>إعدادات الطباعة</h2></div>
+      ${ctx.isManager ? designTpl() : ''}
+      <h3 style="margin-bottom:6px">📏 قياس الورق</h3>
       <p class="muted" style="margin-bottom:12px">بتنحفظ على <b>هالجهاز</b> بس، فاضبطها على الكمبيوتر الموصولة فيه الطابعة.</p>
-      <form novalidate style="max-width:760px">
+      <form data-paper-form novalidate style="max-width:760px">
         <div class="card" style="margin-bottom:12px"><div class="field" style="margin:0"><label for="pr-width">عرض ورق الطابعة</label>
           <select class="input" id="pr-width" name="width">
             <option value="80" ${p.width === 80 ? html`selected` : ''}>80 ملم (العريض)</option>
@@ -50,10 +52,67 @@ export function mount(el, ctx) {
         <p class="muted" style="font-size:12px;margin-top:8px">بدك ترجع النافذة؟ <a href="downloads/daily-dose-print-undo.bat" download>نزّل أداة الرجوع</a> وشغّلها بنفس الطريقة.</p>
       </section>`);
     lengths();
+    paintPreview();
+  }
+
+  // ---------- شكل الفاتورة وعبارة النهاية (لصاحب المحل، لكل الأجهزة) ----------
+  let design = receiptDesign(ctx.settings?.receipt);
+  const FLAGS = { cup: 'رمز الفنجان ☕ جنب الاسم', address: 'العنوان', phone: 'رقم المحل', price: 'عمود سعر الواحدة', count: 'عدد القطع', totalDark: 'الإجمالي بخلفية سودا' };
+  function designTpl() {
+    const d = design;
+    return html`<section class="card receipt-design">
+      <form data-design novalidate>
+        <h3>🧾 شكل الفاتورة وعبارة النهاية</h3>
+        <p class="muted" style="font-size:13px;margin-bottom:12px">بتنحفظ للمحل كله: بتوصل لكل أجهزة الكاشير.</p>
+        <div class="field"><label>الشكل</label><div class="seg seg-wide" data-styles>
+          ${Object.entries(RECEIPT_STYLES).map(([k, l]) => html`<button type="button" class="${d.style === k ? 'on' : ''}" data-style="${k}">${l}</button>`)}</div></div>
+        <div class="field"><label for="rc-title">الاسم اللي فوق</label>
+          <input class="input" id="rc-title" name="title" maxlength="40" value="${d.title}" placeholder="${ctx.settings?.cafe_name || 'Daily Dose'}"></div>
+        <div class="field"><label for="rc-size">حجم الاسم</label><select class="input" id="rc-size" name="titleSize">
+          <option value="normal" ${d.titleSize === 'normal' ? html`selected` : ''}>عادي</option><option value="big" ${d.titleSize === 'big' ? html`selected` : ''}>كبير</option></select></div>
+        <div class="field"><label for="rc-head">عبارة تحت الاسم (اختياري)</label>
+          <textarea class="input" id="rc-head" name="header" rows="2" maxlength="120" placeholder="مثلًا: أهلًا وسهلًا">${d.header}</textarea></div>
+        <div class="field"><label for="rc-foot">عبارة النهاية</label>
+          <textarea class="input" id="rc-foot" name="footer" rows="2" maxlength="200">${d.footer}</textarea></div>
+        <div class="field"><label for="rc-foot2">سطر صغير تحتها (اختياري)</label>
+          <textarea class="input" id="rc-foot2" name="footer2" rows="2" maxlength="200" placeholder="مثلًا: تابعونا على إنستغرام daily_dose_cafesy">${d.footer2}</textarea></div>
+        <div class="field"><label>شو يبين بالفاتورة</label><div class="rc-flags">
+          ${Object.entries(FLAGS).map(([k, l]) => html`<label class="check"><input type="checkbox" name="${k}" ${d[k] ? html`checked` : ''}> ${l}</label>`)}</div></div>
+        <p class="form-error" role="alert"></p>
+        <div class="row"><button class="btn btn-gold" type="submit">💾 حفظ شكل الفاتورة</button>
+          <button class="btn" type="button" data-design-test>🖨️ اطبع تجربة</button>
+          <button class="btn btn-ghost" type="button" data-design-reset>رجّع الأصلي</button></div>
+      </form>
+      <div class="rc-preview"><small class="muted">معاينة</small><div data-preview></div></div>
+    </section>`;
+  }
+  function readDesign() {
+    const f = $('[data-design]', el);
+    const d = { style: $('[data-style].on', f)?.dataset.style };
+    Object.keys(RECEIPT_DEFAULT).filter((k) => k !== 'style').forEach((k) => {
+      d[k] = typeof RECEIPT_DEFAULT[k] === 'boolean' ? f.elements[k].checked : f.elements[k].value;
+    });
+    return receiptDesign(d);
+  }
+  const designed = () => receiptTpl(sample(), { ...ctx.settings, receipt: design });
+  function paintPreview() {
+    const host = $('[data-preview]', el);
+    if (host) previewThermal(designed(), getPaper(), host);
+  }
+  async function saveDesign(btn) {
+    const err = $('[data-design] .form-error', el);
+    err.textContent = '';
+    await withBusy(btn, async () => {
+      const { error } = await sb.from('settings').update({ receipt: design }).eq('id', 1);
+      if (error) { err.textContent = errMsg(error); return; }
+      ctx.settings.receipt = design;
+      await ctx.loadSettings().catch(() => {});
+      toast('انحفظ شكل الفاتورة', 'success');
+    });
   }
 
   const read = () => {
-    const d = formData($('form', el));
+    const d = formData($('[data-paper-form]', el));
     return cleanPaper({ width: d.width, ...Object.fromEntries(Object.keys(KINDS).map((k) => [k, Object.fromEntries(Object.keys(FIELDS).map((f) => [f, d[`${k}_${f}`]]))])) });
   };
   function lengths() {
@@ -65,9 +124,18 @@ export function mount(el, ctx) {
     render();
   }
 
-  el.addEventListener('input', lengths);
-  el.addEventListener('submit', (e) => { e.preventDefault(); save(read(), 'انحفظت إعدادات الطباعة'); });
+  const onDesign = () => { design = readDesign(); paintPreview(); };
+  el.addEventListener('input', (e) => (e.target.closest('[data-design]') ? onDesign() : lengths()));
+  el.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (e.target.matches('[data-design]')) { design = readDesign(); return saveDesign(e.target.querySelector('[type=submit]')); }
+    return save(read(), 'انحفظت إعدادات الطباعة');
+  });
   el.addEventListener('click', (e) => {
+    const st = e.target.closest('[data-style]');
+    if (st) { el.querySelectorAll('[data-style]').forEach((b) => b.classList.toggle('on', b === st)); return onDesign(); }
+    if (e.target.closest('[data-design-test]')) { design = readDesign(); return printThermal(designed()); }
+    if (e.target.closest('[data-design-reset]')) { design = { ...RECEIPT_DEFAULT }; render(); return toast('رجع الشكل الأصلي بالمعاينة. اضغط «حفظ» لتثبيته.'); }
     if (e.target.closest('[data-reset]')) return save(PAPER_DEFAULT, 'رجعت الإعدادات الأصلية');
     const t = e.target.closest('[data-test]');
     if (!t) return undefined;

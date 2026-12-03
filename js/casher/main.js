@@ -1,42 +1,42 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=153';
+import { DB_SCHEMA } from '../config.js?v=154';
 import {
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=153';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=153';
-import { mountAssistant } from '../assistant.js?v=153';
-import { printThermal } from './thermal.js?v=153';
-import { kitchenTpl, printKitchen } from './receipt.js?v=153';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=153';
-import { mountNetBar } from './netbar.js?v=153';
-import * as dashboardTab from './dashboard.js?v=153';
-import * as posTab from './pos.js?v=153';
-import * as ordersTab from './orders.js?v=153';
-import * as shiftsTab from './shifts.js?v=153';
-import * as expensesTab from './expenses.js?v=153';
-import * as menuTab from './menu-admin.js?v=153';
-import * as inventoryTab from './inventory.js?v=153';
-import * as tablesTab from './tables.js?v=153';
-import * as offersTab from './offers.js?v=153';
-import * as eventsTab from './events.js?v=153';
-import * as reportsTab from './reports.js?v=153';
-import * as stocktakeTab from './stocktake.js?v=153';
-import * as costingTab from './costing.js?v=153';
-import { fmtQty } from './ingredients.js?v=153';
-import * as itemsReportTab from './items-report.js?v=153';
-import * as backupTab from './backup.js?v=153';
-import * as staffTab from './staff.js?v=153';
-import * as wifiTab from './wifi.js?v=153';
-import * as settingsTab from './settings.js?v=153';
-import * as printerTab from './printer.js?v=153';
-import * as fxTab from './fx.js?v=153';
-import * as employeesTab from './employees.js?v=153';
-import * as auditTab from './audit.js?v=153';
-import * as loyaltyTab from './loyalty.js?v=153';
-import * as alertsTab from './alerts.js?v=153';
+} from '../common.js?v=154';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=154';
+import { mountAssistant } from '../assistant.js?v=154';
+import { printThermal } from './thermal.js?v=154';
+import { kitchenTpl, printKitchen } from './receipt.js?v=154';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=154';
+import { mountNetBar } from './netbar.js?v=154';
+import * as dashboardTab from './dashboard.js?v=154';
+import * as posTab from './pos.js?v=154';
+import * as ordersTab from './orders.js?v=154';
+import * as shiftsTab from './shifts.js?v=154';
+import * as expensesTab from './expenses.js?v=154';
+import * as menuTab from './menu-admin.js?v=154';
+import * as inventoryTab from './inventory.js?v=154';
+import * as tablesTab from './tables.js?v=154';
+import * as offersTab from './offers.js?v=154';
+import * as eventsTab from './events.js?v=154';
+import * as reportsTab from './reports.js?v=154';
+import * as stocktakeTab from './stocktake.js?v=154';
+import * as costingTab from './costing.js?v=154';
+import { fmtQty } from './ingredients.js?v=154';
+import * as itemsReportTab from './items-report.js?v=154';
+import * as backupTab from './backup.js?v=154';
+import * as staffTab from './staff.js?v=154';
+import * as wifiTab from './wifi.js?v=154';
+import * as settingsTab from './settings.js?v=154';
+import * as printerTab from './printer.js?v=154';
+import * as fxTab from './fx.js?v=154';
+import * as employeesTab from './employees.js?v=154';
+import * as auditTab from './audit.js?v=154';
+import * as loyaltyTab from './loyalty.js?v=154';
+import * as alertsTab from './alerts.js?v=154';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
@@ -365,7 +365,7 @@ staffGate({
     sb.channel('menu-updates').on('broadcast', { event: 'changed' }, () => {
       stockSoon();
       clearTimeout(menuTimer);
-      menuTimer = setTimeout(() => ctx.menuListeners.forEach((fn) => fn()), 600);
+      menuTimer = setTimeout(() => { ctx.loadSettings().catch(() => {}); ctx.menuListeners.forEach((fn) => fn()); }, 600);   // الإعدادات كمان (شكل الفاتورة…)
     }).subscribe();
     setInterval(ctx.checkStock, 30000);
     ctx.checkStock();

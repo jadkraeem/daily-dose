@@ -1,9 +1,9 @@
 // تبويب التقارير (المدير)
 import {
   sb, html, setHTML, $, money, fmtNum, todayYMD, addDays, dayStart, downloadCSV, toast,
-} from '../common.js?v=153';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=153';
-import { columns, bars, chartCard, attachTips } from './charts.js?v=153';
+} from '../common.js?v=154';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=154';
+import { columns, bars, chartCard, attachTips } from './charts.js?v=154';
 
 /** فترات جاهزة: تعيد [من, إلى) كتواريخ YYYY-MM-DD */
 export function presetRange(key) {

@@ -45,18 +45,41 @@ const css = (body, k) => {
   .ticket .item { font-size: ${px(17)}; font-weight: bold; padding: .4mm 0; }
   .ticket .note { font-size: ${px(14)}; }
   .end { text-align: center; margin-top: 3mm; padding-top: 2mm; border-top: 1px dashed #000; }
+  .receipt h1.huge { font-size: ${px(31)}; line-height: 1.3; }
+  .head-note { font-size: ${px(13)}; font-weight: bold; margin-top: 1mm; }
+  .thanks { font-weight: bold; }
+  .st-lines hr { border-top: 2px solid #000; }
+  .st-lines .items th { border-bottom: 2px solid #000; }
+  .st-lines .items td { border-bottom: 1px solid #000; }
+  .st-lines .items tr:last-child td { border-bottom: 0; }
+  .st-lines .end { border-top: 2px solid #000; }
+  .st-boxed .place { border: 2px solid #000; border-radius: 2mm; padding: .8mm; margin: 1.5mm 0 1mm; }
+  .st-boxed .total { border: 2px solid #000; border-radius: 2mm; padding: 1.2mm 1.5mm; margin: 1mm 0; }
+  .st-boxed .end { border: 1px solid #000; border-radius: 2mm; padding: 1.5mm; }
+  .st-simple hr { border-top: 0; margin: 1.5mm 0; }
+  .st-simple .items th { border-bottom: 1px solid #000; }
+  .st-simple .items td { border-bottom: 0; }
+  .st-simple .end { border-top: 0; }
+  .total-dark .total { background: #000; color: #fff; padding: 1.2mm 1.5mm; border-radius: 1.5mm; margin: 1mm 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 `;
 };
 
-/** يبني الورقة بإطار مخفي ويرجّع طولها بالملم */
-function build(tpl, paper, id) {
+/** يبني الورقة بإطار مخفي (أو ظاهر داخل host للمعاينة) ويرجّع طولها بالملم */
+function build(tpl, paper, id, host = null) {
   document.getElementById(id)?.remove();
   const frame = document.createElement('iframe');
   frame.id = id;
-  frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;
-  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${paper.width}mm;height:10px;border:0;visibility:hidden`;
-  document.body.appendChild(frame);
+  if (host) {
+    frame.title = 'معاينة الفاتورة';
+    frame.className = 'receipt-frame';
+    frame.style.width = `${paper.width}mm`;
+    host.replaceChildren(frame);
+  } else {
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${paper.width}mm;height:10px;border:0;visibility:hidden`;
+    document.body.appendChild(frame);
+  }
   const doc = frame.contentDocument;
   doc.open();
   doc.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Daily Dose</title></head><body></body></html>');
@@ -73,6 +96,12 @@ function build(tpl, paper, id) {
   page.textContent = `@page { size: ${paper.width}mm ${height}mm; margin: 0; }`;
   doc.head.appendChild(page);
   return { frame, height };
+}
+
+/** معاينة الورقة على الشاشة، بنفس تنسيق الطباعة */
+export function previewThermal(tpl, paper, host) {
+  const { frame } = build(tpl, paper, 'print-preview', host);
+  frame.style.height = `${Math.ceil(frame.contentDocument.body.getBoundingClientRect().height) + 12}px`;
 }
 
 /** طول الورقة المتوقع بلا طباعة (لصفحة الإعدادات) */

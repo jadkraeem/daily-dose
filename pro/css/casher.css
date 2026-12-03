@@ -428,3 +428,13 @@ fieldset.duties.hidden { display: none; }
 .ing-table td .row { flex-wrap: nowrap; }
 @media (max-width: 900px) { .ing-table td .row { flex-wrap: wrap; } }
 @media (max-width: 600px) { .cost-views { display: flex; width: 100%; } .cost-views button { flex: 1; padding: 7px 6px; font-size: 12.5px; } }
+
+/* شكل الفاتورة: النموذج والمعاينة */
+.receipt-design { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: start; max-width: 1060px; margin-bottom: 18px; }
+.receipt-design h3 { margin-bottom: 4px; }
+.receipt-design textarea { resize: vertical; border-radius: var(--r-sm); }
+.receipt-design .seg { flex-wrap: wrap; }
+.rc-flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 12px; }
+.rc-preview { position: sticky; top: 76px; text-align: center; max-width: 100%; overflow: auto; }
+.receipt-frame { display: block; margin: 6px auto 0; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; box-shadow: var(--shadow); color-scheme: light; }
+@media (max-width: 860px) { .receipt-design { grid-template-columns: minmax(0, 1fr); } .rc-preview { position: static; } }
