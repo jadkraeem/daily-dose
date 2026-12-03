@@ -38,7 +38,7 @@ export function mount(el, ctx) {
           <input class="input" id="st-late" name="late_minutes" type="number" min="1" max="240" step="1" value="${s.late_minutes}"></div>
         <label class="check" style="margin-bottom:8px"><input type="checkbox" name="wa_summary" ${s.wa_summary ? html`checked` : ''}> 📤 أظهر زر «ملخّص اليوم عالواتساب» في النظرة العامة (اختياري)</label>
         <div class="field"><label for="st-wa">رقم واتساب صاحب المحل (مع رمز الدولة)</label>
-          <input class="input" id="st-wa" name="owner_whatsapp" maxlength="20" inputmode="tel" dir="ltr" placeholder="9639xxxxxxxx" value="${s.owner_whatsapp ?? ''}"></div>
+          <input class="input" id="st-wa" name="owner_whatsapp" maxlength="20" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx" value="${s.owner_whatsapp ?? ''}"></div>
         <p class="muted" style="font-size:13px;margin-bottom:12px">الخدمة والضريبة تُحسبان على المبلغ بعد الخصم، وتُطبَّقان على الطلبات الجديدة فقط.</p>
         <p class="form-error" role="alert"></p>
         <button class="btn btn-gold" type="submit">حفظ الإعدادات</button>
@@ -61,10 +61,10 @@ export function mount(el, ctx) {
         opening_hours: (d.opening_hours || '').trim() || null,
       };
       row.wa_summary = !!d.wa_summary;
-      let wa = String(d.owner_whatsapp || '').replace(/\D/g, '').replace(/^00/, '');
-      if (/^09\d{8}$/.test(wa)) wa = '963' + wa.slice(1);
+      const wa = String(d.owner_whatsapp || '').trim().replace(/\s+/g, ' ');   // متل ما انكتب
       row.owner_whatsapp = wa || null;
-      if (wa && !/^\d{7,15}$/.test(wa)) { err.textContent = 'رقم الواتساب غير صحيح.'; return; }
+      const n = wa.replace(/\D/g, '').length;
+      if (wa && (!/^[0-9+ ()-]{7,25}$/.test(wa) || n < 7 || n > 15)) { err.textContent = 'رقم الواتساب غير صحيح.'; return; }
       if (row.wa_summary && !wa) { err.textContent = 'اكتب رقم الواتساب حتى يشتغل زر الملخّص.'; return; }
       if (!row.cafe_name || !row.currency) { err.textContent = 'اسم الكافيه والعملة مطلوبان.'; return; }
       if ([row.service_percent, row.tax_percent].some((v) => !(v >= 0 && v <= 100))) { err.textContent = 'النسب بين 0 و 100.'; return; }

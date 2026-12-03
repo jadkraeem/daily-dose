@@ -101,3 +101,49 @@ const ALIASES = [
   [['قهوه', 'قهوة', 'تركي', 'تركيه', 'سادة', 'سادا'].map(norm), 'قهوة تركية'],
   [['نسكافيه', 'نسكافي', 'نسكفيه'].map(norm), 'نسكافيه بحليب'],
 ];
+
+// ---------- اقتراح حسب الصنف المطلوب (مع كل كلمة) ----------
+// الزبون طلب «قهوة تركية» وكتب «دبل» ← «قهوة تركية دبل». طلب برغر لحم وكتب «جبنة» ← برغر «جبنة» من نفس القسم.
+const KEEP = new Set(['بارد', 'سخن', 'ساخن'].map(norm));   // «بارد» على صنف بيعني نسخته الباردة
+const wordsOf = (t) => norm(t).split(' ').filter((w) => w.length >= 2 && (!NOTE_FILLER.has(w) || KEEP.has(w)));
+// كلمات بنفس المعنى (الزبون بيكتب وحدة والصنف اسمه بالتانية)
+const SYNONYMS = [
+  ['حار', 'سبايسي', 'فاير', 'هلبينو', 'spicy'], ['جبنه', 'جبن', 'تشيز', 'شيز', 'cheese'], ['فطر', 'ماشروم', 'مشروم', 'mushroom'],
+  ['فريز', 'فراوله', 'ستروبيري', 'strawberry'], ['شوكولا', 'شوكلا', 'شوكلت', 'شوكليت', 'شوكولاته', 'chocolate'],
+  ['نعنع', 'نعناع', 'mint'], ['دبل', 'دوبل', 'مضاعف', 'double'], ['سنقل', 'سينغل', 'single'], ['بارد', 'ايس', 'مثلج', 'iced'],
+  ['حليب', 'ميلك', 'milk'], ['مدخن', 'باربكيو', 'مشوي'], ['موزاريلا', 'مونزريلا', 'موتزاريلا'], ['توت', 'بيري', 'بلوبيري'],
+].map((g) => g.map(norm));
+const expand = (w) => { const g = SYNONYMS.find((x) => x.includes(w)); return g || [w]; };
+// كلمة الزبون (حتى لو لسا عم يكتبها) بتطابق كلمة باسم الصنف
+const wordHit = (w, n) => expand(w).some((v) => v === n || (n.startsWith(v) && v.length >= 2)
+  || (v.length >= 3 && n.length >= 3 && v.startsWith(n)) || (Math.min(v.length, n.length) >= 4 && prefixDistance(v, n) <= 1));
+
+/**
+ * line: الصنف اللي عليه الملاحظة. items: كل الأصناف المتاحة (بلا الصنف نفسه واللي بالسلة).
+ * get: { name(it), cat(it) }. بيرجّع لحد صنفين، الأقرب أولاً؛ وإذا ما في شي من نفس النوع بيرجع للاقتراح العام.
+ */
+export function suggestForLine(note, line, items, get) {
+  const words = wordsOf(note);
+  if (!words.length) return [];
+  const base = wordsOf(get.name(line));
+  const out = [];
+  items.forEach((it) => {
+    const name = wordsOf(get.name(it));
+    if (!name.length) return;
+    const extra = name.filter((n) => !base.includes(n));          // شو زايد عن الصنف المطلوب
+    const extraHit = extra.some((n) => words.some((w) => wordHit(w, n)));
+    if (!extraHit) return;                                          // الكلمة اللي كتبها لازم تكون هي الفرق
+    const sameCat = get.cat(it) === get.cat(line);
+    const sameBase = base.length && base.every((b) => name.includes(b));   // «قهوة تركية» ← «قهوة تركية دبل»
+    const sameFamily = base.length && name[0] === base[0];                 // «موهيتو كلاسيك» ← «موهيتو ستروبيري»
+    if (!sameBase && !sameFamily && !sameCat) return;               // من نفس النوع بس
+    const extraHits = extra.filter((n) => words.some((w) => wordHit(w, n))).length;   // كل كلمة متطابقة بترفعه
+    out.push({ it, score: (sameBase ? 20 : 0) + (sameFamily ? 10 : 0) + (sameCat ? 3 : 0) + extraHits * 2 - (extra.length - extraHits) * 0.5 });
+  });
+  if (out.length) {
+    const best = Math.max(...out.map((x) => x.score));
+    // إذا في تطابق قوي (نفس الصنف أو نفس العائلة) ما منخلط معه اقتراحات أبعد
+    return out.filter((x) => best < 10 || x.score >= 10).sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.it);
+  }
+  return note.trim().length >= 3 ? suggestFromNote(note, items, get.name) : [];
+}

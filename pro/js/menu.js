@@ -1,7 +1,7 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js';
-import { ART, artFor, catCode, CAT_EN } from './item-art.js';
-import { suggestFromNote } from './search.js';
+import { ART, artSvg, catCode, CAT_EN } from './item-art.js';
+import { suggestForLine } from './search.js';
 import { arrange } from './menu-order.js';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -61,6 +61,8 @@ function h(tag, attrs, kids) {
   (kids || []).forEach((c) => { if (c != null) el.append(c); });
   return el;
 }
+/** رسمة الصنف مع شارات النكهة (نصوص SVG ثابتة منّا، الاسم بس بيختار منها) */
+function artIcon(code, name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 64 64'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'ic'); s.innerHTML = artSvg(code, name); return s; }
 function icon(name, cls) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 64 64'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls); s.innerHTML = ART[name] || ART.plate; return s; }
 // ---------- المنيو من القاعدة ----------
 let sections = [], items = {}, cart = [], offers = [];  // cart: [{id, name, price, qty, note}]
@@ -97,7 +99,7 @@ async function loadMenu() {
       // المتشابه جنب بعض لحاله (أي صنف جديد بيروح جنب أشباهه)
       items: arrange(prods.filter((p) => p.category_id === c.id)).map((p) => {
         const off = discountOf(p);
-        const it = { id: String(p.id), ar: p.name, en: p.name_en || '', price: p.price - off, was: off ? p.price : 0, ok: !p.sold_out, label: p.off_label || '' };
+        const it = { id: String(p.id), cat: p.category_id, ar: p.name, en: p.name_en || '', price: p.price - off, was: off ? p.price : 0, ok: !p.sold_out, label: p.off_label || '' };
         items[it.id] = it; return it;
       })
     };
@@ -146,7 +148,7 @@ function card(it, n, code) {
   const price = fmt(it.price);
   return h('article', { class: 'item' + (it.ok ? '' : ' off') }, [
     h('div', { class: 'top' }, [h('span', { class: 'idx', text: String(n).padStart(3, '0') }), it.ok ? null : h('span', { class: 'tag', text: it.label || 'نفد حاليًا' })]),
-    icon(artFor(code, it.ar), 'ic'),
+    artIcon(code, it.ar),
     h('h3', { text: it.ar }),
     h('p', { class: 'sub', text: it.en }),
     h('div', { class: 'foot' }, [
@@ -237,7 +239,8 @@ function drawOrder() {
       const sug = h('div', { class: 'note-sug', hidden: true, 'aria-live': 'polite' });
       const suggest = () => {
         const pool = Object.values(items).filter((x) => x.ok && x.id !== l.id && !cart.some((c) => c.id === x.id));
-        const found = l.note.trim().length >= 3 ? suggestFromNote(l.note, pool, (x) => x.ar) : [];
+        // مع كل كلمة: اقتراح من نفس نوع الصنف المطلوب («قهوة تركية» + «دبل» ← «قهوة تركية دبل»)
+        const found = items[l.id] && l.note.trim().length >= 2 ? suggestForLine(l.note, items[l.id], pool, { name: (x) => x.ar, cat: (x) => x.cat }) : [];
         sug.hidden = !found.length;
         sug.replaceChildren(...found.map((x) => h('div', { class: 'note-sug-row' }, [
           h('span', { text: '💡 عنا «' + x.ar + '» · ' + fmt(x.price) + ' ' + CUR }),
@@ -282,9 +285,9 @@ async function sendOrder() {
   if (!readScan()) { errMsg = 'انتهت الجلسة. امسح رمز QR من جديد.'; expire(); drawOrder(); return; }
   let contact = null;
   if (isTakeaway()) {
-    contact = { name: ($('tw-name')?.value || '').trim().replace(/\s+/g, ' '), phone: digits($('tw-phone')?.value) };
+    contact = { name: ($('tw-name')?.value || '').trim().replace(/\s+/g, ' '), phone: ($('tw-phone')?.value || '').trim().replace(/\s+/g, ' ') };
     if (contact.name.length < 2) { errMsg = 'اكتب اسمك.'; drawOrder(); $('tw-name')?.focus(); return; }
-    if (!/^09\d{8}$/.test(contact.phone)) { errMsg = 'رقم الجوال لازم يبلّش بـ09 ويكون ١٠ أرقام.'; drawOrder(); $('tw-phone')?.focus(); return; }
+    if (!/^09\d{8}$/.test(digits(contact.phone))) { errMsg = 'رقم الجوال لازم يبلّش بـ09 ويكون ١٠ أرقام.'; drawOrder(); $('tw-phone')?.focus(); return; }
     try { localStorage.setItem(CONTACT_KEY, JSON.stringify(contact)); } catch { /* تجاهل */ }
   }
   touchScan();
@@ -343,6 +346,8 @@ async function loadLoyalty() {
   const rc = $('loyRc');
   let c = null, code = null;
   try { code = localStorage.getItem(LOYALTY_STORE); } catch (e) { /* تخزين محجوب */ }
+  // نسخة تانية بكوكي طويلة العمر: إذا انمسح التخزين بيضل الموبايل متذكّر البطاقة
+  if (!code) { const m = document.cookie.match(/(?:^|; )ddpro-loyalty=([A-HJ-NP-Z2-9]{10})/); if (m) { code = m[1]; try { localStorage.setItem(LOYALTY_STORE, code); } catch (e) { /* تجاهل */ } } }
   if (code && /^[A-HJ-NP-Z2-9]{10}$/.test(code)) { try { const r = await dbClient.rpc('loyalty_card', { p_code: code }); c = r.data; } catch (e) { c = null; } }
   const needed = c ? c.needed : 8, have = c ? Math.min(c.stamps, c.needed) : 3, ready = c && c.stamps >= c.needed;
   const stamps = h('div', { class: 'rc-stamps' }); for (let i = 0; i < Math.min(needed, 15); i++) stamps.append(h('i', { class: i < have ? 'on' : '', text: i < have ? '☕' : '' }));
@@ -356,6 +361,12 @@ async function loadLoyalty() {
     $('loyTitle').textContent = ready ? 'هديتك جاهزة يا ' + c.name + '!' : 'أهلًا ' + c.name;
     $('loyText').textContent = ready ? 'عندك ' + c.reward + '. افتح بطاقتك واعرضها للكاشير.' : 'معك ' + have + ' من ' + needed + ' أختام. باقيلك ' + (needed - c.stamps) + ' لـ' + c.reward + '.';
     $('loyBtn').textContent = 'افتح بطاقتي ↖';
+    // ترحيب فوق المنيو: «أهلًا سارة 👋 الختم بانتظارك»
+    const w = $('welcome');
+    w.replaceChildren(h('b', { text: ready ? 'هديتك جاهزة يا ' + c.name + '!' : 'أهلًا ' + c.name }),
+      h('span', { text: ready ? c.reward + ' — اعرض بطاقتك للكاشير' : 'الختم بانتظارك · ' + have + '/' + needed }));
+    w.hidden = false;
+    try { document.cookie = 'ddpro-loyalty=' + code + '; max-age=63072000; path=/; SameSite=Lax; Secure'; } catch (e) { /* تجاهل */ }
   }
 }
 

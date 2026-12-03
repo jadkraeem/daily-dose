@@ -134,3 +134,107 @@ export function artFor(code, item) {
       return 'star';
   }
 }
+
+// ---------- النكهات: شارات صغيرة جنب الرسمة حسب اسم الصنف (لحد اتنين) ----------
+// مثلاً «أركيلة مسكه ونعنع» = أركيلة + نقطة مسكة + ورقة نعنع، «ميلك شيك فريز» = كاسة + فريز
+export const FLAVORS = {
+  mint: '<path d="M14 50C14 26 30 12 52 12c0 24-14 40-38 38z"/><path d="M14 50L44 20M25 39l-7-3M32 32l-4-8M39 25l2-8"/>',
+  musk: '<path d="M32 8c10 16 18 24 18 34a18 18 0 0 1-36 0c0-10 8-18 18-34z"/><path d="M24 44a8 8 0 0 0 8 8"/>',
+  grapes: '<circle cx="24" cy="26" r="7"/><circle cx="40" cy="26" r="7"/><circle cx="32" cy="38" r="7"/><circle cx="20" cy="40" r="6"/><circle cx="44" cy="40" r="6"/><circle cx="32" cy="52" r="6"/><path d="M32 19V8M32 12c6-4 12-2 14 2"/>',
+  berries: '<circle cx="22" cy="40" r="10"/><circle cx="42" cy="40" r="10"/><circle cx="32" cy="23" r="10"/><path d="M32 13c2-4 6-6 10-6"/>',
+  strawberry: '<path d="M32 56C18 46 12 34 14 26c2-6 10-8 18-6 8-2 16 0 18 6 2 8-4 20-18 30z"/><path d="M22 18l10 6 10-6M32 24V10"/><path d="M24 32h.01M32 38h.01M40 32h.01M28 45h.01M36 45h.01"/>',
+  lemon: '<circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="16"/><path d="M32 16v32M16 32h32M21 21l22 22M43 21L21 43"/>',
+  orange: '<circle cx="32" cy="36" r="20"/><path d="M32 16c0-6 6-8 12-6-2 6-6 8-12 6z"/><path d="M25 30h.01M38 33h.01M30 44h.01M41 43h.01"/>',
+  mango: '<path d="M18 44c-6-14 6-30 22-30 10 0 14 10 10 20-4 12-24 24-32 10z"/><path d="M40 14c2-4 6-6 10-6"/>',
+  pineapple: '<path d="M20 40c0-10 6-16 12-16s12 6 12 16-6 18-12 18-12-8-12-18z"/><path d="M22 34l20 16M42 34L22 50"/><path d="M32 24l-7-14M32 24l7-14M32 24V8"/>',
+  kiwi: '<circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="8"/><path d="M32 17v3M32 44v3M17 32h3M44 32h3M22 22l2 2M40 40l2 2M42 22l-2 2M22 42l2-2"/>',
+  banana: '<path d="M12 22c4 22 24 34 44 26-16-2-30-10-36-28z"/><path d="M12 22l-2-6"/>',
+  peach: '<path d="M32 54c-14 0-22-10-20-22 2-10 10-16 20-14 10-2 18 4 20 14 2 12-6 22-20 22z"/><path d="M32 18c-2 10-2 24 0 36"/><path d="M32 18c4-6 10-8 16-6-2 6-8 8-16 6z"/>',
+  biscuit: '<rect x="10" y="16" width="44" height="32" rx="6"/><path d="M18 24h28M18 32h28M18 40h28"/>',
+  cookie: '<circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="14"/><path d="M26 28h.01M38 28h.01M32 38h.01"/>',
+  chocolate: '<rect x="14" y="10" width="36" height="44" rx="4"/><path d="M14 24h36M14 38h36M32 10v44"/>',
+  caramel: '<path d="M10 18h44v10c-4 0-4 8-8 8s-4-6-8-6-4 12-8 12-4-10-8-10-4 6-8 6-4-10-4-10z"/>',
+  hazelnut: '<path d="M32 56c-12 0-18-10-18-20 0-8 8-14 18-14s18 6 18 14c0 10-6 20-18 20z"/><path d="M16 26c4-10 28-10 32 0"/><path d="M32 22V10"/>',
+  pistachio: '<path d="M18 46c-8-14 2-34 18-34 12 0 16 14 10 26-6 14-22 20-28 8z"/><path d="M26 40c2-10 8-18 16-20"/>',
+  vanilla: '<circle cx="32" cy="32" r="6"/><path d="M32 26c-6-8 0-16 0-16s6 8 0 16M38 32c8-6 16 0 16 0s-8 6-16 0M32 38c6 8 0 16 0 16s-6-8 0-16M26 32c-8 6-16 0-16 0s8-6 16 0"/>',
+  cinnamon: '<path d="M14 48L44 18M22 54L52 24"/><circle cx="46" cy="17" r="5"/><circle cx="53" cy="25" r="5"/>',
+  honey: '<path d="M32 10l18 10v22L32 52 14 42V20z"/><path d="M32 22l8 5v10l-8 5-8-5V27z"/>',
+  heart: '<path d="M32 52S10 38 10 24a11 11 0 0 1 22-4 11 11 0 0 1 22 4c0 14-22 28-22 28z"/>',
+  candy: '<circle cx="32" cy="32" r="12"/><path d="M20 32l-12-8v16zM44 32l12-8v16z"/><path d="M26 26l12 12"/>',
+  palm: '<path d="M32 58V28"/><path d="M32 28C26 18 14 16 8 20M32 28c6-10 18-12 24-8M32 28c-8-2-18 4-20 12M32 28c8-2 18 4 20 12M32 28c0-8 4-16 10-20"/>',
+  crown: '<path d="M10 48l4-26 12 12 6-18 6 18 12-12 4 26z"/><path d="M10 54h44"/>',
+  ring: '<circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="8"/>',
+  chili: '<path d="M48 14c-6 2-8 8-8 8-10 6-22 18-28 30 18-2 32-14 34-28"/><path d="M40 22c2-4 8-6 12-4"/>',
+  cheese: '<path d="M8 40l40-20 8 6v20H8z"/><path d="M8 40h48"/><circle cx="22" cy="46" r="2"/><circle cx="40" cy="34" r="2"/>',
+  mushroom: '<path d="M10 32a22 16 0 0 1 44 0z"/><path d="M26 32v16a6 6 0 0 0 12 0V32"/>',
+  flame: '<path d="M32 56c-12 0-18-8-18-18 0-10 8-14 10-24 6 4 8 10 8 14 2-4 6-6 6-10 8 6 12 14 12 20 0 10-6 18-18 18z"/>',
+  ginger: '<path d="M14 40c0-8 8-10 12-6 2-8 12-10 14-2 6-4 14 0 12 8-2 6-10 8-14 6-4 6-14 8-20 2-4-2-4-6-4-8z"/><path d="M24 26l-4-10M40 30l4-12"/>',
+  coconut: '<circle cx="32" cy="34" r="20"/><path d="M20 26c4-4 8-4 12 0M30 26c4-4 8-4 12 0"/><circle cx="26" cy="20" r="2"/><circle cx="38" cy="20" r="2"/>',
+  blue: '<path d="M32 8c10 16 18 24 18 34a18 18 0 0 1-36 0c0-10 8-18 18-34z"/><path d="M22 40h20M24 47h16"/>',
+  sparkle: '<path d="M32 8l5 19 19 5-19 5-5 19-5-19-19-5 19-5z"/>',
+};
+
+// كلمة باسم الصنف ← نكهة (بالترتيب: أول تطابقين بيطلعوا)
+const FLAVOR_WORDS = [
+  [/نعنع|نعناع|مينت|mint/i, 'mint'],
+  [/مسكه|مسكة|مستكة|musk/i, 'musk'],
+  [/عنب|grape/i, 'grapes'],
+  [/بلو ?بيري|بلوبيري|blueberry|بلاك ?بيري|blackberry|ميكس ?بيري|ميك ?بيري|توت|(^|\s)بيري|berries/i, 'berries'],   // مو «ستروبيري»
+  [/فريز|فراولة|فراوله|ستروبيري|strawberry/i, 'strawberry'],
+  [/ليمون|ليمونادة|lemon/i, 'lemon'],
+  [/برتقال|orange/i, 'orange'],
+  [/مانغا|منغا|مانجا|مانجو|mango/i, 'mango'],
+  [/أناناس|اناناس|pineapple/i, 'pineapple'],
+  [/كيوي|kiwi/i, 'kiwi'],
+  [/موز|banana/i, 'banana'],
+  [/دراق|خوخ|peach/i, 'peach'],
+  [/جوز الهند|كوكونت|coconut/i, 'coconut'],
+  [/لوتس|lotus/i, 'biscuit'],
+  [/أوريو|اوريو|oreo/i, 'cookie'],
+  [/نوتيلا|شوكولا|شوكلا|شوكلت|شوكليت|شوكولاته|موكا|براونيز|سنيكرز|nutella|choco|mocha|snickers/i, 'chocolate'],
+  [/كراميل|caramel/i, 'caramel'],
+  [/بندق|hazelnut/i, 'hazelnut'],
+  [/بستاشيو|بيستاشيو|فستق|pistachio/i, 'pistachio'],
+  [/فانيلا|vanilla/i, 'vanilla'],
+  [/قرفه|قرفة|cinnamon/i, 'cinnamon'],
+  [/عسل|honey/i, 'honey'],
+  [/زنجبيل|ginger/i, 'ginger'],
+  [/(^|\s)لوف|love|حب/i, 'heart'],
+  [/كاندي|candy|حلاو/i, 'candy'],
+  [/نخله|نخلة|palm/i, 'palm'],
+  [/فاخر|ملكي|رويال|royal|premium/i, 'crown'],
+  [/بولو|polo/i, 'ring'],
+  [/سبايسي|حار|فاير|هلبينو|spicy|hot sauce|jalape/i, 'chili'],
+  [/جبنة|جبن|تشيز|قشقوان|موزاريلا|مونزريلا|شيدر|cheese/i, 'cheese'],
+  [/ماشروم|فطر|mushroom/i, 'mushroom'],
+  [/باربكيو|مدخن|مدخّن|مشوي|bbq|barbecue|smoked/i, 'flame'],
+  [/(^|\s)بلو(\s|$)|هاشتاق بلو|blue/i, 'blue'],
+  [/دوز|ديلي دوز|dose/i, 'sparkle'],
+];
+
+/** نكهات الصنف من اسمه (لحد اتنين، بلا تكرار) */
+export function flavorsOf(item) {
+  const name = String(item || '');
+  const hits = [];
+  FLAVOR_WORDS.forEach(([re, f]) => {
+    const m = name.match(re);
+    if (m && !hits.some((h) => h.f === f)) hits.push({ f, at: m.index });
+  });
+  // «بلو بيري» توت، مو لون أزرق
+  const list = hits.some((h) => h.f === 'berries') ? hits.filter((h) => h.f !== 'blue') : hits;
+  return list.sort((a, b) => a.at - b.at).slice(0, 2).map((h) => h.f);   // بترتيبها بالاسم
+}
+
+/** الرسمة كاملة: الشكل الأساسي + شارات النكهة جنب بعض تحت */
+export function artSvg(code, item) {
+  const base = ART[artFor(code, item)] || ART.star;
+  // سلطة الفواكه وأمثالها: الرسمة نفسها فواكه، ما في داعي لشارة
+  const fl = ['fruitbowl'].includes(artFor(code, item)) ? [] : flavorsOf(item);
+  if (!fl.length) return base;
+  // الشكل الأساسي فوق بالنص، والنكهات بصف تحته (بلا ما يغطّوا عليه)
+  const xs = fl.length === 1 ? [32] : [43, 21];   // من اليمين لليسار متل الاسم
+  return `<g transform="translate(11.5 -1) scale(.64)">${base}</g>` + fl.map((f, i) => {
+    const cx = xs[i], cy = 52;
+    return `<circle class="fl-bg" cx="${cx}" cy="${cy}" r="10.5"/><g class="fl" transform="translate(${cx - 8.3} ${cy - 8.3}) scale(.26)">${FLAVORS[f]}</g>`;
+  }).join('');
+}

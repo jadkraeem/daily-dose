@@ -1,6 +1,6 @@
 // إدارة الطاولات ورموز QR (الكاشير وصاحب المحل). حذف طاولة ما بيمسح طلباتها القديمة
-import { sb, html, setHTML, $, raw, toast, errMsg, withBusy, confirmDialog, formData } from '../common.js?v=145';
-import { loadingTpl, errorTpl, emptyTpl, printTpl, intOr } from './util.js?v=145';
+import { sb, html, setHTML, $, raw, toast, errMsg, withBusy, confirmDialog, formData } from '../common.js?v=148';
+import { loadingTpl, errorTpl, emptyTpl, printTpl, intOr } from './util.js?v=148';
 
 export function tableUrl(n) {
   const u = new URL('index.html', location.href);

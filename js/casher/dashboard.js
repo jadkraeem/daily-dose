@@ -1,8 +1,8 @@
 // الرئيسية: لمحة اليوم + إجراءات سريعة
-import { sb, html, setHTML, $, money, fmtNum, fmtTime, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE, toast, errMsg } from '../common.js?v=145';
-import { orderPlace } from '../orders-feed.js?v=145';
-import { loadingTpl, errorTpl } from './util.js?v=145';
-import { payBadge } from './orders.js?v=145';
+import { sb, html, setHTML, $, money, fmtNum, fmtTime, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE, toast, errMsg, waLinkNumber } from '../common.js?v=148';
+import { orderPlace } from '../orders-feed.js?v=148';
+import { loadingTpl, errorTpl } from './util.js?v=148';
+import { payBadge } from './orders.js?v=148';
 
 /** رسالة ملخّص اليوم: بتنفتح بالواتساب وصاحب المحل بيكبس إرسال */
 async function sendSummary(ctx, btn) {
@@ -31,7 +31,7 @@ async function sendSummary(ctx, btn) {
     ...diffs.map((x) => `🗄️ وردية #${x.id}: ${x.difference === 0 ? 'مطابقة' : x.difference > 0 ? `زيادة ${money(x.difference)}` : `نقص ${money(-x.difference)}`}`),
     low.length ? `⚠️ بدها توريد: ${low.map((i) => `${i.name} (${i.stock_qty})`).join('، ')}` : null,
   ].filter((x) => x !== null);
-  const url = `https://wa.me/${ctx.settings.owner_whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`;
+  const url = `https://wa.me/${waLinkNumber(ctx.settings.owner_whatsapp)}?text=${encodeURIComponent(lines.join('\n'))}`;
   if (win) { win.opener = null; win.location.replace(url); } else location.assign(url);
 }
 

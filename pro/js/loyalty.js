@@ -14,9 +14,21 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from
   function rpc(name, body) {
     return client.rpc(name, body).then(function (r) { if (r.error) throw new Error(r.error.message); return r.data; });
   }
-  function save(code) { try { localStorage.setItem(STORE, code); } catch (e) { /* تجاهل */ } }
-  function stored() { try { return localStorage.getItem(STORE); } catch (e) { return null; } }
-  function forget() { try { localStorage.removeItem(STORE); } catch (e) { /* تجاهل */ } }
+  var COOKIE = 'ddpro-loyalty';   // نسخة تانية (بتضل إذا انمسح التخزين)
+  function save(code) {
+    try { localStorage.setItem(STORE, code); } catch (e) { /* تجاهل */ }
+    try { document.cookie = COOKIE + '=' + code + '; max-age=63072000; path=/; SameSite=Lax; Secure'; } catch (e) { /* تجاهل */ }
+  }
+  function stored() {
+    var v = null;
+    try { v = localStorage.getItem(STORE); } catch (e) { /* تجاهل */ }
+    if (!v) { var m = document.cookie.match(/(?:^|; )ddpro-loyalty=([A-HJ-NP-Z2-9]{10})/); if (m) { v = m[1]; save(v); } }
+    return v;
+  }
+  function forget() {
+    try { localStorage.removeItem(STORE); } catch (e) { /* تجاهل */ }
+    try { document.cookie = COOKIE + '=; max-age=0; path=/; SameSite=Lax; Secure'; } catch (e) { /* تجاهل */ }
+  }
   function show(id) { ['loading', 'join', 'view'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
   function toast(t) {
     var el = document.createElement('div'); el.className = 'toast'; el.textContent = t;

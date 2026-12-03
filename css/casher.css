@@ -379,3 +379,7 @@ fieldset.duties.hidden { display: none; }
 .edit-line.removed { opacity: .5; }
 .edit-line.removed .el-head b { text-decoration: line-through; }
 .edit-line.added .el-head { align-items: center; }
+
+/* اقتراح صنف من الملاحظة بنقطة البيع */
+.cart-line .note-sug { margin-top: 6px; display: grid; gap: 4px; }
+.cart-line .note-sug-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 1px dashed var(--gold); border-radius: var(--r-sm); font-size: 12.5px; font-weight: 700; }

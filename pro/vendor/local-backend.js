@@ -798,7 +798,7 @@
       need(name.length >= 2 && name.length <= 40, 'اكتب اسمك (حرفين على الأقل).');
       need(/^09\d{8}$/.test(phone), 'رقم الجوال لازم يبلّش بـ09 ويكون ١٠ أرقام.');
       const r = insertOrder(db, events, null, null, 'takeaway', p.p_items, null);
-      Object.assign(db.orders.find((o) => o.id === r.order_id), { customer_name: name, customer_phone: phone });
+      Object.assign(db.orders.find((o) => o.id === r.order_id), { customer_name: name, customer_phone: String(p.p_phone || '').trim().replace(/\s+/g, ' ') });   // متل ما انكتب
       return Object.assign(r, { customer_name: name });
     },
     pos_create_order(db, ctx, p, events) {

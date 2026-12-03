@@ -1,6 +1,6 @@
 // النسخ الاحتياطي: نسخة هلق، أو تلقائية يومي/أسبوعي على هالجهاز، والملف بينحفظ باللابتوب وبينبعت عالواتس
-import { sb, html, setHTML, $, toast, errMsg, withBusy, fmtDateTime } from '../common.js?v=145';
-import { isOffline } from '../offline.js?v=145';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, fmtDateTime, waLinkNumber } from '../common.js?v=148';
+import { isOffline } from '../offline.js?v=148';
 
 const PLAN_KEY = 'ddpro-backup-plan';
 const LOG_KEY = 'ddpro-backup-log';
@@ -83,7 +83,7 @@ export async function shareBackup(file, phone) {
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: file.name, text }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'cancelled'; }
   }
-  const num = String(phone || '').replace(/[^\d]/g, '').replace(/^0/, '963');
+  const num = waLinkNumber(phone);
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(`${text}\nالملف: ${file.name} (بمجلد التنزيلات، ارفقه بالرسالة 📎)`)}`, '_blank', 'noopener');
   return 'link';
 }

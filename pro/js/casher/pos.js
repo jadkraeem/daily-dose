@@ -2,7 +2,7 @@
 import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl } from './util.js';
 import { kitchenTpl, printKitchen } from './receipt.js';
-import { search as fuzzy } from '../search.js';
+import { search as fuzzy, suggestForLine } from '../search.js';
 import { arrange } from '../menu-order.js';
 import { printThermal } from './thermal.js';
 import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js';
@@ -152,6 +152,7 @@ export function mount(el, ctx) {
           </div>
         </div>
         <input class="input" data-note maxlength="${MAX_NOTE}" placeholder="ملاحظة (اختياري)" value="${l.note}" style="margin-top:6px;min-height:34px;font-size:13px">
+        <div class="note-sug hidden" data-sug></div>
       </div>`;
     })}`);
     refreshQuote();
@@ -198,6 +199,18 @@ export function mount(el, ctx) {
     toast(`انحفظ الطلب ${saved.no} على الجهاز، وبيترفع لما يرجع النت`, 'success', 6000);
     if (kitchenPaper()) printThermal(kitchenTpl(order));
     return order;
+  }
+
+  /** اقتراح صنف من الملاحظة، من نفس نوع الصنف المطلوب (مع كل كلمة) */
+  function paintSug(row, l) {
+    const box = $('[data-sug]', row);
+    const line = itemById(l.item_id);
+    const pool = items.filter((i) => !i.sold_out && i.id !== l.item_id && !lines.some((x) => x.item_id === i.id));
+    const found = line && l.note.trim().length >= 2 ? suggestForLine(l.note, line, pool, { name: (x) => x.name, cat: (x) => x.category_id }) : [];
+    box.classList.toggle('hidden', !found.length);
+    setHTML(box, html`${found.map((x) => html`<div class="note-sug-row"><span>💡 «${x.name}» · <span class="num">${money(x.price)}</span></span>
+      <span class="row" style="gap:4px"><button class="btn btn-sm" data-sug-swap="${x.id}" type="button">بدّل</button>
+      <button class="btn btn-sm btn-gold" data-sug-add="${x.id}" type="button">+ أضف</button></span></div>`)}`);
   }
 
   function add(id) {
@@ -247,6 +260,19 @@ export function mount(el, ctx) {
     if (t) { type = t.dataset.type; renderTicket(); return; }
     if (e.target.closest('[data-clear]')) { lines = []; editingPrice = null; renderTiles(); renderTicket(); return; }
     const line = e.target.closest('[data-key]');
+    const sw = e.target.closest('[data-sug-swap]'), sa = e.target.closest('[data-sug-add]');
+    if (line && (sw || sa)) {
+      const l = lines.find((x) => x.key === line.dataset.key);
+      if (sa) return add(Number(sa.dataset.sugAdd));
+      if (l) {   // بدّل الصنف بالمقترح، والملاحظة بتنمسح لأنها صارت هي الصنف
+        const to = Number(sw.dataset.sugSwap);
+        const same = lines.find((x) => x !== l && x.item_id === to && !x.note && x.price == null);
+        if (same) { same.qty = Math.min(50, same.qty + l.qty); lines = lines.filter((x) => x !== l); }
+        else Object.assign(l, { item_id: to, note: '', price: null });
+        renderTiles(); renderTicket();
+      }
+      return;
+    }
     if (line) {
       const l = lines.find((x) => x.key === line.dataset.key);
       if (!l) return;
@@ -282,8 +308,9 @@ export function mount(el, ctx) {
   el.addEventListener('input', (e) => {
     if (e.target.matches('[data-search]')) { search = e.target.value.trim(); renderTiles(); return; }
     if (e.target.matches('[data-note]')) {
-      const l = lines.find((x) => x.key === e.target.closest('[data-key]').dataset.key);
-      if (l) l.note = e.target.value.slice(0, MAX_NOTE);
+      const row = e.target.closest('[data-key]');
+      const l = lines.find((x) => x.key === row.dataset.key);
+      if (l) { l.note = e.target.value.slice(0, MAX_NOTE); paintSug(row, l); }
     }
   });
   el.addEventListener('change', (e) => {

@@ -1,7 +1,7 @@
 // =========================================================
 // Daily Dose — أدوات مشتركة لكل الصفحات
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=145';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=148';
 
 const PROFILE_KEY = 'ddpro-cache-profile';   // لفتح الكاشير وقت انقطاع النت
 const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
@@ -69,6 +69,14 @@ export const setCurrency = (c) => { if (c) currency = c; };
 // علامة اتجاه قبل الرقم السالب، حتى تضل إشارة الناقص بمكانها بالنص العربي
 export const fmtNum = (n) => (Number(n) < 0 ? '‎' : '') + Number(n || 0).toLocaleString('en-US');
 export const money = (n) => `${fmtNum(n)} ${currency}`;
+
+/** رقم لرابط واتساب (wa.me) بس: الرابط بيشتغل بالصيغة الدولية. الرقم المحفوظ والمعروض بيضل متل ما انكتب */
+export function waLinkNumber(raw) {
+  const d = String(raw || '').replace(/[٠-٩]/g, (x) => String(x.charCodeAt(0) - 1632)).replace(/\D/g, '');
+  if (d.startsWith('00')) return d.slice(2);
+  if (/^09\d{8}$/.test(d)) return '963' + d.slice(1);
+  return d;
+}
 
 export function fmtTime(ts) {
   return new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
