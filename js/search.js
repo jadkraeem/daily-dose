@@ -66,6 +66,23 @@ export function search(items, query, textsOf) {
   return scored.filter((x) => x.total <= (best === 0 ? 1 : best + 1)).sort((a, b) => a.total - b.total || a.i - b.i).map((x) => x.it);
 }
 
+const AR = new Intl.Collator('ar');
+/**
+ * بحث الكاشير: اللي اسمه بيبلّش باللي انكتب أولاً («مي» ← «مياه»)، بعدين اللي فيه كلمة بتبلّش فيه، بعدين الباقي.
+ * وكل مجموعة بالترتيب الأبجدي. textsOf: الأسماء اللي منقارن فيها، sortKey: الاسم اللي منرتّب عليه.
+ */
+export function searchSorted(items, query, textsOf, sortKey) {
+  const q = norm(query);
+  if (!q) return items;
+  const rank = (it) => {
+    const texts = textsOf(it).filter(Boolean).map(norm);
+    if (texts.some((t) => t.startsWith(q))) return 0;
+    return texts.some((t) => ` ${t}`.includes(` ${q}`)) ? 1 : 2;
+  };
+  return search(items, query, textsOf).map((it) => ({ it, r: rank(it) }))
+    .sort((a, b) => a.r - b.r || AR.compare(sortKey(a.it), sortKey(b.it))).map((x) => x.it);
+}
+
 // ---------- اقتراح صنف من نص الملاحظة ----------
 // الزبون كتب بالملاحظة «قهوة دبل بلا سكر»: إذا عنا صنف اسمه قريب («قهوة تركية دبل») منقترحه.
 const NOTE_FILLER = new Set(['مع', 'بلا', 'بدون', 'من', 'على', 'او', 'و', 'شوي', 'كتير', 'زياده', 'قليل', 'خفيف', 'تقيل', 'سكر', 'ثلج', 'سخن', 'بارد', 'كبير', 'صغير', 'وسط', 'لو', 'سمحت', 'بدي', 'اذا', 'ممكن', 'كمان', 'تاني', 'وحده', 'واحد', 'حطلي', 'زيدلي'].map(norm));

@@ -2,7 +2,7 @@
 import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl } from './util.js';
 import { printTicket, printKitchen } from './receipt.js';
-import { search as fuzzy, suggestForLine } from '../search.js';
+import { searchSorted, suggestForLine } from '../search.js';
 import { arrange } from '../menu-order.js';
 import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js';
 
@@ -113,7 +113,7 @@ export function mount(el, ctx) {
 
   function renderTiles() {
     // البحث بيدوّر بكل الأقسام حتى لو قسم معيّن محدد
-    const list = search ? fuzzy(items, search, (i) => [i.name, i.name_en]) : items.filter((i) => filter === 'all' || i.category_id === Number(filter));
+    const list = search ? searchSorted(items, search, (i) => [i.name, i.name_en], (i) => i.name) : items.filter((i) => filter === 'all' || i.category_id === Number(filter));
     setHTML($('[data-tiles]', el), list.length ? html`${list.map((i) => html`
       <button class="pos-tile ${i.sold_out ? 'sold' : ''}" data-item="${i.id}" type="button" ${i.sold_out ? html`disabled` : ''}>
         ${qtyOf(i.id) ? html`<span class="in-cart num">${qtyOf(i.id)}</span>` : ''}

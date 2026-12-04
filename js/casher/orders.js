@@ -1,16 +1,16 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=157';
+import { DB_SCHEMA } from '../config.js?v=158';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=157';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=157';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=157';
-import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=157';
-import { askReason } from './reason.js?v=157';
-import { openPayment } from './payment.js?v=157';
-import { search as fuzzy } from '../search.js?v=157';
-import { recall, lineName } from '../offline.js?v=157';
+} from '../common.js?v=158';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=158';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=158';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=158';
+import { askReason } from './reason.js?v=158';
+import { openPayment } from './payment.js?v=158';
+import { searchSorted } from '../search.js?v=158';
+import { recall, lineName } from '../offline.js?v=158';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -223,12 +223,10 @@ export function mount(el, ctx) {
       sb.from('menu_items').select('id, category_id, name, name_en, price, hidden, sold_out, off_label').order('sort').order('id'),
       sb.from('categories').select('*'),
     ]).then(([i, c]) => { if (i.data) items = i.data; if (c.data) cats = c.data; });
-    const ar = new Intl.Collator('ar');
     const show = () => {
       const q = input.value.trim();
       const menu = items.filter((i) => !i.hidden).map((i) => ({ ...i, base: i.name, name: lineName(i, items, cats), section: cats.find((c) => c.id === i.category_id)?.name || '' }));
-      list = q ? fuzzy(menu, q, (i) => [i.name, i.name_en])
-        .sort((a, b) => ar.compare(a.base, b.base) || ar.compare(a.section, b.section)).slice(0, 40) : [];
+      list = q ? searchSorted(menu, q, (i) => [i.base, i.name, i.name_en], (i) => `${i.base} ${i.section}`).slice(0, 40) : [];
       box.classList.toggle('hidden', !list.length);
       box.scrollTop = 0;
       setHTML(box, html`${list.map((i) => html`<button type="button" role="option" data-pick="${i.id}">

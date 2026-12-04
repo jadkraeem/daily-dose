@@ -9,7 +9,7 @@ import { loadingTpl, errorTpl, emptyTpl } from './util.js';
 import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js';
 import { askReason } from './reason.js';
 import { openPayment } from './payment.js';
-import { search as fuzzy } from '../search.js';
+import { searchSorted } from '../search.js';
 import { recall, lineName } from '../offline.js';
 
 const NEXT = {
@@ -223,12 +223,10 @@ export function mount(el, ctx) {
       sb.from('menu_items').select('id, category_id, name, name_en, price, hidden, sold_out, off_label').order('sort').order('id'),
       sb.from('categories').select('*'),
     ]).then(([i, c]) => { if (i.data) items = i.data; if (c.data) cats = c.data; });
-    const ar = new Intl.Collator('ar');
     const show = () => {
       const q = input.value.trim();
       const menu = items.filter((i) => !i.hidden).map((i) => ({ ...i, base: i.name, name: lineName(i, items, cats), section: cats.find((c) => c.id === i.category_id)?.name || '' }));
-      list = q ? fuzzy(menu, q, (i) => [i.name, i.name_en])
-        .sort((a, b) => ar.compare(a.base, b.base) || ar.compare(a.section, b.section)).slice(0, 40) : [];
+      list = q ? searchSorted(menu, q, (i) => [i.base, i.name, i.name_en], (i) => `${i.base} ${i.section}`).slice(0, 40) : [];
       box.classList.toggle('hidden', !list.length);
       box.scrollTop = 0;
       setHTML(box, html`${list.map((i) => html`<button type="button" role="option" data-pick="${i.id}">

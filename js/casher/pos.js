@@ -1,14 +1,14 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=157';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=157';
-import { printTicket, printKitchen } from './receipt.js?v=157';
-import { search as fuzzy, suggestForLine } from '../search.js?v=157';
-import { arrange } from '../menu-order.js?v=157';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=157';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=158';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=158';
+import { printTicket, printKitchen } from './receipt.js?v=158';
+import { searchSorted, suggestForLine } from '../search.js?v=158';
+import { arrange } from '../menu-order.js?v=158';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=158';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=157';
+import { openPayment } from './payment.js?v=158';
 
 const MAX_NOTE = 200;
 
@@ -113,7 +113,7 @@ export function mount(el, ctx) {
 
   function renderTiles() {
     // البحث بيدوّر بكل الأقسام حتى لو قسم معيّن محدد
-    const list = search ? fuzzy(items, search, (i) => [i.name, i.name_en]) : items.filter((i) => filter === 'all' || i.category_id === Number(filter));
+    const list = search ? searchSorted(items, search, (i) => [i.name, i.name_en], (i) => i.name) : items.filter((i) => filter === 'all' || i.category_id === Number(filter));
     setHTML($('[data-tiles]', el), list.length ? html`${list.map((i) => html`
       <button class="pos-tile ${i.sold_out ? 'sold' : ''}" data-item="${i.id}" type="button" ${i.sold_out ? html`disabled` : ''}>
         ${qtyOf(i.id) ? html`<span class="in-cart num">${qtyOf(i.id)}</span>` : ''}
