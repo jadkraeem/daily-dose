@@ -324,7 +324,9 @@ fieldset.duties.hidden { display: none; }
 
 /* اقتراحات الأصناف بنافذة «إضافة للطلب» */
 .suggest-field { position: relative; }
-.suggest { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow); overflow: hidden; }
+.suggest { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow); max-height: 264px; overflow-y: auto; overscroll-behavior: contain; }
+.suggest button > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.suggest small { font-size: 12px; }
 .suggest button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .suggest button:last-child { border-bottom: 0; }
 .suggest button:hover, .suggest button:focus-visible { background: color-mix(in srgb, var(--gold) 12%, transparent); outline: none; }

@@ -1,9 +1,9 @@
 // شريط حالة الاتصال فوق لوحة الكاشير، وقائمة الطلبات الناطرة الرفع
-import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../common.js?v=156';
-import { orderPlace } from '../orders-feed.js?v=156';
-import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry } from '../offline.js?v=156';
-import { openPayment } from './payment.js?v=156';
-import { printTicket } from './receipt.js?v=156';
+import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../common.js?v=157';
+import { orderPlace } from '../orders-feed.js?v=157';
+import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry } from '../offline.js?v=157';
+import { openPayment } from './payment.js?v=157';
+import { printTicket } from './receipt.js?v=157';
 
 const place = (e) => orderPlace({ order_type: e.type, table_number: e.table });
 
@@ -33,7 +33,7 @@ export function mountNetBar(bar, ctx) {
   function reprint(e) {
     const saved = recall('pos');
     if (!saved) return;
-    const q = quoteLocal({ items: saved.items, offers: saved.offers, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
+    const q = quoteLocal({ items: saved.items, offers: saved.offers, cats: saved.cats, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
     printTicket({ id: e.no, order_type: e.type, table_number: e.table, created_at: e.at, order_items: q.lines });
   }
 
@@ -83,7 +83,7 @@ export function mountNetBar(bar, ctx) {
   function localLines(e) {
     const saved = recall('pos');
     if (!saved) return { order_items: [] };
-    const q = quoteLocal({ items: saved.items, offers: saved.offers, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
+    const q = quoteLocal({ items: saved.items, offers: saved.offers, cats: saved.cats, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
     return { order_items: q.lines, subtotal: q.subtotal, discount: q.discount, service: q.service, tax: q.tax };
   }
 

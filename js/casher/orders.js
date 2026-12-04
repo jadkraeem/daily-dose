@@ -1,16 +1,16 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=156';
+import { DB_SCHEMA } from '../config.js?v=157';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=156';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=156';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=156';
-import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=156';
-import { askReason } from './reason.js?v=156';
-import { openPayment } from './payment.js?v=156';
-import { search as fuzzy } from '../search.js?v=156';
-import { recall } from '../offline.js?v=156';
+} from '../common.js?v=157';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=157';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=157';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=157';
+import { askReason } from './reason.js?v=157';
+import { openPayment } from './payment.js?v=157';
+import { search as fuzzy } from '../search.js?v=157';
+import { recall, lineName } from '../offline.js?v=157';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -212,6 +212,43 @@ export function mount(el, ctx) {
     return;
   }
 
+  /**
+   * اقتراحات أصناف المنيو تحت خانة الاسم، بالترتيب الأبجدي ومعها قسمها.
+   * onPick(صنف) لما ينختار اقتراح، و onPick(null) لما يرجع يكتب. name بالصنف المختار هو الاسم مع القسم.
+   */
+  function menuSuggest(form, onPick) {
+    const input = form.elements.namedItem('name'), box = $('[data-suggest]', form);
+    let items = recall('pos')?.items || [], cats = recall('pos')?.cats || [], list = [];
+    Promise.all([
+      sb.from('menu_items').select('id, category_id, name, name_en, price, hidden, sold_out, off_label').order('sort').order('id'),
+      sb.from('categories').select('*'),
+    ]).then(([i, c]) => { if (i.data) items = i.data; if (c.data) cats = c.data; });
+    const ar = new Intl.Collator('ar');
+    const show = () => {
+      const q = input.value.trim();
+      const menu = items.filter((i) => !i.hidden).map((i) => ({ ...i, base: i.name, name: lineName(i, items, cats), section: cats.find((c) => c.id === i.category_id)?.name || '' }));
+      list = q ? fuzzy(menu, q, (i) => [i.name, i.name_en])
+        .sort((a, b) => ar.compare(a.base, b.base) || ar.compare(a.section, b.section)).slice(0, 40) : [];
+      box.classList.toggle('hidden', !list.length);
+      box.scrollTop = 0;
+      setHTML(box, html`${list.map((i) => html`<button type="button" role="option" data-pick="${i.id}">
+        <span>${i.base}<small class="muted">${i.section}</small></span><span class="num muted">${money(i.price)}</span></button>`)}`);
+    };
+    input.addEventListener('input', () => { onPick(null); show(); });
+    input.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 150));
+    // الضغطة على اقتراح ما بتشيل المؤشر من الخانة، فما بتختفي القائمة قبل ما ينختار الصنف
+    box.addEventListener('mousedown', (e) => e.preventDefault());
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pick]');
+      const item = b && list.find((i) => i.id === Number(b.dataset.pick));
+      if (!item) return;
+      input.value = item.name;
+      form.elements.namedItem('price').value = item.price;
+      box.classList.add('hidden');
+      onPick(item);
+    });
+  }
+
   /** تعديل الطلب قبل التحصيل: سعر أي سطر، أو بند يدوي */
   function editOrder(o) {
     const m = openModal(`تعديل الطلب #${o.id}`, html`
@@ -259,36 +296,16 @@ export function mount(el, ctx) {
 
     // اقتراحات من أصناف المنيو
     const addForm = $('[data-add-line]', m.body);
-    const box = $('[data-suggest]', addForm), info = $('[data-picked]', addForm);
-    let menu = (recall('pos')?.items || []).filter((i) => !i.hidden);
+    const info = $('[data-picked]', addForm);
     let picked = null;
-    sb.from('menu_items').select('id, name, name_en, price, hidden, sold_out, off_label').order('sort').order('id')
-      .then(({ data }) => { if (data) menu = data.filter((i) => !i.hidden); });
     const showInfo = () => {
       info.classList.toggle('hidden', !picked);
       if (picked) setHTML(info, html`📋 صنف من المنيو · سعره <b class="num">${money(picked.price)}</b>${picked.sold_out ? ` · ${picked.off_label || 'نفد'}` : ''} — فيك تغيّر السعر لهالطلب`);
     };
-    const suggest = () => {
-      const q = addForm.name.value.trim();
-      const list = q ? fuzzy(menu, q, (i) => [i.name, i.name_en]).slice(0, 6) : [];
-      box.classList.toggle('hidden', !list.length);
-      setHTML(box, html`${list.map((i) => html`<button type="button" role="option" data-pick="${i.id}">
-        <span>${i.name}</span><span class="num muted">${money(i.price)}</span></button>`)}`);
-    };
-    addForm.name.addEventListener('input', () => { picked = null; showInfo(); suggest(); });
-    addForm.name.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 150));
-    box.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-pick]');
-      if (!b) return;
-      picked = menu.find((i) => i.id === Number(b.dataset.pick)) || null;
-      if (!picked) return;
-      addForm.name.value = picked.name;
-      addForm.price.value = picked.price;
-      box.classList.add('hidden');
-      showInfo();
-      addForm.qty.focus();
+    menuSuggest(addForm, (item) => {
+      picked = item; showInfo();
+      if (item) addForm.qty.focus();
     });
-
     // الكمية بالأزرار، وشيل صنف، وإعادة ورقة المطبخ
     m.body.addEventListener('click', async (e) => {
       const qb = e.target.closest('[data-q]');
@@ -353,8 +370,6 @@ export function mount(el, ctx) {
     const lines = (o.order_items || []).map((l) => ({ id: l.id, name: l.item_name, qty: l.qty, price: Number(l.unit_price) - Number(l.unit_discount || 0), note: l.note || '',
       orig: { qty: l.qty, price: Number(l.unit_price) - Number(l.unit_discount || 0), note: l.note || '' } }));
     const added = [];
-    let menu = (recall('pos')?.items || []).filter((i) => !i.hidden);
-    sb.from('menu_items').select('id, name, name_en, price, hidden').order('sort').order('id').then(({ data }) => { if (data) menu = data.filter((i) => !i.hidden); });
     const m = openModal(`تعديل الطلب #${o.id} من السجل`, html`<div data-draft></div>
       <form data-draft-add novalidate style="margin-top:12px"><h4 style="margin-bottom:6px">+ إضافة صنف</h4>
         <div class="field suggest-field"><input class="input" name="name" maxlength="80" placeholder="اكتب اسم الصنف…" autocomplete="off" aria-label="اسم الصنف">
@@ -405,21 +420,9 @@ export function mount(el, ctx) {
       if (e.target.matches('[data-dnote]')) l.note = e.target.value.trim();
     });
     // إضافة صنف للمسودة (اقتراحات من المنيو)
-    const af = $('[data-draft-add]', m.body), sug = $('[data-suggest]', af);
+    const af = $('[data-draft-add]', m.body);
     let picked = null;
-    af.name.addEventListener('input', () => {
-      picked = null;
-      const q = af.name.value.trim();
-      const list = q ? fuzzy(menu, q, (i) => [i.name, i.name_en]).slice(0, 6) : [];
-      sug.classList.toggle('hidden', !list.length);
-      setHTML(sug, html`${list.map((i) => html`<button type="button" data-pick="${i.id}"><span>${i.name}</span><span class="num muted">${money(i.price)}</span></button>`)}`);
-    });
-    sug.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-pick]');
-      picked = b && menu.find((i) => i.id === Number(b.dataset.pick));
-      if (!picked) return;
-      af.name.value = picked.name; af.price.value = picked.price; sug.classList.add('hidden');
-    });
+    menuSuggest(af, (item) => { picked = item; });
     af.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = af.name.value.trim(), price = Number(af.price.value), qty = Number(af.qty.value || 1);

@@ -133,7 +133,15 @@ export function startOffline(handlers = {}) {
 }
 
 // ---------- حساب الإجمالي على الجهاز (نفس حساب السيرفر، والسيرفر بيعيد حسابه عند الرفع) ----------
-export function quoteLocal({ items, offers, settings }, lines) {
+/** اسم الصنف مع كلمة القسم، متل القاعدة (dd_0037): «وجبة زنجر» غير «صندويش زنجر» */
+export function lineName(it, items, cats) {
+  const cat = (cats || []).find((c) => c.id === it.category_id);
+  const dup = () => items.some((x) => x.category_id !== it.category_id && x.name.trim() === it.name.trim());
+  const label = String(cat?.order_label ?? (cat && dup() ? cat.name : '')).trim();
+  return !label || `${it.name.trim()} `.startsWith(`${label} `) ? it.name : `${label} ${it.name.trim()}`;
+}
+
+export function quoteLocal({ items, offers, settings, cats }, lines) {
   const now = Date.now();
   const out = lines.map((l) => {
     const it = items.find((i) => i.id === l.item_id);
@@ -146,8 +154,9 @@ export function quoteLocal({ items, offers, settings }, lines) {
       const d = o.discount_type === 'percent' ? Math.round(it.price * o.discount_value / 100) : Math.round(o.discount_value);
       off = Math.max(off, Math.min(it.price, d));
     });
-    if (l.price != null) return { item_name: it.name, qty: l.qty, note: l.note, unit_price: l.price, unit_discount: 0, line_total: l.price * l.qty };
-    return { item_name: it.name, qty: l.qty, note: l.note, unit_price: it.price, unit_discount: off, line_total: (it.price - off) * l.qty };
+    const name = lineName(it, items, cats);
+    if (l.price != null) return { item_name: name, qty: l.qty, note: l.note, unit_price: l.price, unit_discount: 0, line_total: l.price * l.qty };
+    return { item_name: name, qty: l.qty, note: l.note, unit_price: it.price, unit_discount: off, line_total: (it.price - off) * l.qty };
   });
   return totalsOf(out, settings);
 }

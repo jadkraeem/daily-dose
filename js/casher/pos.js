@@ -1,14 +1,14 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=156';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=156';
-import { printTicket, printKitchen } from './receipt.js?v=156';
-import { search as fuzzy, suggestForLine } from '../search.js?v=156';
-import { arrange } from '../menu-order.js?v=156';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=156';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=157';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=157';
+import { printTicket, printKitchen } from './receipt.js?v=157';
+import { search as fuzzy, suggestForLine } from '../search.js?v=157';
+import { arrange } from '../menu-order.js?v=157';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=157';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=156';
+import { openPayment } from './payment.js?v=157';
 
 const MAX_NOTE = 200;
 
@@ -36,7 +36,7 @@ export function mount(el, ctx) {
     // بدون نت: منفتح فورًا بالنسخة المحفوظة على الجهاز
     if (!(isOffline() && saved)) {
       const [c, i, t, o] = await Promise.all([
-        sb.from('categories').select('id, name').eq('active', true).order('sort').order('id'),
+        sb.from('categories').select('*').eq('active', true).order('sort').order('id'),
         sb.from('menu_items').select('id, category_id, name, name_en, price, sold_out, sort, off_label, hidden').order('sort').order('id'),
         sb.from('cafe_tables').select('number, label').eq('active', true).order('number'),
         sb.from('offers').select('id, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at, active'),
@@ -182,7 +182,7 @@ export function mount(el, ctx) {
   }
 
   const payload = () => lines.map((l) => ({ item_id: l.item_id, qty: l.qty, note: l.note.trim() || null, ...(l.price != null ? { price: l.price } : {}) }));
-  const localQuote = () => quoteLocal({ items, offers, settings: ctx.settings }, payload());
+  const localQuote = () => quoteLocal({ items, offers, cats, settings: ctx.settings }, payload());
 
   /** النت مقطوع: الطلب بينحفظ على الجهاز، بتنطبع ورقة المطبخ، وبيترفع لحاله بعدين */
   function saveOffline(ref, err) {
@@ -249,6 +249,7 @@ export function mount(el, ctx) {
     });
   }
 
+  el.addEventListener('mousedown', (e) => { if (e.target.closest('[data-sug] button')) e.preventDefault(); });
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-retry]')) return load();
     const tile = e.target.closest('[data-item]');

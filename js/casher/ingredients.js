@@ -1,5 +1,5 @@
 // المواد الخام: الوحدات وتنسيق الكميات ونافذة التوريد/التالف/الجرد (بتستعملها «التكلفة والمقادير» و«المخزون والكميات»)
-import { sb, html, $, toast, errMsg, withBusy, openModal, formData, fmtNum } from '../common.js?v=156';
+import { sb, html, $, toast, errMsg, withBusy, openModal, formData, fmtNum } from '../common.js?v=157';
 
 /** الوحدة الأساسية لكل مادة، والوحدة الكبيرة إلها (كيلو، لتر) */
 export const UNITS = {

@@ -33,7 +33,7 @@ export function mountNetBar(bar, ctx) {
   function reprint(e) {
     const saved = recall('pos');
     if (!saved) return;
-    const q = quoteLocal({ items: saved.items, offers: saved.offers, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
+    const q = quoteLocal({ items: saved.items, offers: saved.offers, cats: saved.cats, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
     printTicket({ id: e.no, order_type: e.type, table_number: e.table, created_at: e.at, order_items: q.lines });
   }
 
@@ -83,7 +83,7 @@ export function mountNetBar(bar, ctx) {
   function localLines(e) {
     const saved = recall('pos');
     if (!saved) return { order_items: [] };
-    const q = quoteLocal({ items: saved.items, offers: saved.offers, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
+    const q = quoteLocal({ items: saved.items, offers: saved.offers, cats: saved.cats, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
     return { order_items: q.lines, subtotal: q.subtotal, discount: q.discount, service: q.service, tax: q.tax };
   }
 
