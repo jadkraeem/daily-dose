@@ -1,44 +1,44 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=158';
+import { DB_SCHEMA } from '../config.js?v=160';
 import { money,
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=158';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=158';
-import { mountAssistant } from '../assistant.js?v=158';
-import { printThermal } from './thermal.js?v=158';
-import { kitchenTpl, printKitchen } from './receipt.js?v=158';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=158';
-import { mountNetBar } from './netbar.js?v=158';
-import * as dashboardTab from './dashboard.js?v=158';
-import * as posTab from './pos.js?v=158';
-import * as ordersTab from './orders.js?v=158';
-import * as shiftsTab from './shifts.js?v=158';
-import * as expensesTab from './expenses.js?v=158';
-import * as menuTab from './menu-admin.js?v=158';
-import * as inventoryTab from './inventory.js?v=158';
-import * as tablesTab from './tables.js?v=158';
-import * as offersTab from './offers.js?v=158';
-import * as eventsTab from './events.js?v=158';
-import * as reportsTab from './reports.js?v=158';
-import * as stocktakeTab from './stocktake.js?v=158';
-import * as costingTab from './costing.js?v=158';
-import { fmtQty } from './ingredients.js?v=158';
-import * as itemsReportTab from './items-report.js?v=158';
-import * as backupTab from './backup.js?v=158';
-import * as staffTab from './staff.js?v=158';
-import * as wifiTab from './wifi.js?v=158';
-import * as settingsTab from './settings.js?v=158';
-import * as printerTab from './printer.js?v=158';
-import * as fxTab from './fx.js?v=158';
-import * as employeesTab from './employees.js?v=158';
-import * as auditTab from './audit.js?v=158';
-import * as printLogTab from './print-history.js?v=158';
-import { startPrintLog } from './printlog.js?v=158';
-import * as loyaltyTab from './loyalty.js?v=158';
-import * as alertsTab from './alerts.js?v=158';
+} from '../common.js?v=160';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=160';
+import { mountAssistant } from '../assistant.js?v=160';
+import { printThermal } from './thermal.js?v=160';
+import { kitchenTpl, printKitchen } from './receipt.js?v=160';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=160';
+import { mountNetBar } from './netbar.js?v=160';
+import * as dashboardTab from './dashboard.js?v=160';
+import * as posTab from './pos.js?v=160';
+import * as ordersTab from './orders.js?v=160';
+import * as shiftsTab from './shifts.js?v=160';
+import * as expensesTab from './expenses.js?v=160';
+import * as menuTab from './menu-admin.js?v=160';
+import * as inventoryTab from './inventory.js?v=160';
+import * as tablesTab from './tables.js?v=160';
+import * as offersTab from './offers.js?v=160';
+import * as eventsTab from './events.js?v=160';
+import * as reportsTab from './reports.js?v=160';
+import * as stocktakeTab from './stocktake.js?v=160';
+import * as costingTab from './costing.js?v=160';
+import { fmtQty, levelOf } from './ingredients.js?v=160';
+import * as itemsReportTab from './items-report.js?v=160';
+import * as backupTab from './backup.js?v=160';
+import * as staffTab from './staff.js?v=160';
+import * as wifiTab from './wifi.js?v=160';
+import * as settingsTab from './settings.js?v=160';
+import * as printerTab from './printer.js?v=160';
+import * as fxTab from './fx.js?v=160';
+import * as employeesTab from './employees.js?v=160';
+import * as auditTab from './audit.js?v=160';
+import * as printLogTab from './print-history.js?v=160';
+import { startPrintLog } from './printlog.js?v=160';
+import * as loyaltyTab from './loyalty.js?v=160';
+import * as alertsTab from './alerts.js?v=160';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
@@ -358,7 +358,7 @@ staffGate({
       if (error) return;
       const low = data.filter((i) => i.stock_qty <= i.low_stock_threshold);
       // المواد الخام: إذا القاعدة لسا ما فيها الميزة (أو بلا نت) منكمّل بالأصناف بس
-      const ingL = ing.error ? ingLow : (ing.data || []).filter((i) => Number(i.stock_qty) <= Number(i.low_threshold));
+      const ingL = ing.error ? ingLow : (ing.data || []).filter((i) => levelOf(i) !== 'ok');
       const badge = $('#stock-count');
       const total = low.length + ingL.length;
       if (badge) { badge.textContent = total; badge.classList.toggle('hidden', !total); }

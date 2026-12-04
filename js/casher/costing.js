@@ -1,8 +1,8 @@
 // التكلفة والمقادير (لصاحب المحل): المواد الخام بأسعارها، ومقادير كل صنف ← التكلفة والربح بينحسبوا لحالهم.
 // كل بيعة بتخصم المواد لحالها (dd_0033)، ولما مادة تقرّب تخلص بيطلع تنبيه بـ«الإخطارات».
-import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=158';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=158';
-import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=158';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=160';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=160';
+import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=160';
 
 const REASON = { restock: 'توريد', sale: 'بيع', waste: 'تالف', adjust: 'جرد فعلي', cancel: 'إرجاع (حذف/تعديل طلب)' };
 const TARGET = 30;   // نسبة التكلفة المريحة من سعر البيع
@@ -20,6 +20,8 @@ export function mount(el, ctx) {
   const linesOf = (itemId) => recipes.filter((r) => r.item_id === itemId);
   const costOfLines = (lines) => lines.reduce((s, l) => { const i = ingById(l.ingredient_id); return s + (i ? unitCost(i) * Number(l.qty || 0) : 0); }, 0);
   const costOf = (itemId) => costOfLines(linesOf(itemId));
+  const noPrice = (i) => !(Number(i.pack_price) > 0);
+  const missingOf = (lines) => lines.map((l) => ingById(l.ingredient_id)).filter((i) => i && noPrice(i));   // مواد بلا سعر: التكلفة ناقصة
   const pctOf = (cost, price) => (price > 0 ? (cost / price) * 100 : null);
 
   async function load() {
@@ -42,9 +44,12 @@ export function mount(el, ctx) {
   // ---------- الرسم ----------
   function render() {
     const withRecipe = items.filter((it) => linesOf(it.id).length);
-    const pcts = withRecipe.map((it) => pctOf(costOf(it.id), it.price)).filter((p) => p != null);
+    const incomplete = withRecipe.filter((it) => missingOf(linesOf(it.id)).length);
+    const pctIf = (it) => (missingOf(linesOf(it.id)).length ? null : pctOf(costOf(it.id), it.price));
+    const pcts = withRecipe.map(pctIf).filter((p) => p != null);
     const avg = pcts.length ? pcts.reduce((a, b) => a + b, 0) / pcts.length : null;
-    const heavy = withRecipe.filter((it) => (pctOf(costOf(it.id), it.price) ?? 0) > 40);
+    const heavy = withRecipe.filter((it) => (pctIf(it) ?? 0) > 40);
+    const unpriced = ings.filter(noPrice);
     const low = ings.filter((i) => levelOf(i) !== 'ok');
     const scroll = scrollY;
     setHTML(el, html`
@@ -53,11 +58,13 @@ export function mount(el, ctx) {
       <p class="muted" style="margin:-6px 0 14px">اكتب سعر كل مادة خام مرة وحدة، وبعدين مقادير كل صنف: التكلفة والربح بينحسبوا لحالهم. كل بيعة بتخصم المواد من المخزون، ولما مادة تقرّب تخلص بيجيك تنبيه.</p>
 
       <div class="kpis">
-        <div class="kpi"><small>أصناف إلها مقادير</small><b class="num">${fmtNum(withRecipe.length)}</b><small>من ${fmtNum(items.length)} صنف</small></div>
+        <div class="kpi"><small>أصناف إلها مقادير</small><b class="num">${fmtNum(withRecipe.length)}</b><small>من ${fmtNum(items.length)} صنف${incomplete.length ? ` · ${fmtNum(incomplete.length)} ناقصها سعر` : ''}</small></div>
         <div class="kpi ${avg != null && avg > 40 ? '' : 'gold'}"><small>متوسط نسبة التكلفة</small><b class="num">${avg == null ? '—' : Math.round(avg) + '٪'}</b><small>المريح: ${TARGET}٪ أو أقل</small></div>
         <div class="kpi"><small>أصناف ربحها قليل</small><b class="num" style="${heavy.length ? 'color:var(--danger)' : ''}">${fmtNum(heavy.length)}</b><small>تكلفتها أكتر من 40٪</small></div>
         <div class="kpi"><small>مواد قرّبت تخلص</small><b class="num" style="${low.length ? 'color:var(--warn)' : ''}">${fmtNum(low.length)}</b><small>من ${fmtNum(ings.length)} مادة</small></div>
       </div>
+
+      ${unpriced.length ? html`<div class="card notice-soft">⚠️ <b>${fmtNum(unpriced.length)}</b> مادة بلا سعر: ${unpriced.map((i) => i.name).join('، ')}. اكتب سعرها من «المواد الخام» ← «تعديل» لتكتمل التكلفة.</div>` : ''}
 
       <div class="seg cost-views" role="tablist">
         ${[['items', '🍽️ الأصناف والتكلفة'], ['ings', '🧂 المواد الخام'], ['moves', '🔄 الحركات']].map(([k, l]) => html`<button type="button" role="tab" class="${view === k ? 'on' : ''}" aria-selected="${view === k}" data-view="${k}">${l}</button>`)}
@@ -70,7 +77,7 @@ export function mount(el, ctx) {
   function itemsTpl() {
     const nq = q.trim();
     const list = items.filter((it) => (cat === 'all' || String(it.category_id) === cat) && (!nq || it.name.includes(nq))
-      && (only === 'all' || (only === 'none' ? !linesOf(it.id).length : only === 'heavy' ? (pctOf(costOf(it.id), it.price) ?? 0) > 40 : linesOf(it.id).length)));
+      && (only === 'all' || (only === 'none' ? !linesOf(it.id).length : only === 'heavy' ? !missingOf(linesOf(it.id)).length && (pctOf(costOf(it.id), it.price) ?? 0) > 40 : linesOf(it.id).length)));
     return html`<div class="cost-layout ${editId ? 'editing' : ''}">
       <div class="cost-list">
         <div class="filters">
@@ -84,12 +91,12 @@ export function mount(el, ctx) {
         ${list.length ? html`<div class="table-wrap"><table class="data cost-table">
           <thead><tr><th>الصنف</th><th>سعر البيع</th><th>التكلفة</th><th>الربح بالقطعة</th><th>نسبة التكلفة</th><th></th></tr></thead>
           <tbody>${list.map((it) => {
-            const n = linesOf(it.id).length, cost = costOf(it.id), p = pctOf(cost, it.price);
+            const n = linesOf(it.id).length, cost = costOf(it.id), miss = missingOf(linesOf(it.id)), p = miss.length ? null : pctOf(cost, it.price);
             return html`<tr data-item="${it.id}" class="${editId === it.id ? 'on' : ''}">
               <td><b>${it.name}</b><small class="muted"> · ${cats.find((c) => c.id === it.category_id)?.name ?? ''}</small></td>
               <td class="num">${money(it.price)}</td>
-              <td class="num">${n ? money(Math.round(cost)) : html`<span class="muted">—</span>`}</td>
-              <td class="num">${n ? html`<b style="color:${it.price - cost < 0 ? 'var(--danger)' : 'var(--ok)'}">${money(Math.round(it.price - cost))}</b>` : ''}</td>
+              <td class="num">${n ? money(Math.round(cost)) : html`<span class="muted">—</span>`}${miss.length ? html` <span class="badge badge-warn" title="${miss.map((i) => i.name).join('، ')}">ناقص سعر ${miss.length}</span>` : ''}</td>
+              <td class="num">${n && !miss.length && it.price > 0 ? html`<b style="color:${it.price - cost < 0 ? 'var(--danger)' : 'var(--ok)'}">${money(Math.round(it.price - cost))}</b>` : ''}</td>
               <td class="bar-cell">${n && p != null ? html`<div class="pct ${pctClass(p)}"><span class="num">${Math.round(p)}٪</span><div class="bar-track"><div class="bar" style="width:${Math.min(100, p)}%"></div></div></div>` : ''}</td>
               <td><button class="btn btn-sm ${n ? '' : 'btn-gold'}" data-edit type="button">${n ? `✎ المقادير (${n})` : '+ المقادير'}</button></td></tr>`;
           })}</tbody></table></div>` : emptyTpl('ما في أصناف بهالبحث')}
@@ -105,10 +112,10 @@ export function mount(el, ctx) {
         <div class="row">${low.map((i) => html`<span class="badge ${levelOf(i) === 'out' ? 'badge-danger' : 'badge-warn'}">${i.name}: ${levelOf(i) === 'out' ? 'خلصت' : `باقي ${fmtQty(i.stock_qty, i.unit)}`}</span>`)}</div></div>` : ''}
       ${ings.length ? html`<div class="table-wrap"><table class="data ing-table">
         <thead><tr><th>المادة</th><th>العبوة وسعرها</th><th>سعر الوحدة</th><th>بالمخزون</th><th>نبّهني عند</th><th>الحالة</th><th>داخلة بـ</th><th></th></tr></thead>
-        <tbody>${ings.map((i) => html`<tr data-ing="${i.id}">
+        <tbody>${[...ings].sort((a, b) => noPrice(b) - noPrice(a)).map((i) => html`<tr data-ing="${i.id}">
           <td><b>${i.name}</b></td>
-          <td class="num">${fmtQty(i.pack_size, i.unit)} بـ ${money(i.pack_price)}</td>
-          <td class="num">${fmtCost(unitCost(i), cur)} / ${UNITS[i.unit].short}</td>
+          <td class="num">${noPrice(i) ? html`<span class="badge badge-warn">بلا سعر</span>` : html`${fmtQty(i.pack_size, i.unit)} بـ ${money(i.pack_price)}`}</td>
+          <td class="num">${noPrice(i) ? '—' : html`${fmtCost(unitCost(i), cur)} / ${UNITS[i.unit].short}`}</td>
           <td class="num"><b>${fmtQty(i.stock_qty, i.unit)}</b></td>
           <td class="num">${fmtQty(i.low_threshold, i.unit)}</td>
           <td>${levelBadge(i)}</td>
@@ -189,8 +196,9 @@ export function mount(el, ctx) {
   /** ملخّص التكلفة والربح للمسودة */
   function sumTpl(it) {
     const valid = draft.filter((l) => l.ingredient_id && Number(l.qty) > 0);
-    const cost = costOfLines(valid), p = pctOf(cost, it.price), profit = it.price - cost;
-    return html`<div class="ce-sum">
+    const miss = missingOf(valid);
+    const cost = costOfLines(valid), p = miss.length ? null : pctOf(cost, it.price), profit = it.price - cost;
+    return html`${miss.length ? html`<p class="ce-hint">⚠️ التكلفة ناقصة: بلا سعر ${miss.map((i) => i.name).join('، ')}</p>` : ''}<div class="ce-sum">
         <div><small>التكلفة</small><b class="num">${money(Math.round(cost))}</b></div>
         <div><small>سعر البيع</small><b class="num">${money(it.price)}</b></div>
         <div><small>الربح بالقطعة</small><b class="num" style="color:${profit < 0 ? 'var(--danger)' : 'var(--ok)'}">${money(Math.round(profit))}</b></div>

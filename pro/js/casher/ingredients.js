@@ -57,12 +57,14 @@ export function readQty(form, name) {
 }
 
 export function levelOf(i) {
+  if (!(Number(i.low_threshold) > 0)) return 'ok';   // بلا حد تنبيه (خلطة بيتية، مبلغ ثابت…): ما منزعج
   if (Number(i.stock_qty) <= 0) return 'out';
   if (Number(i.stock_qty) <= Number(i.low_threshold)) return 'low';
   return 'ok';
 }
 export const levelBadge = (i) => {
   const l = levelOf(i);
+  if (!(Number(i.low_threshold) > 0) && Number(i.stock_qty) <= 0) return html`<span class="muted">بلا تنبيه</span>`;
   return l === 'out' ? html`<span class="badge badge-danger">خلصت</span>` : l === 'low' ? html`<span class="badge badge-warn">قرّبت تخلص</span>` : html`<span class="badge badge-ok">جيد</span>`;
 };
 

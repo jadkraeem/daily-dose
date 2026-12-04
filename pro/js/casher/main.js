@@ -25,7 +25,7 @@ import * as eventsTab from './events.js';
 import * as reportsTab from './reports.js';
 import * as stocktakeTab from './stocktake.js';
 import * as costingTab from './costing.js';
-import { fmtQty } from './ingredients.js';
+import { fmtQty, levelOf } from './ingredients.js';
 import * as itemsReportTab from './items-report.js';
 import * as backupTab from './backup.js';
 import * as staffTab from './staff.js';
@@ -358,7 +358,7 @@ staffGate({
       if (error) return;
       const low = data.filter((i) => i.stock_qty <= i.low_stock_threshold);
       // المواد الخام: إذا القاعدة لسا ما فيها الميزة (أو بلا نت) منكمّل بالأصناف بس
-      const ingL = ing.error ? ingLow : (ing.data || []).filter((i) => Number(i.stock_qty) <= Number(i.low_threshold));
+      const ingL = ing.error ? ingLow : (ing.data || []).filter((i) => levelOf(i) !== 'ok');
       const badge = $('#stock-count');
       const total = low.length + ingL.length;
       if (badge) { badge.textContent = total; badge.classList.toggle('hidden', !total); }

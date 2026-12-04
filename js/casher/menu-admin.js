@@ -1,9 +1,9 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=158';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=158';
-import { search as fuzzy } from '../search.js?v=158';
-import { sypPrice, parseMoney } from './fx.js?v=158';
-import { arrange } from '../menu-order.js?v=158';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=160';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=160';
+import { search as fuzzy } from '../search.js?v=160';
+import { sypPrice, parseMoney } from './fx.js?v=160';
+import { arrange } from '../menu-order.js?v=160';
 
 export function mount(el, ctx) {
   let cats = [];

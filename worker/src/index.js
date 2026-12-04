@@ -165,8 +165,29 @@ async function buildContext(env, rest, sbHeaders, prof) {
   valid.forEach((o) => o.order_items.forEach((l) => { itemCount[l.item_name] = (itemCount[l.item_name] || 0) + l.qty; }));
   const prepTimes = valid.filter((o) => o.ready_at).map((o) => (new Date(o.ready_at) - new Date(o.created_at)) / 60000);
 
+  // المواد الخام (للكاشير وصاحب المحل)
+  let materials = null;
+  if (prof.role !== 'kitchen') {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/ingredients_stock`, {
+      method: 'POST', headers: { ...sbHeaders, 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (r.ok) materials = await r.json();
+  }
+  const UNIT_AR = { g: 'غرام', ml: 'مل', pc: 'قطعة' };
+  const watched = (materials || []).filter((m) => Number(m.low_threshold) > 0);   // إلها حد تنبيه
+
+  // المخزون أول البيانات حتى ما ينقصّ إذا كبر المنيو
   const data = {
     cafe: settings,
+    low_stock: {
+      menu_items: items.filter((i) => i.track_stock && i.stock_qty <= i.low_stock_threshold).map((i) => ({ name: i.name, stock: i.stock_qty })),
+      ...(materials ? {
+        raw_materials: watched.filter((m) => Number(m.stock_qty) <= Number(m.low_threshold))
+          .map((m) => ({ name: m.name, stock: Number(m.stock_qty), low_at: Number(m.low_threshold), unit: UNIT_AR[m.unit] })),
+        watched_raw_materials: watched.length,
+      } : {}),
+    },
+    ...(materials ? { raw_materials_stock: watched.map((m) => `${m.name}: ${Number(m.stock_qty)} ${UNIT_AR[m.unit]}`) } : {}),
     now_damascus: new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: TZ, dateStyle: 'full', timeStyle: 'short' }).format(new Date()),
     today: {
       orders_count: valid.length,
@@ -187,7 +208,6 @@ async function buildContext(env, rest, sbHeaders, prof) {
       name: i.name, category: catName[i.category_id], price: i.price, available: i.available, sold_out: i.sold_out,
       ...(i.track_stock ? { stock: i.stock_qty, low_at: i.low_stock_threshold } : {}),
     })),
-    low_stock: items.filter((i) => i.track_stock && i.stock_qty <= i.low_stock_threshold).map((i) => ({ name: i.name, stock: i.stock_qty })),
     offers: offers.map((o) => ({
       title: o.title, active: o.active, type: o.discount_type, value: Number(o.discount_value),
       starts_at: o.starts_at, ends_at: o.ends_at,

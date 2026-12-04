@@ -1,5 +1,6 @@
 // أجوبة فورية للمساعد: محسوبة مباشرة من بيانات المحل (دقيقة، وبتشتغل حتى لو خدمة الذكاء الاصطناعي وقفت)
-import { sb, money, fmtNum, todayYMD, dayStart, addDays, minutesSince } from './common.js?v=158';
+import { sb, money, fmtNum, todayYMD, dayStart, addDays, minutesSince } from './common.js?v=160';
+import { fmtQty, levelOf } from './casher/ingredients.js?v=160';
 
 const STATUS = { new: 'جديد', preparing: 'قيد التحضير', ready: 'جاهز' };
 const place = (o) => (o.order_type === 'takeaway' ? 'سفري' : `طاولة ${o.table_number}`);
@@ -43,10 +44,17 @@ async function late(ctx) {
 }
 
 async function stock() {
-  const i = must(await sb.from('menu_items').select('name, stock_qty, low_stock_threshold').eq('track_stock', true));
-  if (!i.length) return 'ما في أصناف متتبَّعة بالمخزون. ضيفها من «المخزون والكميات».';
-  const low = i.filter((x) => x.stock_qty <= x.low_stock_threshold).sort((a, b) => a.stock_qty - b.stock_qty);
-  return low.length ? `📦 بدها توريد\n${low.map((x) => `• ${x.name}: ${x.stock_qty <= 0 ? 'نفد' : `باقي ${x.stock_qty}`}`).join('\n')}` : `✓ كل الأصناف المتتبَّعة (${i.length}) بكميات جيدة.`;
+  const [it, ing] = await Promise.all([
+    sb.from('menu_items').select('name, stock_qty, low_stock_threshold').eq('track_stock', true), sb.rpc('ingredients_stock')]);
+  const items = must(it);
+  const mats = must(ing).filter((x) => Number(x.low_threshold) > 0);   // المواد الخام اللي إلها حد تنبيه
+  if (!items.length && !mats.length) return 'ما في شي متتبَّع بالمخزون. حط «نبّهني عند» للمواد من «التكلفة والمقادير»، أو ضيف أصناف من «المخزون والكميات».';
+  const low = [
+    ...mats.filter((x) => levelOf(x) !== 'ok').map((x) => `• ${x.name}: ${levelOf(x) === 'out' ? 'خلصت' : `باقي ${fmtQty(x.stock_qty, x.unit)}`}`),
+    ...items.filter((x) => x.stock_qty <= x.low_stock_threshold).map((x) => `• ${x.name}: ${x.stock_qty <= 0 ? 'نفد' : `باقي ${x.stock_qty}`}`),
+  ];
+  if (low.length) return [`📦 بدها توريد (${low.length})`, ...low].join('\n');
+  return `✓ ما في نقص: ${[mats.length && `${mats.length} مادة خام`, items.length && `${items.length} صنف`].filter(Boolean).join(' و')} تحت المراقبة، وكلها بكميات جيدة.`;
 }
 
 async function offerIdea() {
