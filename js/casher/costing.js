@@ -1,8 +1,8 @@
 // التكلفة والمقادير (لصاحب المحل): المواد الخام بأسعارها، ومقادير كل صنف ← التكلفة والربح بينحسبوا لحالهم.
 // كل بيعة بتخصم المواد لحالها (dd_0033)، ولما مادة تقرّب تخلص بيطلع تنبيه بـ«الإخطارات».
-import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=155';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=155';
-import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=155';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=156';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=156';
+import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=156';
 
 const REASON = { restock: 'توريد', sale: 'بيع', waste: 'تالف', adjust: 'جرد فعلي', cancel: 'إرجاع (حذف/تعديل طلب)' };
 const TARGET = 30;   // نسبة التكلفة المريحة من سعر البيع

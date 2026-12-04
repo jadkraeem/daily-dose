@@ -3,8 +3,7 @@ import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../comm
 import { orderPlace } from '../orders-feed.js';
 import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry } from '../offline.js';
 import { openPayment } from './payment.js';
-import { kitchenTpl } from './receipt.js';
-import { printThermal } from './thermal.js';
+import { printTicket } from './receipt.js';
 
 const place = (e) => orderPlace({ order_type: e.type, table_number: e.table });
 
@@ -35,7 +34,7 @@ export function mountNetBar(bar, ctx) {
     const saved = recall('pos');
     if (!saved) return;
     const q = quoteLocal({ items: saved.items, offers: saved.offers, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
-    printThermal(kitchenTpl({ id: e.no, order_type: e.type, table_number: e.table, created_at: e.at, order_items: q.lines }));
+    printTicket({ id: e.no, order_type: e.type, table_number: e.table, created_at: e.at, order_items: q.lines });
   }
 
   function list() {

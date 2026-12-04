@@ -20,7 +20,7 @@ create table dd_backup.audit_log       as table cafe.audit_log;
 
 alter table cafe.audit_log disable trigger audit_log_no_truncate;
 -- بلا cascade: إذا في جدول تاني مربوط بهدول، بيطلع خطأ وما بينمسح شي
-truncate cafe.order_items, cafe.cancel_requests, cafe.edit_requests, cafe.stock_movements, cafe.ingredient_movements, cafe.expense_requests, cafe.salary_payments, cafe.orders,
+truncate cafe.order_items, cafe.cancel_requests, cafe.edit_requests, cafe.stock_movements, cafe.ingredient_movements, cafe.expense_requests, cafe.print_log, cafe.salary_payments, cafe.orders,
          cafe.expenses, cafe.shifts, cafe.service_calls, cafe.audit_log restart identity;
 alter table cafe.audit_log enable trigger audit_log_no_truncate;
 

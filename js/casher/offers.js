@@ -1,7 +1,7 @@
 // تبويب العروض (المدير)
-import { sb, html, setHTML, $, $$, money, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=155';
-import { errorTpl, emptyTpl } from './util.js?v=155';
-import { mountTapePanel } from './tape-panel.js?v=155';
+import { sb, html, setHTML, $, $$, money, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=156';
+import { errorTpl, emptyTpl } from './util.js?v=156';
+import { mountTapePanel } from './tape-panel.js?v=156';
 
 /** تحويل timestamptz إلى قيمة datetime-local (بتوقيت المتصفح) */
 function toLocalInput(ts) {

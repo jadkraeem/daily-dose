@@ -1,8 +1,7 @@
 // نافذة التحصيل (مشتركة: الطلبات، نقطة البيع، الرئيسية)
 import { sb, html, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js';
 import { orderPlace } from '../orders-feed.js';
-import { printInvoice, receiptTpl } from './receipt.js';
-import { printThermal } from './thermal.js';
+import { printInvoice, printInvoiceOffline } from './receipt.js';
 import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js';
 
 /** فئات تقريب سريعة للمبلغ المستلم */
@@ -108,7 +107,7 @@ const printPaid = (order, data, ctx) => {
   const full = (typeof order.id === 'number' && ctx.feed?.get(order.id)) || order;
   const paid = { ...full, payment_method: data.method, amount_received: data.received, change_due: data.change };
   // بدون نت: منطبع من الجهاز، وتسجيل «انطبعت» بيصير وقت ترتفع الدفعة
-  if (data.offline) return printThermal(receiptTpl(paid, ctx.settings));
+  if (data.offline) return printInvoiceOffline(paid, ctx);
   return printInvoice(paid, ctx);
 };
 

@@ -40,6 +40,7 @@ do $$ begin
        || case when to_regclass('cafe.edit_requests') is not null then ', cafe.edit_requests' else '' end
        || case when to_regclass('cafe.ingredient_movements') is not null then ', cafe.ingredient_movements' else '' end
        || case when to_regclass('cafe.expense_requests') is not null then ', cafe.expense_requests' else '' end
+       || case when to_regclass('cafe.print_log') is not null then ', cafe.print_log' else '' end
        || ' restart identity';
 end $$;
 alter table cafe.audit_log enable trigger audit_log_no_truncate;

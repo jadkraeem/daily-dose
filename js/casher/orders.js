@@ -1,17 +1,16 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=155';
+import { DB_SCHEMA } from '../config.js?v=156';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=155';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=155';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=155';
-import { printInvoice, kitchenTpl, printKitchen, groupLines } from './receipt.js?v=155';
-import { printThermal } from './thermal.js?v=155';
-import { askReason } from './reason.js?v=155';
-import { openPayment } from './payment.js?v=155';
-import { search as fuzzy } from '../search.js?v=155';
-import { recall } from '../offline.js?v=155';
+} from '../common.js?v=156';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=156';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=156';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=156';
+import { askReason } from './reason.js?v=156';
+import { openPayment } from './payment.js?v=156';
+import { search as fuzzy } from '../search.js?v=156';
+import { recall } from '../offline.js?v=156';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -307,7 +306,7 @@ export function mount(el, ctx) {
         changedKitchen = true; toast('انشال الصنف', 'success'); await refresh();
         return;
       }
-      if (e.target.closest('[data-reticket]')) { printThermal(kitchenTpl({ ...order, order_items: order.order_items })); toast('انطبعت ورقة المطبخ', 'success'); }
+      if (e.target.closest('[data-reticket]')) { printTicket(order); toast('انطبعت ورقة المطبخ', 'success'); }
     });
     m.body.addEventListener('submit', async (e) => {
       e.preventDefault();

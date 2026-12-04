@@ -1,8 +1,10 @@
 // الوردية والصندوق: فتح وردية، متابعة الصندوق، إغلاق بعدّ الكاش
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=155';
-import { queue } from '../offline.js?v=155';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=155';
-import { printThermal } from './thermal.js?v=155';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=156';
+import { queue } from '../offline.js?v=156';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=156';
+import { printThermal } from './thermal.js?v=156';
+import { shiftTpl } from './receipt.js?v=156';
+import { logPrint } from './printlog.js?v=156';
 
 export function mount(el, ctx) {
   let history = [];
@@ -127,21 +129,8 @@ export function mount(el, ctx) {
   }
 
   function printShift(s) {
-    printThermal(html`<div class="receipt">
-      <h1>تقرير وردية #${s.id}</h1>
-      <div class="line"><span>الفتح</span><span>${fmtDateTime(s.opened_at)}</span></div>
-      <div class="line"><span>الإغلاق</span><span>${s.closed_at ? fmtDateTime(s.closed_at) : '—'}</span></div>
-      <hr>
-      <div class="line"><span>بداية الصندوق</span><span>${money(s.opening_cash)}</span></div>
-      <div class="line"><span>مبيعات كاش</span><span>${money(s.cash_sales)}</span></div>
-      <div class="line"><span>مبيعات بطاقة</span><span>${money(s.card_sales)}</span></div>
-      <div class="line"><span>مصاريف من الصندوق</span><span>${money(s.cash_expenses)}</span></div>
-      <hr>
-      <div class="line"><span>المتوقع</span><span>${money(s.expected_cash)}</span></div>
-      <div class="line"><span>المعدود</span><span>${s.counted_cash != null ? money(s.counted_cash) : '—'}</span></div>
-      <div class="line total"><span>الفرق</span><span>${s.difference != null ? money(s.difference) : '—'}</span></div>
-      ${s.note ? html`<p>ملاحظة: ${s.note}</p>` : ''}
-    </div>`);
+    printThermal(shiftTpl(s));
+    logPrint('shift', s);
   }
 
   el.addEventListener('click', async (e) => {

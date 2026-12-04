@@ -1,7 +1,8 @@
 // قوالب الطباعة: فاتورة الزبون وورقة المطبخ
-import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js?v=155';
-import { orderPlace } from '../orders-feed.js?v=155';
-import { printThermal } from './thermal.js?v=155';
+import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js?v=156';
+import { orderPlace } from '../orders-feed.js?v=156';
+import { printThermal } from './thermal.js?v=156';
+import { logPrint } from './printlog.js?v=156';
 
 const METHOD = { cash: 'كاش', card: 'بطاقة' };
 
@@ -86,12 +87,35 @@ export function kitchenTpl(o) {
   </div>`;
 }
 
+/** تقرير الوردية */
+export const shiftTpl = (s) => html`<div class="receipt">
+    <h1>تقرير وردية #${s.id}</h1>
+    <div class="line"><span>الفتح</span><span>${fmtDateTime(s.opened_at)}</span></div>
+    <div class="line"><span>الإغلاق</span><span>${s.closed_at ? fmtDateTime(s.closed_at) : '—'}</span></div>
+    <hr>
+    <div class="line"><span>بداية الصندوق</span><span>${money(s.opening_cash)}</span></div>
+    <div class="line"><span>مبيعات كاش</span><span>${money(s.cash_sales)}</span></div>
+    <div class="line"><span>مبيعات بطاقة</span><span>${money(s.card_sales)}</span></div>
+    <div class="line"><span>مصاريف من الصندوق</span><span>${money(s.cash_expenses)}</span></div>
+    <hr>
+    <div class="line"><span>المتوقع</span><span>${money(s.expected_cash)}</span></div>
+    <div class="line"><span>المعدود</span><span>${s.counted_cash != null ? money(s.counted_cash) : '—'}</span></div>
+    <div class="line total"><span>الفرق</span><span>${s.difference != null ? money(s.difference) : '—'}</span></div>
+    ${s.note ? html`<p>ملاحظة: ${s.note}</p>` : ''}
+  </div>`;
+
+/** ورقة مطبخ بلا تسجيل على الطلب (إعادة طباعة، أو طلب محفوظ بدون نت) */
+export function printTicket(order) {
+  printThermal(kitchenTpl(order));
+  logPrint('kitchen', order);
+}
+
 /**
  * ورقة المطبخ: بتنطبع (إذا print)، وبيتسجّل إنها انطبعت. طلب الطاولة بعدها بينضم
  * لطلب الطاولة المفتوح، فبيصير الحساب بفاتورة وحدة. بيرجّع { order_id, merged } أو null.
  */
 export async function printKitchen(order, ctx, { print = true } = {}) {
-  if (print) printThermal(kitchenTpl(order));
+  if (print) printTicket(order);
   if (typeof order.id !== 'number') return null;   // طلب محفوظ بدون نت: بيتسجّل وقت يرتفع
   const { data, error } = await sb.rpc('mark_ticket', { p_order_id: order.id });
   if (error) { if (error.code !== 'PGRST202') toast(errMsg(error), 'error'); return null; }
@@ -109,4 +133,11 @@ export async function printInvoice(order, ctx) {
   if (error) { toast(errMsg(error), 'error'); return; }
   ctx.feed?.patch(order.id, { printed_at: new Date().toISOString() });
   printThermal(receiptTpl(order, ctx.settings));
+  logPrint('invoice', order);
+}
+
+/** فاتورة بدون نت: بتنطبع من الجهاز، وبتتسجّل بالسجل لما يرجع النت */
+export function printInvoiceOffline(order, ctx) {
+  printThermal(receiptTpl(order, ctx.settings));
+  logPrint('invoice', order, { offline: true });
 }

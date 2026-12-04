@@ -35,6 +35,8 @@ import * as printerTab from './printer.js';
 import * as fxTab from './fx.js';
 import * as employeesTab from './employees.js';
 import * as auditTab from './audit.js';
+import * as printLogTab from './print-history.js';
+import { startPrintLog } from './printlog.js';
 import * as loyaltyTab from './loyalty.js';
 import * as alertsTab from './alerts.js';
 
@@ -46,6 +48,7 @@ const GROUPS = [
     { key: 'orders', icon: '🛒', label: 'الطلبات الواردة', mod: ordersTab, roles: MC, badge: true },
     { key: 'pos', icon: '🧾', label: 'طلب جديد (بيع)', mod: posTab, roles: MC },
     { key: 'shifts', icon: '💵', label: 'الوردية والصندوق', mod: shiftsTab, roles: MC },
+    { key: 'print-log', icon: '🗂️', label: 'سجل الطباعة', mod: printLogTab, roles: MC },
     { key: 'loyalty', icon: '🎁', label: 'بطاقات الولاء', mod: loyaltyTab, roles: MC },
   ] },
   { title: 'المحل', tabs: [
@@ -405,6 +408,7 @@ staffGate({
     });
 
 
+    startPrintLog(profile.id);
     mountNetBar($('#net-bar'), ctx);
     backupTab.startBackupScheduler();   // النسخة التلقائية (يومي/أسبوعي) على هالجهاز
     startOffline({

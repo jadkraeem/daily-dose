@@ -1,9 +1,8 @@
 // نافذة التحصيل (مشتركة: الطلبات، نقطة البيع، الرئيسية)
-import { sb, html, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=155';
-import { orderPlace } from '../orders-feed.js?v=155';
-import { printInvoice, receiptTpl } from './receipt.js?v=155';
-import { printThermal } from './thermal.js?v=155';
-import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js?v=155';
+import { sb, html, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=156';
+import { orderPlace } from '../orders-feed.js?v=156';
+import { printInvoice, printInvoiceOffline } from './receipt.js?v=156';
+import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js?v=156';
 
 /** فئات تقريب سريعة للمبلغ المستلم */
 function quickAmounts(total) {
@@ -108,7 +107,7 @@ const printPaid = (order, data, ctx) => {
   const full = (typeof order.id === 'number' && ctx.feed?.get(order.id)) || order;
   const paid = { ...full, payment_method: data.method, amount_received: data.received, change_due: data.change };
   // بدون نت: منطبع من الجهاز، وتسجيل «انطبعت» بيصير وقت ترتفع الدفعة
-  if (data.offline) return printThermal(receiptTpl(paid, ctx.settings));
+  if (data.offline) return printInvoiceOffline(paid, ctx);
   return printInvoice(paid, ctx);
 };
 

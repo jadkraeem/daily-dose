@@ -6,6 +6,9 @@ export function mount(el) {
   let day = todayYMD();
   let rows = [];
   let search = '';
+  let who = '';
+  let what = '';
+  let oldest = false;
 
   async function load() {
     setHTML(el, loadingTpl());
@@ -18,6 +21,9 @@ export function mount(el) {
       <div class="page-head"><h2>سجل التتبع</h2>
         <div class="row">
           <input class="input" type="date" data-day value="${day}" max="${todayYMD()}" aria-label="اليوم" style="width:180px">
+          <select class="input" data-who aria-label="مين" style="width:170px">${options('كل الأشخاص', rows.map((r) => r.by_name), who)}</select>
+          <select class="input" data-what aria-label="العملية" style="width:190px">${options('كل العمليات', rows.map((r) => r.action), what)}</select>
+          <button class="btn btn-sm" data-order type="button">${oldest ? '⬆ الأقدم أولاً' : '⬇ الأحدث أولاً'}</button>
           <input class="input" type="search" data-search value="${search}" placeholder="ابحث بالاسم أو العملية" aria-label="بحث" style="width:220px">
           <button class="btn btn-sm" data-csv type="button">⬇ CSV</button>
         </div></div>
@@ -26,9 +32,17 @@ export function mount(el) {
     list();
   }
 
+  const options = (all, values, sel) => html`<option value="">${all}</option>${[...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'))
+    .map((v) => html`<option value="${v}" ${v === sel ? html`selected` : ''}>${v}</option>`)}`;
+
+  function filtered(q = search.trim()) {
+    const out = rows.filter((r) => (!who || r.by_name === who) && (!what || r.action === what) && (!q || `${r.by_name} ${r.action} ${r.subject} ${r.details}`.includes(q)));
+    return oldest ? out.reverse() : out;
+  }
+
   function list() {
     const q = search.trim();
-    const shown = rows.filter((r) => !q || `${r.by_name} ${r.action} ${r.subject} ${r.details}`.includes(q));
+    const shown = filtered(q);
     setHTML($('[data-list]', el), shown.length ? html`<div class="table-wrap"><table class="data">
       <thead><tr><th>الوقت</th><th>مين</th><th>العملية</th><th>على</th><th>التفاصيل</th></tr></thead>
       <tbody>${shown.map((r) => html`<tr>
@@ -39,13 +53,19 @@ export function mount(el) {
       : emptyTpl('لا توجد عمليات'));
   }
 
-  el.addEventListener('change', (e) => { if (e.target.matches('[data-day]')) { day = e.target.value || todayYMD(); load(); } });
+  el.addEventListener('change', (e) => {
+    if (e.target.matches('[data-day]')) { day = e.target.value || todayYMD(); who = ''; what = ''; load(); }
+    if (e.target.matches('[data-who]')) { who = e.target.value; list(); }
+    if (e.target.matches('[data-what]')) { what = e.target.value; list(); }
+  });
   el.addEventListener('input', (e) => { if (e.target.matches('[data-search]')) { search = e.target.value; list(); } });
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-retry]')) return load();
+    const ob = e.target.closest('[data-order]');
+    if (ob) { oldest = !oldest; ob.textContent = oldest ? '⬆ الأقدم أولاً' : '⬇ الأحدث أولاً'; return list(); }
     if (e.target.closest('[data-csv]')) {
       return downloadCSV(`dailydose-log-${day}.csv`, [['الوقت', 'مين', 'العملية', 'على', 'التفاصيل'],
-        ...rows.map((r) => [fmtDateTime(r.at), r.by_name, r.action, r.subject, r.details])]);
+        ...filtered().map((r) => [fmtDateTime(r.at), r.by_name, r.action, r.subject, r.details])]);
     }
   });
   load();

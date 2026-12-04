@@ -1,10 +1,9 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
 import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js';
 import { loadingTpl, errorTpl, emptyTpl } from './util.js';
-import { kitchenTpl, printKitchen } from './receipt.js';
+import { printTicket, printKitchen } from './receipt.js';
 import { search as fuzzy, suggestForLine } from '../search.js';
 import { arrange } from '../menu-order.js';
-import { printThermal } from './thermal.js';
 import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
@@ -197,7 +196,7 @@ export function mount(el, ctx) {
     lines = []; tableNo = '';
     renderTiles(); renderTicket(); paintNet();
     toast(`انحفظ الطلب ${saved.no} على الجهاز، وبيترفع لما يرجع النت`, 'success', 6000);
-    if (kitchenPaper()) printThermal(kitchenTpl(order));
+    if (kitchenPaper()) printTicket(order);
     return order;
   }
 

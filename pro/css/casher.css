@@ -438,3 +438,12 @@ fieldset.duties.hidden { display: none; }
 .rc-preview { position: sticky; top: 76px; text-align: center; max-width: 100%; overflow: auto; }
 .receipt-frame { display: block; margin: 6px auto 0; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; box-shadow: var(--shadow); color-scheme: light; }
 @media (max-width: 860px) { .receipt-design { grid-template-columns: minmax(0, 1fr); } .rc-preview { position: static; } }
+
+/* سجل الطباعة: الفرز */
+.plog-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.plog-filters label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.plog-filters .plog-search { grid-column: span 2; }
+.plog-kinds { justify-content: space-between; margin-bottom: 14px; }
+.plog-kinds .seg { flex-wrap: wrap; }
+.plog-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
+@media (max-width: 600px) { .plog-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .plog-filters .plog-search { grid-column: 1 / -1; } }

@@ -1,9 +1,9 @@
 // =========================================================
 // Daily Dose — مساعد الذكاء الاصطناعي (للموظفين المسجّلين فقط)
 // =========================================================
-import { sb, html, setHTML, $, withBusy } from './common.js?v=155';
-import { AI_WORKER_URL } from './config.js?v=155';
-import { quickActions } from './assistant-quick.js?v=155';
+import { sb, html, setHTML, $, withBusy } from './common.js?v=156';
+import { AI_WORKER_URL } from './config.js?v=156';
+import { quickActions } from './assistant-quick.js?v=156';
 
 const MAX_Q = 1000;      // نفس الحد المفروض في الـ Worker
 const MAX_HISTORY = 10;  // آخر 10 رسائل فقط تُرسل

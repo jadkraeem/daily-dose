@@ -6,8 +6,7 @@ import {
 } from '../common.js';
 import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js';
 import { loadingTpl, errorTpl, emptyTpl } from './util.js';
-import { printInvoice, kitchenTpl, printKitchen, groupLines } from './receipt.js';
-import { printThermal } from './thermal.js';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js';
 import { askReason } from './reason.js';
 import { openPayment } from './payment.js';
 import { search as fuzzy } from '../search.js';
@@ -307,7 +306,7 @@ export function mount(el, ctx) {
         changedKitchen = true; toast('انشال الصنف', 'success'); await refresh();
         return;
       }
-      if (e.target.closest('[data-reticket]')) { printThermal(kitchenTpl({ ...order, order_items: order.order_items })); toast('انطبعت ورقة المطبخ', 'success'); }
+      if (e.target.closest('[data-reticket]')) { printTicket(order); toast('انطبعت ورقة المطبخ', 'success'); }
     });
     m.body.addEventListener('submit', async (e) => {
       e.preventDefault();
