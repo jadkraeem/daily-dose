@@ -18,12 +18,14 @@
     '.sidebar .pv-credit{margin-top:auto;padding-top:14px}' +
     '@media print{.pv-credit{display:none!important}}';
 
+  var uid = 0;   // كل نسخة إلها تدرّج باسم خاص: إذا أول نسخة مخفية ما بيختفي لون الباقي
   function make(extra) {
+    var gid = 'pvg' + (++uid);
     var a = document.createElement('a');
     a.className = 'pv-credit' + (extra ? ' ' + extra : '');
     a.href = SITE; a.target = '_blank'; a.rel = 'noopener';
     a.setAttribute('aria-label', 'تصميم وتطوير برايم فيو PrimeView');
-    a.innerHTML = MARK + '<span class="pv-en">Powered by <b>jad_kraeem</b> · Prime<span class="pv-view">View</span></span><span class="pv-ar">برايم فيو</span>';
+    a.innerHTML = MARK.replace('id="pvg"', 'id="' + gid + '"').replace('url(#pvg)', 'url(#' + gid + ')') + '<span class="pv-en">Powered by <b>jad_kraeem</b> · Prime<span class="pv-view">View</span></span><span class="pv-ar">برايم فيو</span>';
     return a;
   }
 
