@@ -490,3 +490,6 @@ fieldset.duties.hidden { display: none; }
 .hist-day { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .hist-day .input { inline-size: auto; }
 @media (max-width: 520px) { .hist-filters > * { flex: 1 1 100%; max-width: none !important; } .hist-day .input { flex: 1; } }
+
+/* سطر المجموع أسفل جداول التقارير */
+.data tfoot .sum-row td { border-block-start: 2px solid var(--gold); background: var(--gold-soft); color: var(--text); }

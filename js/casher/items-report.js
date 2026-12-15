@@ -1,9 +1,9 @@
 // تقرير الأصناف (صاحب المحل): كل صنف كم انباع وكم جاب، مين الأكثر والأقل، ومين ما انباع أبدًا
-import { sb, html, setHTML, $, money, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime } from '../common.js?v=160';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=160';
-import { bars, chartCard, attachTips } from './charts.js?v=160';
-import { presetRange, rangeBarTpl } from './reports.js?v=160';
-import { search as fuzzy } from '../search.js?v=160';
+import { sb, html, setHTML, $, money, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime } from '../common.js?v=161';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=161';
+import { bars, chartCard, attachTips } from './charts.js?v=161';
+import { presetRange, rangeBarTpl } from './reports.js?v=161';
+import { search as fuzzy } from '../search.js?v=161';
 
 const SORTS = [
   ['qty', 'الأكثر مبيعًا (كمية)'], ['revenue', 'الأكثر إيرادًا'], ['least', 'الأقل مبيعًا'], ['zero', 'ما انباع أبدًا'], ['trend', 'الأكثر صعودًا'], ['menu', 'ترتيب المنيو'],
@@ -55,6 +55,8 @@ export function mount(el) {
     const cats = [...new Set(data.items.map((it) => it.category_name))];
     const share = (it) => (data.total_revenue ? Math.round((it.revenue / data.total_revenue) * 1000) / 10 : 0);
     const list = rows();
+    // مجموع ما يظهر في الجدول حسب التصفية الحالية
+    const tot = list.reduce((a, it) => ({ qty: a.qty + Number(it.qty), revenue: a.revenue + Number(it.revenue), orders: a.orders + Number(it.orders), prev: a.prev + Number(it.qty_prev) }), { qty: 0, revenue: 0, orders: 0, prev: 0 });
     // مجموع البيع لكل قسم مع أصنافه المبيعة وعدد كل صنف
     const secs = cats.map((c) => {
       const l = data.items.filter((it) => it.category_name === c);
@@ -109,7 +111,12 @@ export function mount(el) {
             <td class="num">${fmtNum(it.orders)}</td>
             <td class="num ${t > 0 ? 'up' : t < 0 ? 'down' : ''}">${t === null ? 'جديد' : t === 0 && !it.qty ? '—' : `${t > 0 ? '▲' : t < 0 ? '▼' : '='} ${Math.abs(t)}%`}<small class="muted"> (${fmtNum(it.qty_prev)})</small></td>
             <td class="muted">${it.last_sold ? fmtDateTime(it.last_sold) : '—'}</td></tr>`;
-        })}</tbody></table></div>` : emptyTpl('ما في أصناف بهالاختيار')}
+        })}</tbody>
+        <tfoot><tr class="sum-row"><td></td><td><b>المجموع</b> <small class="muted">(${fmtNum(list.length)} صنف${cat !== 'all' ? ` · ${cat}` : ''})</small></td><td></td>
+          <td class="num"><b>${fmtNum(tot.qty)}</b></td><td class="num"><b>${money(tot.revenue)}</b></td>
+          <td class="num"><b>${data.total_revenue ? Math.round((tot.revenue / data.total_revenue) * 1000) / 10 : 0}%</b></td>
+          <td class="num">${fmtNum(tot.orders)}</td><td class="num muted">(${fmtNum(tot.prev)})</td><td></td></tr></tfoot>
+        </table></div>` : emptyTpl('ما في أصناف بهالاختيار')}
       <p class="muted" style="font-size:12px;margin-top:8px">«عن الفترة قبل» = مقارنة مع نفس عدد الأيام اللي قبل الفترة المختارة. الطلبات الملغاة ما بتنحسب.</p>`);
   }
 
