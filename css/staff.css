@@ -153,6 +153,12 @@
 .pay-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .pay-change { text-align: center; padding: 12px; border-radius: 14px; background: var(--ok-soft); color: var(--ok); font-weight: 800; font-size: 20px; margin: 12px 0; }
 .pay-change.bad { background: var(--danger-soft); color: var(--danger); }
+.pay-was { text-align: center; margin: -8px 0 10px; font-size: 13px; }
+.pay-disc { margin: 0 0 14px; text-align: center; }
+.pay-disc-box { text-align: start; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 14px; background: var(--bg-2); }
+.pay-disc-box .pay-quick { margin: 0 0 8px; }
+.pay-quick .btn.on { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+.link-btn { background: none; border: 0; padding: 4px 0; font: inherit; font-size: 14px; font-weight: 700; color: var(--gold); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .badge-paid { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
 .badge-unpaid { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
 

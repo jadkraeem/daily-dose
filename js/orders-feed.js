@@ -7,7 +7,7 @@
 import { DB_SCHEMA } from './config.js?v=160';
 import { sb } from './common.js?v=160';
 
-export const ORDER_SELECT = 'id, table_number, order_type, created_by, status, subtotal, discount, service, tax, total, created_at, started_at, ready_at, served_at, cancelled_at, printed_at, deleted_at, ticket_at, merged_into, customer_name, customer_phone, paid_at, payment_method, amount_received, change_due, order_items(id, item_name, qty, note, unit_price, unit_discount, line_total)';
+export const ORDER_SELECT = 'id, table_number, order_type, created_by, status, subtotal, discount, service, tax, total, created_at, started_at, ready_at, served_at, cancelled_at, printed_at, deleted_at, ticket_at, merged_into, customer_name, customer_phone, pay_discount, pay_discount_pct, pay_discount_reason, paid_at, payment_method, amount_received, change_due, order_items(id, item_name, qty, note, unit_price, unit_discount, line_total)';
 
 const KITCHEN = ['new', 'preparing', 'ready'];
 export const isOpenFor = (mode) => (o) => (mode === 'kitchen'

@@ -65,6 +65,8 @@ export function receiptTpl(o, settings) {
     ${o.discount ? html`<div class="line"><span>الخصم</span><span>− ${money(o.discount)}</span></div>` : ''}
     ${o.service ? html`<div class="line"><span>الخدمة</span><span>${money(o.service)}</span></div>` : ''}
     ${o.tax ? html`<div class="line"><span>الضريبة</span><span>${money(o.tax)}</span></div>` : ''}
+    ${Number(o.pay_discount) > 0 ? html`<div class="line"><span>قبل خصم الفاتورة</span><span>${money(Number(o.total) + Number(o.pay_discount))}</span></div>
+      <div class="line"><span>خصم ${o.pay_discount_pct}%</span><span>− ${money(o.pay_discount)}</span></div>` : ''}
     <div class="line total"><span>إجمالي الفاتورة</span><span>${money(o.total)}</span></div>
     ${o.payment_method ? html`
       <div class="line"><span>الدفع</span><span>${METHOD[o.payment_method]}</span></div>

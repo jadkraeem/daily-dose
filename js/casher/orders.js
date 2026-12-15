@@ -1,7 +1,7 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
 import { DB_SCHEMA } from '../config.js?v=160';
 import {
-  sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, toast, toastError,
+  sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, fmtDateTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
 } from '../common.js?v=160';
 import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=160';
@@ -30,7 +30,8 @@ export function mount(el, ctx) {
   let mode = 'active';
   let filter = 'all';
   let sort = (() => { try { return localStorage.getItem(SORT_KEY) || 'old'; } catch { return 'old'; } })();
-  let histDate = todayYMD();
+  // السجل: فترة (حتى 31 يوماً) حسب وقت الطلب أو وقت التحصيل، وتصفية بالبحث والنوع والحالة والدفع
+  const hf = { from: todayYMD(), to: todayYMD(), by: 'created', q: '', type: 'all', status: 'all', pay: 'all' };
   let histOrders = [];
   let pendingEdits = new Set();   // طلبات تعديل ناطرة موافقة صاحب المحل
   let requests = [];   // طلبات الإلغاء المنتظرة
@@ -148,38 +149,66 @@ export function mount(el, ctx) {
   }
 
   async function renderHistory() {
+    const opt = (v, cur, l) => html`<option value="${v}" ${v === cur ? html`selected` : ''}>${l}</option>`;
     setHTML(body, html`
-      <div class="filters">
-        <input class="input" type="date" id="h-date" value="${histDate}" max="${todayYMD()}">
+      <div class="filters hist-filters">
+        <div class="seg" role="radiogroup" aria-label="حسب">
+          <button type="button" data-hby="created" class="${hf.by === 'created' ? 'on' : ''}">وقت الطلب</button>
+          <button type="button" data-hby="paid" class="${hf.by === 'paid' ? 'on' : ''}">وقت التحصيل</button>
+        </div>
+        <label class="hist-day">من <input class="input" type="date" data-hfrom value="${hf.from}" max="${todayYMD()}"></label>
+        <label class="hist-day">إلى <input class="input" type="date" data-hto value="${hf.to}" max="${todayYMD()}"></label>
+      </div>
+      <div class="filters hist-filters">
+        <input class="input" type="search" data-hq placeholder="ابحث برقم الطلب أو صنف أو زبون…" value="${hf.q}" style="max-width:240px">
+        <select class="input" data-hf="type" style="width:auto" aria-label="النوع">${opt('all', hf.type, 'كل الأنواع')}${opt('table', hf.type, 'طاولات')}${opt('takeaway', hf.type, 'سفري')}</select>
+        <select class="input" data-hf="status" style="width:auto" aria-label="الحالة">${opt('all', hf.status, 'كل الحالات')}${Object.entries(STATUS_LABELS).map(([k, l]) => opt(k, hf.status, l))}</select>
+        <select class="input" data-hf="pay" style="width:auto" aria-label="الدفع">${opt('all', hf.pay, 'كل الدفع')}${opt('paid', hf.pay, 'مدفوع')}${opt('unpaid', hf.pay, 'غير مدفوع')}${opt('cash', hf.pay, 'كاش')}${opt('card', hf.pay, 'بطاقة')}${opt('disc', hf.pay, 'عليه خصم')}</select>
       </div>
       <div id="h-list">${loadingTpl()}</div>`);
-    $('#h-date', body).onchange = (e) => { histDate = e.target.value || todayYMD(); renderHistory(); };
+    if (hf.to < hf.from) hf.to = hf.from;
+    if (Math.round((dayStart(hf.to) - dayStart(hf.from)) / 864e5) > 30) { setHTML($('#h-list', body), emptyTpl('الفترة حتى 31 يوماً', 'اختر فترة أقصر.')); return; }
+    const col = hf.by === 'paid' ? 'paid_at' : 'created_at';
     const { data, error } = await sb.from('orders').select(ORDER_SELECT)
-      .gte('created_at', dayStart(histDate).toISOString()).lt('created_at', dayStart(addDays(histDate, 1)).toISOString())
-      .order('created_at', { ascending: false }).limit(500);
+      .gte(col, dayStart(hf.from).toISOString()).lt(col, dayStart(addDays(hf.to, 1)).toISOString())
+      .order(col, { ascending: false }).limit(500);
     const box = $('#h-list', body);
     if (!box) return;
     if (error) { setHTML(box, errorTpl(error)); return; }
     histOrders = data;
     const pe = await sb.from('edit_requests').select('order_id').eq('status', 'pending');
     pendingEdits = new Set((pe.data || []).map((r) => r.order_id));
-    if (!data.length) { setHTML(box, emptyTpl('لا توجد طلبات في هذا اليوم')); return; }
+    paintHistory();
+  }
+
+  function paintHistory() {
+    const box = $('#h-list', body);
+    if (!box) return;
+    let data = histOrders.filter((o) => (hf.type === 'all' || o.order_type === hf.type)
+      && (hf.status === 'all' || o.status === hf.status)
+      && (hf.pay === 'all' || (hf.pay === 'paid' ? !!o.paid_at : hf.pay === 'unpaid' ? !o.paid_at && o.status !== 'cancelled'
+        : hf.pay === 'disc' ? Number(o.pay_discount) > 0 : o.paid_at && o.payment_method === hf.pay)));
+    if (hf.q) data = searchSorted(data, hf.q, (o) => [String(o.id), orderPlace(o), o.customer_name || '', o.customer_phone || '', ...(o.order_items || []).map((l) => l.item_name)]);
+    if (!histOrders.length) { setHTML(box, emptyTpl(hf.by === 'paid' ? 'لا توجد طلبات محصّلة في هذه الفترة' : 'لا توجد طلبات في هذه الفترة')); return; }
+    if (!data.length) { setHTML(box, emptyTpl('لا توجد طلبات مطابقة', 'غيّر البحث أو التصفية.')); return; }
     const paid = data.filter((o) => o.paid_at && o.status !== 'cancelled').reduce((s, o) => s + Number(o.total), 0);
+    const disc = data.reduce((s, o) => s + Number(o.pay_discount || 0), 0);
+    const multi = hf.from !== hf.to;
     setHTML(box, html`
-      <p class="muted" style="margin-bottom:8px">${data.length} طلب · المحصّل: <b class="num" style="color:var(--gold)">${money(paid)}</b></p>
+      <p class="muted" style="margin-bottom:8px">${data.length} طلب${data.length !== histOrders.length ? ` من ${histOrders.length}` : ''} · المحصّل: <b class="num" style="color:var(--gold)">${money(paid)}</b>${disc ? html` · خصومات الفواتير: <b class="num">${money(disc)}</b>` : ''}${histOrders.length >= 500 ? ' · تظهر آخر 500 طلب فقط، فاختر فترة أقصر' : ''}</p>
       <div class="table-wrap"><table class="data">
-        <thead><tr><th>#</th><th>الوقت</th><th>المكان</th><th>الأصناف</th><th>الإجمالي</th><th>الحالة</th><th>الدفع</th><th></th></tr></thead>
-        <tbody>${data.map((o) => html`<tr data-id="${o.id}">
-          <td class="num">${o.id}</td><td class="num">${fmtTime(o.created_at)}</td><td>${orderPlace(o)}</td>
+        <thead><tr><th>#</th><th>${hf.by === 'paid' ? 'وقت التحصيل' : 'الوقت'}</th><th>المكان</th><th>الأصناف</th><th>الإجمالي</th><th>الحالة</th><th>الدفع</th><th></th></tr></thead>
+        <tbody>${data.map((o) => { const t = hf.by === 'paid' ? o.paid_at : o.created_at; return html`<tr data-id="${o.id}">
+          <td class="num">${o.id}</td><td class="num">${multi ? fmtDateTime(t) : fmtTime(t)}</td><td>${orderPlace(o)}</td>
           <td class="wrap">${groupLines(o.order_items).map((l) => `${l.qty}× ${l.item_name}`).join('، ')}</td>
-          <td class="num">${money(o.total)}</td>
+          <td class="num">${money(o.total)}${Number(o.pay_discount) > 0 ? html`<br><small class="muted" title="${o.pay_discount_reason || ''}">بعد خصم ${o.pay_discount_pct}%</small>` : ''}</td>
           <td><span class="badge ${STATUS_BADGE[o.status]}">${o.merged_into ? `انضم لـ#${o.merged_into}` : o.deleted_at ? 'محذوف' : STATUS_LABELS[o.status]}</span></td>
           <td>${o.status === 'cancelled' ? '—' : payBadge(o)}</td>
           <td><div class="row">${!o.paid_at && o.status !== 'cancelled' ? html`<button class="btn btn-sm btn-ok" data-pay type="button">تحصيل</button>` : ''}
             ${o.status !== 'cancelled' && !o.merged_into ? (pendingEdits.has(o.id) ? html`<span class="badge badge-warn">🕒 تعديل ناطر موافقة</span>`
               : html`<button class="btn btn-sm" data-hist-edit type="button">✏️ تعديل</button>`) : ''}
             <button class="btn btn-sm btn-ghost" data-print type="button">🖨</button>
-            ${removeTpl(o)}</div></td></tr>`)}
+            ${removeTpl(o)}</div></td></tr>`; })}
         </tbody></table></div>`);
   }
 
@@ -498,6 +527,8 @@ export function mount(el, ctx) {
     if (m) { mode = m.dataset.mode; render(); return; }
     const f = e.target.closest('[data-filter]');
     if (f) { filter = f.dataset.filter; renderActive(); return; }
+    const hb = e.target.closest('[data-hby]');
+    if (hb) { hf.by = hb.dataset.hby; renderHistory(); return; }
     if (e.target.closest('[data-go-pos]')) { ctx.go('pos'); return; }
     if (e.target.closest('[data-retry]')) { render(); return; }
     const dec = e.target.closest('[data-decide]');
@@ -543,11 +574,15 @@ export function mount(el, ctx) {
   });
 
   el.addEventListener('change', (e) => {
+    if (e.target.matches('[data-hfrom]')) { hf.from = e.target.value || todayYMD(); renderHistory(); return; }
+    if (e.target.matches('[data-hto]')) { hf.to = e.target.value || todayYMD(); renderHistory(); return; }
+    if (e.target.matches('[data-hf]')) { hf[e.target.dataset.hf] = e.target.value; paintHistory(); return; }
     if (!e.target.matches('[data-sort]')) return;
     sort = e.target.value;
     try { localStorage.setItem(SORT_KEY, sort); } catch { /* تجاهل */ }
     renderActive();
   });
+  el.addEventListener('input', (e) => { if (e.target.matches('[data-hq]')) { hf.q = e.target.value.trim(); paintHistory(); } });
   const onOrders = () => renderActive();
   ctx.ordersListeners.add(onOrders);
   const timer = setInterval(tick, 1000);

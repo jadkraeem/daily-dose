@@ -2,15 +2,18 @@
 import { sb, html, setHTML, $, errMsg, toast, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=160';
 import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=160';
 import { scanCard } from './scan.js?v=160';
+import { wheelGet, openWheel, wheelSettings } from './wheel.js?v=160';
 
 export function mount(el, ctx) {
   let cards = [];
   let query = '';
+  let wheel = null;   // إعدادات عجلة الحظ
 
   setHTML(el, html`
     <div class="page-head"><h2>بطاقات الولاء</h2>
       <div class="row"><button class="btn btn-gold" data-add type="button">+ بطاقة لزبون</button>
-        ${ctx.isManager ? html`<button class="btn" data-settings type="button">⚙️ إعدادات البطاقة</button>` : ''}</div></div>
+        ${ctx.isManager ? html`<button class="btn" data-settings type="button">⚙️ إعدادات البطاقة</button>
+          <button class="btn" data-wheel-set type="button">عجلة الحظ</button>` : ''}</div></div>
     <form class="row" data-search novalidate style="margin-bottom:14px">
       <input class="input" name="q" placeholder="رقم الجوال، الاسم، أو رمز البطاقة" aria-label="بحث عن بطاقة" style="max-width:360px">
       <button class="btn" type="submit">🔍 بحث</button>
@@ -20,6 +23,7 @@ export function mount(el, ctx) {
   const box = $('[data-list]', el);
 
   async function load() {
+    if (!wheel) wheel = await wheelGet();
     const { data, error } = await sb.rpc('loyalty_find', { p_query: query });
     if (error) { setHTML(box, errorTpl(error)); return; }
     cards = data;
@@ -29,6 +33,7 @@ export function mount(el, ctx) {
   function render() {
     setHTML(box, cards.length ? html`<div class="orders-grid">${cards.map((c) => {
       const ready = c.stamps >= c.needed;
+      const canSpin = wheel?.on && (ready || c.free_spins > 0);
       return html`<article class="order" data-code="${c.code}">
         <div class="order-head"><b>${c.name}</b><span class="badge ${ready ? 'badge-ok' : ''}">${ready ? '🎁 الهدية جاهزة' : `${c.stamps} / ${c.needed}`}</span></div>
         <div class="order-body">
@@ -38,7 +43,8 @@ export function mount(el, ctx) {
         </div>
         <div class="order-foot">
           <button class="btn btn-sm btn-gold" data-act="loyalty_stamp" type="button">+ ختم</button>
-          ${ready ? html`<button class="btn btn-sm btn-ok" data-act="loyalty_redeem" type="button">🎁 تسليم الهدية</button>` : ''}
+          ${canSpin ? html`<button class="btn btn-sm btn-ok" data-spin type="button">لفّ عجلة الحظ${c.free_spins > 0 ? html` <span class="num">(${c.free_spins} مجانية)</span>` : ''}</button>`
+            : ready ? html`<button class="btn btn-sm btn-ok" data-act="loyalty_redeem" type="button">🎁 تسليم الهدية</button>` : ''}
           <button class="btn btn-sm btn-ghost" data-act="loyalty_unstamp" type="button">↩ تراجع</button>
           <button class="btn btn-sm btn-ghost" data-link type="button">📲 رابط البطاقة</button>
           ${ctx.isManager ? html`<button class="btn btn-sm btn-ghost" data-edit type="button">تعديل</button>
@@ -127,10 +133,15 @@ export function mount(el, ctx) {
       return load();
     }
     if (e.target.closest('[data-settings]')) return settings();
+    if (e.target.closest('[data-wheel-set]')) { const cfg = await wheelGet(); return wheelSettings(cfg, () => { wheel = null; load(); }); }
     const host = e.target.closest('[data-code]');
     if (!host) return;
     const c = cards.find((x) => x.code === host.dataset.code);
     if (e.target.closest('[data-edit]')) return editCard(c);
+    if (e.target.closest('[data-spin]')) {
+      openWheel(c, wheel, (card) => { if (!card) return; cards = cards.map((x) => (x.code === card.code ? { ...x, ...card } : x)); render(); });
+      return;
+    }
     if (e.target.closest('[data-delete]')) {
       // تأكيدين لأنو الحذف نهائي
       if (!(await confirmDialog(`حذف بطاقة «${c.name}»؟ بتروح أختامه (${c.stamps}) وما بترجع.`, { danger: true, okLabel: 'متابعة' }))) return;

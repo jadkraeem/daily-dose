@@ -55,11 +55,12 @@ export function mount(el) {
     const cats = [...new Set(data.items.map((it) => it.category_name))];
     const share = (it) => (data.total_revenue ? Math.round((it.revenue / data.total_revenue) * 1000) / 10 : 0);
     const list = rows();
-    // مجموع البيع لكل قسم
+    // مجموع البيع لكل قسم مع أصنافه المبيعة وعدد كل صنف
     const secs = cats.map((c) => {
       const l = data.items.filter((it) => it.category_name === c);
       const revenue = l.reduce((a, it) => a + Number(it.revenue), 0);
-      return { name: c, qty: l.reduce((a, it) => a + Number(it.qty), 0), revenue, prevQty: l.reduce((a, it) => a + Number(it.qty_prev), 0), orders: l.reduce((a, it) => a + Number(it.orders), 0) };
+      const list = l.filter((it) => Number(it.qty) > 0).sort((p, q2) => q2.qty - p.qty || q2.revenue - p.revenue);
+      return { name: c, list, qty: l.reduce((a, it) => a + Number(it.qty), 0), revenue, prevQty: l.reduce((a, it) => a + Number(it.qty_prev), 0), orders: l.reduce((a, it) => a + Number(it.orders), 0) };
     }).sort((a, b) => b.revenue - a.revenue);
     const secShare = (x) => (data.total_revenue ? Math.round((x.revenue / data.total_revenue) * 1000) / 10 : 0);
     setHTML(body, html`
@@ -74,20 +75,19 @@ export function mount(el) {
           chartCard(title, sub, bars(list.map((t) => ({ label: t.item_name, value: t.qty, text: fmtNum(t.qty), tip: `${t.item_name} · ${t.qty} · ${money(t.revenue)}` }))),
             ['الصنف', 'الكمية', 'الإيراد'], list.map((t) => [t.item_name, fmtNum(t.qty), money(t.revenue)])))}
       </div>
-      ${secs.length > 1 ? html`<section class="card sec-sum" style="margin-top:14px">
+      ${secs.length ? html`<section class="sec-sum" style="margin-top:14px">
         <h3 style="margin:0 0 10px">مجموع البيع لكل قسم</h3>
-        <div class="table-wrap"><table class="data">
-          <thead><tr><th>القسم</th><th>الكمية</th><th>الإيراد</th><th>من الإيراد</th><th>عن الفترة قبل</th></tr></thead>
-          <tbody>${secs.map((x) => {
-            const t = x.prevQty ? Math.round(((x.qty - x.prevQty) / x.prevQty) * 100) : x.qty ? null : 0;
-            return html`<tr class="${x.revenue ? '' : 'zero'}${cat === x.name ? ' is-on' : ''}">
-              <td><button class="link" type="button" data-sec="${x.name}" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:start"><b>${x.name}</b></button></td>
-              <td class="num">${fmtNum(x.qty)}</td>
-              <td class="num"><b>${money(x.revenue)}</b></td>
-              <td><div class="share"><i style="inline-size:${Math.min(100, secShare(x) * 3)}%"></i><span class="num">${secShare(x)}%</span></div></td>
-              <td class="num ${t > 0 ? 'up' : t < 0 ? 'down' : ''}">${t === null ? 'جديد' : t === 0 && !x.qty ? '—' : `${t > 0 ? '▲' : t < 0 ? '▼' : '='} ${Math.abs(t)}%`}<small class="muted"> (${fmtNum(x.prevQty)})</small></td></tr>`;
-          })}</tbody></table></div>
-        <p class="muted" style="font-size:12px;margin:6px 0 0">اضغط اسم القسم لعرض أصنافه فقط، واضغطه مرة ثانية لإلغاء التصفية.</p>
+        <div class="sec-grid">${secs.map((x) => {
+          const t = x.prevQty ? Math.round(((x.qty - x.prevQty) / x.prevQty) * 100) : x.qty ? null : 0;
+          return html`<article class="card sec-card${x.revenue ? '' : ' zero'}${cat === x.name ? ' is-on' : ''}">
+            <header class="sec-head"><button class="sec-name" type="button" data-sec="${x.name}"><b>${x.name}</b></button><b class="num sec-total">${money(x.revenue)}</b></header>
+            <p class="sec-meta muted"><span class="num">${fmtNum(x.qty)} قطعة</span><span class="num">${secShare(x)}% من الإيراد</span>
+              <span class="num ${t > 0 ? 'up' : t < 0 ? 'down' : ''}">${t === null ? 'جديد' : t === 0 && !x.qty ? '' : `${t > 0 ? '▲' : t < 0 ? '▼' : '='} ${Math.abs(t)}%`}</span></p>
+            ${x.list.length ? html`<ul class="sec-items">${x.list.map((it) => html`<li><span class="sec-item">${it.item_name}</span><span class="num sec-qty">× ${fmtNum(it.qty)}</span><span class="num">${money(it.revenue)}</span></li>`)}</ul>`
+              : html`<p class="muted" style="margin:0;font-size:13px">لم يُبع شيء في هذه الفترة.</p>`}
+          </article>`;
+        })}</div>
+        <p class="muted" style="font-size:12px;margin:6px 0 0">اضغط اسم القسم لعرض أصنافه فقط في الجدول، واضغطه مرة ثانية لإلغاء التصفية.</p>
       </section>` : ''}
       <div class="filters no-print" style="margin-top:14px">
         <input class="input" type="search" data-q placeholder="🔍 دوّر على صنف…" value="${q}" style="max-width:220px">
