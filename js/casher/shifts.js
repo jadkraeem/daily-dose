@@ -1,10 +1,10 @@
 // الوردية والصندوق: فتح وردية، متابعة الصندوق، إغلاق بعدّ الكاش
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=162';
-import { queue } from '../offline.js?v=162';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=162';
-import { printThermal } from './thermal.js?v=162';
-import { shiftTpl } from './receipt.js?v=162';
-import { logPrint } from './printlog.js?v=162';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=163';
+import { queue } from '../offline.js?v=163';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=163';
+import { printThermal } from './thermal.js?v=163';
+import { shiftTpl } from './receipt.js?v=163';
+import { logPrint } from './printlog.js?v=163';
 
 export function mount(el, ctx) {
   let history = [];
