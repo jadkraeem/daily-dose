@@ -1,8 +1,7 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=164';
-import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=164';
-import { suggestForLine } from './search.js?v=164';
-import { arrange } from './menu-order.js?v=164';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=165';
+import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=165';
+import { suggestForLine } from './search.js?v=165';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -109,8 +108,8 @@ function buildMenu(cats, prods, offs) {
     const code = catCode(c.name);
     return {
       id: c.id, name: c.name, code, en: CAT_EN[code],
-      // المتشابه جنب بعض لحاله (أي صنف جديد بيروح جنب أشباهه)
-      items: arrange(prods.filter((p) => p.category_id === c.id)).map((p) => {
+      // الأصناف بالترتيب الذي يحدده المدير («ترتيب المنيو» في الكاشير)
+      items: prods.filter((p) => p.category_id === c.id).map((p) => {
         const off = discountOf(p);
         const it = { id: String(p.id), cat: p.category_id, ar: p.name, en: p.name_en || '', price: p.price - off, was: off ? p.price : 0, ok: !p.sold_out, label: p.off_label || '' };
         items[it.id] = it; return it;

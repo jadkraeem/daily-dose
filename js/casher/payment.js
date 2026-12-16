@@ -1,8 +1,8 @@
 // نافذة التحصيل (مشتركة: الطلبات، نقطة البيع، الرئيسية)
-import { sb, html, setHTML, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=164';
-import { orderPlace } from '../orders-feed.js?v=164';
-import { printInvoice, printInvoiceOffline } from './receipt.js?v=164';
-import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js?v=164';
+import { sb, html, setHTML, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=165';
+import { orderPlace } from '../orders-feed.js?v=165';
+import { printInvoice, printInvoiceOffline } from './receipt.js?v=165';
+import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js?v=165';
 
 /** فئات تقريب سريعة للمبلغ المستلم */
 function quickAmounts(total) {

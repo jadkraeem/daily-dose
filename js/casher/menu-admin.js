@@ -1,9 +1,9 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=164';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=164';
-import { search as fuzzy } from '../search.js?v=164';
-import { sypPrice, parseMoney } from './fx.js?v=164';
-import { arrange } from '../menu-order.js?v=164';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=165';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=165';
+import { search as fuzzy } from '../search.js?v=165';
+import { sypPrice, parseMoney } from './fx.js?v=165';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=165';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -16,7 +16,8 @@ export function mount(el, ctx) {
 
   setHTML(el, html`
     <div class="page-head"><h2>إضافة / تعديل عنصر في المنيو</h2>
-      <button class="btn" data-cats type="button">🗂️ الأقسام</button></div>
+      <span class="row"><button class="btn" data-order type="button">ترتيب المنيو</button>
+      <button class="btn" data-cats type="button">🗂️ الأقسام</button></span></div>
     <div class="edit-bar hidden" data-editbar role="status"><span>✏️ عم تعدّل: <strong data-editname></strong></span>
       <button type="button" class="btn btn-sm" data-cancel>إلغاء التعديل</button></div>
     <form class="panel" data-form novalidate>
@@ -110,9 +111,8 @@ export function mount(el, ctx) {
       $('[data-usdfield]', el).classList.toggle('hidden', !rate);
     }
     const rank = new Map(cats.map((x, n) => [x.id, n]));
-    const ordered = i.data.sort((a, b) => rank.get(a.category_id) - rank.get(b.category_id) || a.sort - b.sort || a.id - b.id);
-    items = [...cats.map((c) => c.id), ...new Set(ordered.map((x) => x.category_id))].filter((v, n, a) => a.indexOf(v) === n)
-      .flatMap((cid) => arrange(ordered.filter((x) => x.category_id === cid)));   // المتشابه جنب بعض متل المنيو
+    // الترتيب كما يحدده المدير (sort)، وهو نفسه في المنيو والكاشير
+    items = i.data.sort((a, b) => (rank.get(a.category_id) ?? 1e9) - (rank.get(b.category_id) ?? 1e9) || a.sort - b.sort || a.id - b.id);
     fillCats();
     render();
   }
@@ -248,7 +248,12 @@ export function mount(el, ctx) {
     if (!row.category_id) { err.textContent = 'اختر القسم.'; return; }
     if (row.price === null || row.price < 0) { err.textContent = 'اكتب سعراً صحيحاً.'; return; }
     if (row.image_url && !safeUrl(row.image_url)) { err.textContent = 'رابط الصورة لازم يبدأ بـ https://'; return; }
-    if (!editing) row.sort = Math.max(0, ...items.filter((x) => x.category_id === row.category_id).map((x) => x.sort)) + 1;
+    if (!editing) {
+      // الصنف الجديد يأتي بعد أشباهه في القسم (كابتشينو جديد بعد آخر كابتشينو)، وإلا في آخر القسم
+      const inCat = items.filter((x) => x.category_id === row.category_id);
+      const kin = inCat.filter((x) => familyOf(x.name) === familyOf(row.name));
+      row.sort = kin.length ? Math.max(...kin.map((x) => x.sort)) + 1 : Math.max(0, ...inCat.map((x) => x.sort)) + 10;
+    }
     await withBusy($('[data-save]', el), async () => {
       const linked = editing && usd.has(editing.id);
       if (linked && dollars === null) {   // فك الربط أولاً حتى ينقبل السعر اليدوي
@@ -304,8 +309,89 @@ export function mount(el, ctx) {
     });
   }
 
+  // ---------- ترتيب المنيو: أماكن الأقسام والأصناف (نفس الترتيب في منيو الزبون والكاشير) ----------
+  async function saveItems(list) {
+    const { error } = await sb.rpc('set_menu_order', { p_ids: list.map((x) => x.id) });
+    if (error) { toast(errMsg(error), 'error'); return false; }
+    return true;
+  }
+  function orderModal() {
+    let tab = 'cats';
+    let cat = filterCat !== 'all' ? Number(filterCat) : cats[0]?.id;
+    let busy = false;
+    const m = openModal('ترتيب المنيو', html`<div class="order-box" data-box></div>`);
+    const box = $('[data-box]', m.body);
+    const moves = (n, len) => html`<span class="order-acts">
+      <button class="btn btn-sm" type="button" data-mv="first" ${n === 0 ? html`disabled` : ''} aria-label="إلى الأول" title="إلى الأول">⇈</button>
+      <button class="btn btn-sm" type="button" data-mv="up" ${n === 0 ? html`disabled` : ''} aria-label="إلى الأعلى" title="إلى الأعلى">▲</button>
+      <button class="btn btn-sm" type="button" data-mv="down" ${n === len - 1 ? html`disabled` : ''} aria-label="إلى الأسفل" title="إلى الأسفل">▼</button>
+      <button class="btn btn-sm" type="button" data-mv="last" ${n === len - 1 ? html`disabled` : ''} aria-label="إلى الآخر" title="إلى الآخر">⇊</button></span>`;
+    function paint() {
+      const list = items.filter((x) => x.category_id === cat);
+      setHTML(box, html`
+        <div class="seg-tabs" role="tablist">
+          <button class="btn btn-sm ${tab === 'cats' ? 'btn-gold' : ''}" type="button" data-tab="cats" role="tab" aria-selected="${String(tab === 'cats')}">أماكن الأقسام</button>
+          <button class="btn btn-sm ${tab === 'items' ? 'btn-gold' : ''}" type="button" data-tab="items" role="tab" aria-selected="${String(tab === 'items')}">أماكن الأصناف</button>
+        </div>
+        ${tab === 'cats' ? html`
+          <p class="muted">رتّب الأقسام كما تريد أن تظهر للزبون وفي الكاشير.</p>
+          <ol class="order-list">${cats.map((c, n) => html`<li data-id="${c.id}"><span class="num order-n">${n + 1}</span><b>${c.name}</b>${moves(n, cats.length)}</li>`)}</ol>`
+        : html`
+          <div class="row order-tools">
+            <select class="input" data-ocat aria-label="القسم" style="width:auto">${cats.map((c) => html`<option value="${c.id}" ${c.id === cat ? html`selected` : ''}>${c.name}</option>`)}</select>
+            <button class="btn btn-sm" type="button" data-similar>ترتيب المتشابه تلقائياً</button>
+          </div>
+          <p class="muted">«ترتيب المتشابه» يضع الأصناف المتشابهة بجانب بعضها (كل الكابتشينو معاً…)، ثم يمكنك تعديل أي مكان بالأسهم.</p>
+          ${list.length ? html`<ol class="order-list">${list.map((it, n) => html`<li data-id="${it.id}"><span class="num order-n">${n + 1}</span><b>${it.name}</b>${moves(n, list.length)}</li>`)}</ol>`
+            : html`<p class="muted">لا توجد أصناف في هذا القسم.</p>`}`}`);
+    }
+    async function run(fn) {
+      if (busy) return;
+      busy = true; box.classList.add('is-busy');
+      try { await fn(); } finally { busy = false; box.classList.remove('is-busy'); paint(); }
+    }
+    box.addEventListener('change', (e) => { if (e.target.matches('[data-ocat]')) { cat = Number(e.target.value); paint(); } });
+    box.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-tab]');
+      if (t) { tab = t.dataset.tab; paint(); return; }
+      if (e.target.closest('[data-similar]')) return run(async () => {
+        const order = arrangeMenu(items.filter((x) => x.category_id === cat), [cat]).map((x) => x.id);
+        const others = items.filter((x) => x.category_id !== cat);
+        const mine = order.map((id) => items.find((x) => x.id === id));
+        const next = cats.flatMap((c) => (c.id === cat ? mine : others.filter((x) => x.category_id === c.id)));
+        next.push(...others.filter((x) => !cats.some((c) => c.id === x.category_id)));
+        if (await saveItems(next)) { items = next; toast('رُتّبت الأصناف المتشابهة بجانب بعضها', 'success'); render(); }
+      });
+      const b = e.target.closest('[data-mv]');
+      if (!b) return;
+      const id = Number(b.closest('[data-id]').dataset.id);
+      const shift = (arr) => {
+        const from = arr.findIndex((x) => x.id === id);
+        const to = { first: 0, up: from - 1, down: from + 1, last: arr.length - 1 }[b.dataset.mv];
+        const out = [...arr]; out.splice(to, 0, ...out.splice(from, 1)); return out;
+      };
+      if (tab === 'cats') return run(async () => {
+        const next = shift(cats);
+        const { error } = await sb.rpc('set_category_order', { p_ids: next.map((c) => c.id) });
+        if (error) { toast(errMsg(error), 'error'); return; }
+        cats = next; const rank = new Map(cats.map((x, n) => [x.id, n]));
+        items = [...items].sort((a, c) => (rank.get(a.category_id) ?? 1e9) - (rank.get(c.category_id) ?? 1e9));
+        fillCats(); render();
+      });
+      return run(async () => {
+        const mine = shift(items.filter((x) => x.category_id === cat));
+        let k = 0;
+        const next = items.map((x) => (x.category_id === cat ? mine[k++] : x));
+        if (await saveItems(next)) { items = next; render(); }
+      });
+    });
+    paint();
+    return m;
+  }
+
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) return load();
+    if (e.target.closest('[data-order]')) return orderModal();
     if (e.target.closest('[data-cancel]')) return reset();
     if (e.target.closest('[data-cats]')) return catsModal();
     if (e.target.closest('[data-cat-status]')) return catStatusModal(cats.find((c) => c.id === Number(filterCat)));

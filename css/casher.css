@@ -501,3 +501,16 @@ fieldset.duties.hidden { display: none; }
 .photo-btn { cursor: pointer; }
 .photo-btn:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
 .photo-url { font-size: .85rem; }
+
+/* ---------- ترتيب المنيو: أماكن الأقسام والأصناف ---------- */
+.order-box { display: grid; gap: 10px; transition: opacity .15s; }
+.order-box.is-busy { opacity: .6; pointer-events: none; }
+.seg-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.order-tools { align-items: center; gap: 8px; flex-wrap: wrap; }
+.order-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 58vh; overflow: auto; }
+.order-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card-2); }
+.order-list li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.order-n { min-width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: var(--pill); background: var(--gold-soft); color: var(--text); font-size: .85rem; }
+.order-acts { display: inline-flex; gap: 4px; flex: none; }
+.order-acts .btn { min-width: 36px; min-height: 36px; padding: 0 8px; }
+@media (max-width: 420px) { .order-acts .btn { min-width: 32px; padding: 0 5px; } .order-list li { gap: 6px; padding: 6px 8px; } }

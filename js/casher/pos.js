@@ -1,14 +1,13 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=164';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=164';
-import { printTicket, printKitchen } from './receipt.js?v=164';
-import { searchSorted, suggestForLine } from '../search.js?v=164';
-import { arrange } from '../menu-order.js?v=164';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=164';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=165';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=165';
+import { printTicket, printKitchen } from './receipt.js?v=165';
+import { searchSorted, suggestForLine } from '../search.js?v=165';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=165';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=164';
+import { openPayment } from './payment.js?v=165';
 
 const MAX_NOTE = 200;
 
@@ -47,8 +46,8 @@ export function mount(el, ctx) {
       else { if (!quiet) setHTML(el, errorTpl(err)); return; }
     }
     cats = saved.cats; tables = saved.tables; offers = saved.offers;
-    // كل قسم بترتيبه، والمتشابه جنب بعض
-    items = cats.flatMap((k) => arrange(saved.items.filter((x) => !x.hidden && x.category_id === k.id)));
+    // كل قسم بترتيبه، والأصناف بالترتيب الذي يحدده المدير («ترتيب المنيو»)
+    items = cats.flatMap((k) => saved.items.filter((x) => !x.hidden && x.category_id === k.id));
     if (!quiet || !$('[data-tiles]', el)) { renderShell(); return; }
     // تحديث لحظي (سعر أو صنف): الطلب اللي عم يتسجّل بيضل متل ما هو
     lines = lines.filter((l) => itemById(l.item_id));

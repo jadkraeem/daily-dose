@@ -1,9 +1,9 @@
 // المصاريف: تسجيل ومتابعة. صاحب المحل بيعدّل ويلغي فورًا، والكاشير بيبعت التعديل لموافقته (dd_0035)
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js?v=164';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=164';
-import { presetRange, rangeBarTpl } from './reports.js?v=164';
-import { askReason } from './reason.js?v=164';
-import { PERIODS, NOW_LABEL } from '../pay.js?v=164';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js?v=165';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=165';
+import { presetRange, rangeBarTpl } from './reports.js?v=165';
+import { askReason } from './reason.js?v=165';
+import { PERIODS, NOW_LABEL } from '../pay.js?v=165';
 
 export const EXPENSE_CATS = {
   supplies: '🥛 مواد خام ومشتريات', salaries: '👥 رواتب وأجور', rent: '🏠 إيجار',

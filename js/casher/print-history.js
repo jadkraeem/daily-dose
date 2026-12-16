@@ -1,10 +1,10 @@
 // سجل الطباعة: كل ورقة انبعتت للطابعة، مع الفرز والبحث ومعاينة الورقة وطباعة نسخة. للقراءة فقط
-import { sb, html, setHTML, $, money, fmtDateTime, openModal, toast, todayYMD, dayStart, addDays, downloadCSV, ROLE_LABELS } from '../common.js?v=164';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=164';
-import { orderPlace } from '../orders-feed.js?v=164';
-import { receiptTpl, kitchenTpl, shiftTpl } from './receipt.js?v=164';
-import { printThermal, previewThermal, getPaper } from './thermal.js?v=164';
-import { logPrint, flushPrintLog } from './printlog.js?v=164';
+import { sb, html, setHTML, $, money, fmtDateTime, openModal, toast, todayYMD, dayStart, addDays, downloadCSV, ROLE_LABELS } from '../common.js?v=165';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=165';
+import { orderPlace } from '../orders-feed.js?v=165';
+import { receiptTpl, kitchenTpl, shiftTpl } from './receipt.js?v=165';
+import { printThermal, previewThermal, getPaper } from './thermal.js?v=165';
+import { logPrint, flushPrintLog } from './printlog.js?v=165';
 
 const KINDS = { invoice: '🧾 فاتورة', kitchen: '🎫 ورقة مطبخ', shift: '💵 تقرير وردية' };
 const SORTS = {
