@@ -1,9 +1,9 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=161';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=161';
-import { search as fuzzy } from '../search.js?v=161';
-import { sypPrice, parseMoney } from './fx.js?v=161';
-import { arrange } from '../menu-order.js?v=161';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=162';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=162';
+import { search as fuzzy } from '../search.js?v=162';
+import { sypPrice, parseMoney } from './fx.js?v=162';
+import { arrange } from '../menu-order.js?v=162';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -25,7 +25,16 @@ export function mount(el, ctx) {
       <div class="field"><label for="mi-cat">القسم</label><select class="input" id="mi-cat" name="category_id"></select></div>
       <div class="field"><label for="mi-price">السعر</label><input class="input num" id="mi-price" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="مثال: 250"></div>
       <div class="field hidden" data-usdfield><label for="mi-usd">السعر بالدولار (اختياري)</label><input class="input num" id="mi-usd" name="usd" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="2.5"></div>
-      <div class="field"><label for="mi-img">رابط الصورة (اختياري)</label><input class="input" id="mi-img" name="image_url" type="url" dir="ltr" maxlength="500" placeholder="https://..."></div>
+      <div class="field"><label for="mi-img">صورة الصنف (اختياري)</label>
+        <div class="photo-pick">
+          <img class="photo-prev hidden" data-photo-prev alt="صورة الصنف">
+          <div class="photo-actions">
+            <label class="btn btn-soft photo-btn">اختر صورة من المعرض<input type="file" accept="image/*" data-photo hidden></label>
+            <button class="btn btn-sm hidden" type="button" data-photo-clear>إزالة الصورة</button>
+            <small class="muted" data-photo-msg role="status"></small>
+          </div>
+        </div>
+        <input class="input photo-url" id="mi-img" name="image_url" type="url" dir="ltr" maxlength="500" placeholder="أو ألصق رابط صورة https://..."></div>
       <button class="btn btn-add" type="submit" data-save>+ إضافة للمنيو</button>
       <p class="form-error" role="alert"></p>
     </form>
@@ -41,6 +50,51 @@ export function mount(el, ctx) {
   const err = $('.form-error', form);
   const list = $('[data-list]', el);
   const field = (n) => form.elements.namedItem(n);
+  let uploading = false;
+
+  // ===== صورة الصنف: من معرض الجهاز (تُصغَّر ثم تُرفع) أو رابط =====
+  const prev = $('[data-photo-prev]', el);
+  const photoMsg = $('[data-photo-msg]', el);
+  function paintPhoto() {
+    const u = safeUrl(field('image_url').value.trim());
+    prev.classList.toggle('hidden', !u);
+    if (u) prev.src = u; else prev.removeAttribute('src');
+    $('[data-photo-clear]', el).classList.toggle('hidden', !u);
+  }
+  /** تصغير الصورة إلى 1200 بكسل كحد أقصى وحفظها JPEG، فيكون الرفع والمنيو أسرع */
+  async function shrink(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+      const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);   // خلفية للصور الشفافة (لون ثابت داخل الصورة نفسها، ليس من الواجهة)
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
+    } finally { URL.revokeObjectURL(url); }
+  }
+  $('[data-photo]', el).addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { photoMsg.textContent = 'اختر ملف صورة.'; return; }
+    uploading = true; $('[data-save]', el).disabled = true;
+    photoMsg.textContent = 'جارٍ رفع الصورة…';
+    try {
+      const blob = await shrink(file).catch(() => null);
+      if (!blob) { photoMsg.textContent = 'تعذّر قراءة الصورة. جرّب صورة أخرى.'; return; }
+      const name = `items/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const up = await sb.storage.from('menu-assets').upload(name, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+      if (up.error) { photoMsg.textContent = /row-level|policy|403|Unauthorized/i.test(up.error.message) ? 'لا تملك صلاحية رفع الصور.' : 'تعذّر رفع الصورة. تأكد من الإنترنت وجرّب مرة أخرى.'; return; }
+      field('image_url').value = sb.storage.from('menu-assets').getPublicUrl(name).data.publicUrl;
+      paintPhoto();
+      photoMsg.textContent = 'رُفعت الصورة. اضغط حفظ لتظهر في المنيو.';
+    } finally { uploading = false; $('[data-save]', el).disabled = false; }
+  });
+  $('[data-photo-clear]', el).addEventListener('click', () => { field('image_url').value = ''; photoMsg.textContent = ''; paintPhoto(); });
+  field('image_url').addEventListener('input', () => { photoMsg.textContent = ''; paintPhoto(); });
 
   async function load() {
     const [c, i] = await Promise.all([
@@ -151,6 +205,7 @@ export function mount(el, ctx) {
     field('category_id').value = String(it.category_id);
     field('price').value = it.price;
     field('image_url').value = it.image_url || '';
+    photoMsg.textContent = ''; paintPhoto();
     field('usd').value = usd.get(it.id) ?? '';
     paintUsd();
     if (field('track_stock')) field('track_stock').checked = !!it.track_stock;
@@ -164,6 +219,7 @@ export function mount(el, ctx) {
   function reset() {
     editing = null;
     form.reset(); err.textContent = '';
+    photoMsg.textContent = ''; paintPhoto();
     paintUsd();
     $('[data-editbar]', el).classList.add('hidden');
     $('[data-save]', el).textContent = '+ إضافة للمنيو';
@@ -179,6 +235,7 @@ export function mount(el, ctx) {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (uploading) { err.textContent = 'انتظر حتى ينتهي رفع الصورة.'; return; }
     const f = formData(form);
     const row = {
       name: (f.name || '').trim(), name_en: (f.name_en || '').trim() || null,

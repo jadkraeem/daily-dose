@@ -493,3 +493,11 @@ fieldset.duties.hidden { display: none; }
 
 /* سطر المجموع أسفل جداول التقارير */
 .data tfoot .sum-row td { border-block-start: 2px solid var(--gold); background: var(--gold-soft); color: var(--text); }
+
+/* صورة الصنف في إدارة المنيو: معاينة وزر المعرض */
+.photo-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-block-end: 8px; }
+.photo-prev { inline-size: 88px; block-size: 88px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--bg-2); }
+.photo-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-inline-size: 0; }
+.photo-btn { cursor: pointer; }
+.photo-btn:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.photo-url { font-size: .85rem; }
