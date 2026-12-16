@@ -1,5 +1,5 @@
 // مظهر الشريط اللاصق بالمنيو (العروض والفعاليات): سرعة ولون وإضاءة، مع معاينة مطابقة
-import { sb, html, setHTML, $, errMsg, toast, withBusy } from '../common.js?v=163';
+import { sb, html, setHTML, $, errMsg, toast, withBusy } from '../common.js?v=164';
 
 export function mountTapePanel(host) {
   const T = window.DDTape;

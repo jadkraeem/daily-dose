@@ -1,5 +1,5 @@
 // Daily Dose — جسر تطبيق الفريق الموحّد (برايم فيو).
-// الموظف يدخل تطبيق الفريق ‎/primecash/staff/ برقمه ورمزه، ثم يضغط «فتح ديلي دوز»:
+// الموظف يدخل تطبيق «برايم تيم» (‎/primeteam/) برقمه ورمزه، ثم يضغط «فتح ديلي دوز»:
 //   action = "open": نتحقق من جلسته في القاعدة المركزية (team_external_me بجلسته نفسها)، فنعرف دوره وهل هو في دوامه،
 //                    ثم نجهّز حسابه هنا (cafe.profiles) ونعيد جلسة جاهزة والصفحة التي تناسب دوره ومفتاح حفظ الجلسة.
 //   action = "whoami": تسأله دالة «team» المركزية عن صاحب جلسة ديلي دوز (لربط المدير بالفريق دون رموز).
@@ -16,7 +16,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const AR = /[؀-ۿ]/;
 
 // دور الفريق ← دور ديلي دوز، وصفحته، ومفتاح الجلسة الذي تقرؤه تلك الصفحة
-const ROLE: Record<string, string> = { owner: "manager", manager: "manager", cashier: "cashier", kitchen: "kitchen", waiter: "waiter", hall: "waiter", charcoal: "shisha" };
+const ROLE: Record<string, string> = { owner: "manager", manager: "manager", cashier: "cashier", kitchen: "kitchen", waiter: "waiter", captain: "waiter", hall: "waiter", charcoal: "shisha" };
 const PAGE: Record<string, { page: string; store: string }> = {
   manager: { page: "casher.html", store: "dd-cafe-auth" },
   cashier: { page: "casher.html", store: "dd-cafe-auth" },

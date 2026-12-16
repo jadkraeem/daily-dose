@@ -1,8 +1,8 @@
 // الموظفون والرواتب (صاحب المحل): بيانات الموظف، يوم القبض، السلف والمكافآت والخصومات
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js?v=163';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=163';
-import { askReason } from './reason.js?v=163';
-import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js?v=163';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js?v=164';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=164';
+import { askReason } from './reason.js?v=164';
+import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js?v=164';
 
 const KINDS = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
 // الوظيفة بتحدد تلقائيًا شو بيوصله (وبتقدر تغيّره بإيدك)
@@ -19,7 +19,7 @@ const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5
 // القاعدة المركزية تتحقق من جلستك هنا عبر جسر ديلي دوز، ثم تفتح التطبيق بدعوة مالك لمرة واحدة.
 const HUB_TEAM = 'https://wsgpvqwapdpmpqsdjbks.supabase.co/functions/v1/team';
 const HUB_KEY = 'sb_publishable_NRLTHP1jIdH_DYL7-jtOCw_XXe8s4Tf';   // مفتاح عام (publishable) وليس سرياً
-const TEAM_APP = 'https://jadkraeem.github.io/primecash/staff/';
+const TEAM_APP = 'https://jadkraeem.github.io/primeteam/';
 async function teamLink() {
   const win = window.open('', '_blank');   // نفتح النافذة فوراً عند الضغط كي لا يمنعها المتصفح
   try {
