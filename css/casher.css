@@ -514,3 +514,9 @@ fieldset.duties.hidden { display: none; }
 .order-acts { display: inline-flex; gap: 4px; flex: none; }
 .order-acts .btn { min-width: 36px; min-height: 36px; padding: 0 8px; }
 @media (max-width: 420px) { .order-acts .btn { min-width: 32px; padding: 0 5px; } .order-list li { gap: 6px; padding: 6px 8px; } }
+
+/* ---------- خصم الفاتورة داخل «تعديل الطلب» ---------- */
+.edit-disc { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); display: grid; gap: 8px; }
+.edit-disc h4 { margin: 0; }
+.edit-disc .row { gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+.edit-disc-note { font-size: 12px; margin: 4px 0 0; }

@@ -1,5 +1,5 @@
 // أدوات صغيرة مشتركة بين تبويبات لوحة الكاشير
-import { html, setHTML, errMsg } from '../common.js?v=165';
+import { html, setHTML, errMsg } from '../common.js?v=166';
 
 export const loadingTpl = (msg = 'جارٍ التحميل…') =>
   html`<div class="state"><div class="spinner"></div>${msg}</div>`;

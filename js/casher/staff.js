@@ -2,8 +2,8 @@
 // الكاشير بيشوف ويدير العمال برمز بس
 import {
   sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, openModal, formData, ROLE_LABELS,
-} from '../common.js?v=165';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=165';
+} from '../common.js?v=166';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=166';
 
 const PIN_ROLES = ['kitchen', 'waiter', 'shisha'];
 

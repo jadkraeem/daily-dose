@@ -1,5 +1,5 @@
 // شاشة الدخول برمز PIN (مشتركة بين تطبيق الصالة وشاشة المطبخ)
-import { sb, html, setHTML, $, renderLogin } from './common.js?v=165';
+import { sb, html, setHTML, $, renderLogin } from './common.js?v=166';
 
 /**
  * @param el        مكان العرض

@@ -1,8 +1,8 @@
 // نافذة التحصيل (مشتركة: الطلبات، نقطة البيع، الرئيسية)
-import { sb, html, setHTML, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=165';
-import { orderPlace } from '../orders-feed.js?v=165';
-import { printInvoice, printInvoiceOffline } from './receipt.js?v=165';
-import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js?v=165';
+import { sb, html, setHTML, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=166';
+import { orderPlace } from '../orders-feed.js?v=166';
+import { printInvoice, printInvoiceOffline } from './receipt.js?v=166';
+import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js?v=166';
 
 /** فئات تقريب سريعة للمبلغ المستلم */
 function quickAmounts(total) {
@@ -23,8 +23,10 @@ export function openPayment(order, ctx) {
     let method = 'cash';
     let done = false;
     // خصم نسبة على الفاتورة (اختياري، مع السبب). لا يُطبَّق شيء وحده
-    const disc = { on: false, pct: 0, reason: '' };
-    const base = Number(order.total);
+    // إن أُضيف خصم من «تعديل الطلب» يظهر هنا جاهزاً، والمبلغ الأساسي قبل الخصم
+    const had = Number(order.pay_discount_pct) > 0;
+    const disc = { on: had, pct: had ? Number(order.pay_discount_pct) : 0, reason: had ? order.pay_discount_reason || '' : '' };
+    const base = Number(order.total) + (had ? Number(order.pay_discount || 0) : 0);
     const cut = () => (disc.on && disc.pct > 0 ? Math.round((base * disc.pct) / 100) : 0);
     const net = () => base - cut();
     const m = openModal(`تحصيل — طلب #${order.id}`, html`
@@ -36,8 +38,8 @@ export function openPayment(order, ctx) {
         <div class="pay-disc-box hidden" data-disc-box>
           <div class="pay-quick">${[5, 10, 15, 20, 25, 50].map((p) => html`<button class="btn btn-sm" type="button" data-pct="${p}">${p}%</button>`)}</div>
           <div class="row">
-            <div class="field" style="flex:0 0 110px"><label for="pay-pct">النسبة %</label><input class="input num" id="pay-pct" type="number" min="1" max="90" step="1" inputmode="numeric"></div>
-            <div class="field" style="flex:1"><label for="pay-reason">سبب الخصم</label><input class="input" id="pay-reason" maxlength="120" placeholder="مثلاً: زبون دائم، جائزة عجلة الحظ"></div>
+            <div class="field" style="flex:0 0 110px"><label for="pay-pct">النسبة %</label><input class="input num" id="pay-pct" type="number" min="1" max="90" step="1" inputmode="numeric" value="${had ? disc.pct : ''}"></div>
+            <div class="field" style="flex:1"><label for="pay-reason">سبب الخصم</label><input class="input" id="pay-reason" maxlength="120" placeholder="مثلاً: زبون دائم، جائزة عجلة الحظ" value="${disc.reason}"></div>
           </div>
           <button class="link-btn" type="button" data-disc-close>إلغاء الخصم</button>
         </div>
@@ -82,7 +84,7 @@ export function openPayment(order, ctx) {
       changeBox.textContent = c >= 0 ? `الباقي للزبون: ${money(c)}` : `ناقص: ${money(-c)}`;
       changeBox.classList.toggle('bad', c < 0);
     };
-    updateChange();
+    if (had) paintDisc(); else updateChange();
     recv.addEventListener('input', updateChange);
     recv.select();
 
@@ -107,7 +109,11 @@ export function openPayment(order, ctx) {
       const received = method === 'cash' ? Number(recv.value || 0) : null;
       const withDisc = disc.on && disc.pct > 0;
       if (withDisc && disc.reason.trim().length < 3) { err.textContent = 'اكتب سبب الخصم.'; reasonIn.focus(); return; }
-      if (withDisc && (typeof order.id !== 'number' || isOffline())) { err.textContent = 'الخصم على الفاتورة يحتاج إلى الإنترنت.'; return; }
+      // الخصم المحفوظ من «تعديل الطلب» بلا تغيير محسوب في الإجمالي أصلاً، فيمكن التحصيل بلا إنترنت
+      const same = had && withDisc && disc.pct === Number(order.pay_discount_pct);
+      if ((withDisc && !same) || (had && !withDisc)) {
+        if (typeof order.id !== 'number' || isOffline()) { err.textContent = 'تغيير الخصم على الفاتورة يحتاج إلى الإنترنت.'; return; }
+      }
       if (method === 'cash' && (!Number.isInteger(received) || received < net())) {
         err.textContent = 'المبلغ المستلم أقل من الإجمالي.'; return;
       }
@@ -115,6 +121,11 @@ export function openPayment(order, ctx) {
         const local = typeof order.id !== 'number';   // طلب محفوظ على الجهاز ولسا ما ارتفع
         if (isPaidLocally(local ? order.ref : order.id)) { err.textContent = 'هالطلب محصّل على هالجهاز وناطر يرتفع.'; return; }
         let data = null, error = null;
+        if (!local && !isOffline() && had && !withDisc) {   // أُلغي خصم كان مضافاً من «تعديل الطلب»
+          const off = await sb.rpc('set_order_discount', { p_order_id: order.id, p_pct: 0 });
+          if (off.error) { err.textContent = errMsg(off.error); return; }
+          Object.assign(order, { total: base, pay_discount: 0, pay_discount_pct: null, pay_discount_reason: null });
+        }
         if (!local && !isOffline()) {
           ({ data, error } = await sb.rpc('pay_order', withDisc
             ? { p_order_id: order.id, p_method: method, p_received: received, p_pct: disc.pct, p_reason: disc.reason.trim() }

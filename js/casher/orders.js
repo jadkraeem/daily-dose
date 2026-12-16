@@ -1,16 +1,16 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=165';
+import { DB_SCHEMA } from '../config.js?v=166';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, fmtDateTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=165';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=165';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=165';
-import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=165';
-import { askReason } from './reason.js?v=165';
-import { openPayment } from './payment.js?v=165';
-import { searchSorted } from '../search.js?v=165';
-import { recall, lineName } from '../offline.js?v=165';
+} from '../common.js?v=166';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=166';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=166';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=166';
+import { askReason } from './reason.js?v=166';
+import { openPayment } from './payment.js?v=166';
+import { searchSorted } from '../search.js?v=166';
+import { recall, lineName } from '../offline.js?v=166';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -313,6 +313,19 @@ export function mount(el, ctx) {
         <input class="input el-note" name="note" maxlength="200" placeholder="ملاحظة (اختياري)" value="${l.note || ''}">
       </form>`)}
       <div class="row" style="justify-content:space-between;margin-top:10px;font-weight:800"><span>الإجمالي</span><span class="num" style="color:var(--gold)">${money(order.total)}</span></div>
+      ${Number(order.pay_discount_pct) > 0 ? html`<p class="muted num edit-disc-note">قبل الخصم ${money(Number(order.total) + Number(order.pay_discount || 0))} · خصم ${order.pay_discount_pct}%: − ${money(order.pay_discount)} · ${order.pay_discount_reason || ''}</p>` : ''}
+      <form class="edit-disc" data-disc-form novalidate>
+        <h4>خصم على الفاتورة</h4>
+        <div class="pay-quick">${[5, 10, 15, 20, 25, 50].map((p) => html`<button class="btn btn-sm ${Number(order.pay_discount_pct) === p ? 'on' : ''}" type="button" data-epct="${p}">${p}%</button>`)}</div>
+        <div class="row">
+          <div class="field" style="flex:0 0 100px"><label>النسبة %</label><input class="input num" name="pct" type="number" min="0" max="90" step="1" inputmode="numeric" value="${Number(order.pay_discount_pct) || ''}"></div>
+          <div class="field" style="flex:1;min-width:150px"><label>سبب الخصم</label><input class="input" name="reason" maxlength="120" placeholder="مثلاً: زبون دائم" value="${order.pay_discount_reason || ''}"></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-sm btn-gold" type="submit">${Number(order.pay_discount_pct) > 0 ? 'حفظ الخصم' : 'تطبيق الخصم'}</button>
+          ${Number(order.pay_discount_pct) > 0 ? html`<button class="btn btn-sm" type="button" data-disc-off>إلغاء الخصم</button>` : ''}
+        </div>
+      </form>
       ${changedKitchen && order.ticket_at ? html`<button class="btn" data-reticket type="button" style="margin-top:8px;width:100%">🎫 اطبع ورقة مطبخ بالتعديل</button>` : ''}`);
     const refresh = async () => {
       await ctx.feed.reload();
@@ -351,10 +364,28 @@ export function mount(el, ctx) {
         return;
       }
       if (e.target.closest('[data-reticket]')) { printTicket(order); toast('انطبعت ورقة المطبخ', 'success'); }
+      const ep = e.target.closest('[data-epct]');
+      if (ep) { const f = ep.closest('form'); f.pct.value = ep.dataset.epct; f.reason.focus(); return; }
+      if (e.target.closest('[data-disc-off]')) {
+        const { error } = await sb.rpc('set_order_discount', { p_order_id: o.id, p_pct: 0 });
+        if (error) { toast(error.code === 'PGRST202' ? 'القاعدة تحتاج ملف التحديث dd_0042.' : errMsg(error), 'error', 6000); return; }
+        toast('أُلغي الخصم', 'success'); await refresh();
+      }
     });
     m.body.addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = e.target;
+      if (f.matches('[data-disc-form]')) {
+        const pct = Number(f.pct.value), reason = f.reason.value.trim();
+        if (!Number.isInteger(pct) || pct < 1 || pct > 90) { toast('نسبة الخصم بين 1 و90.', 'error'); return; }
+        if (reason.length < 3) { toast('اكتب سبب الخصم.', 'error'); f.reason.focus(); return; }
+        await withBusy(f.querySelector('[type=submit]'), async () => {
+          const { error } = await sb.rpc('set_order_discount', { p_order_id: o.id, p_pct: pct, p_reason: reason });
+          if (error) { toast(error.code === 'PGRST202' ? 'القاعدة تحتاج ملف التحديث dd_0042.' : errMsg(error), 'error', 6000); return; }
+          toast(`طُبّق خصم ${pct}% على الفاتورة`, 'success'); await refresh();
+        });
+        return;
+      }
       if (f.matches('[data-line]')) {
         const l = order.order_items.find((x) => x.id === Number(f.dataset.line));
         const price = Number(f.price.value), qty = Number(f.qty.value), note = f.note.value.trim();
@@ -404,14 +435,23 @@ export function mount(el, ctx) {
         <div class="grid-2"><input class="input num" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="السعر" aria-label="السعر">
           <input class="input num" name="qty" type="number" min="1" max="50" value="1" inputmode="numeric" aria-label="الكمية"></div>
         <button class="btn btn-sm" type="submit" style="margin-top:8px">أضف للمسودة</button></form>
-      <div class="field" style="margin-top:12px"><label for="re-why">سبب التعديل</label>
+      <div class="row edit-disc" style="margin-top:12px">
+        <div class="field" style="flex:0 0 120px"><label for="re-pct">خصم على الفاتورة %</label>
+          <input class="input num" id="re-pct" type="number" min="0" max="90" step="1" inputmode="numeric" value="${Number(o.pay_discount_pct) || ''}" placeholder="0"></div>
+        <div class="field" style="flex:1;min-width:150px"><label for="re-dwhy">سبب الخصم</label>
+          <input class="input" id="re-dwhy" maxlength="120" value="${o.pay_discount_reason || ''}" placeholder="مثلاً: زبون دائم"></div>
+      </div>
+      <div class="field" style="margin-top:4px"><label for="re-why">سبب التعديل</label>
         <input class="input" id="re-why" maxlength="300" placeholder="مثال: الزبون رجّع صنف، غلط بالسعر"></div>
       <p class="form-error" role="alert"></p>
       <button class="btn btn-gold" data-draft-send type="button">${ctx.isManager ? '✓ طبّق التعديل' : '📨 أرسل لصاحب المحل'}</button>
       <p class="muted" style="font-size:12px;margin-top:8px">${o.paid_at ? 'الطلب مدفوع: إذا تغيّر الإجمالي، الفرق بينسجّل على الطلب وبيبين بالصندوق. ' : ''}${ctx.isManager ? '' : 'ما بينطبق شي لحتى يوافق صاحب المحل.'}</p>`);
     const box = $('[data-draft]', m.body);
     const unit = (l) => (Number.isInteger(l.price) ? l.price : 0);
-    const total = () => lines.reduce((a, l) => a + (l.qty ? unit(l) * l.qty : 0), 0) + added.reduce((a, x) => a + x.price * x.qty, 0);
+    const origPct = Number(o.pay_discount_pct) || 0;
+    let pct = origPct;
+    const gross = () => lines.reduce((a, l) => a + (l.qty ? unit(l) * l.qty : 0), 0) + added.reduce((a, x) => a + x.price * x.qty, 0);
+    const total = () => gross() - Math.round((gross() * pct) / 100);   // تقريبي (الخدمة والضريبة يحسبهما الخادم)
     const paint = () => setHTML(box, html`${lines.map((l, i) => html`<div class="edit-line ${l.qty ? '' : 'removed'}" data-i="${i}">
         <div class="el-head"><b>${l.name}</b><span class="num muted">${l.qty ? money(unit(l) * l.qty) : 'منشال'}</span></div>
         <div class="el-ctrl">
@@ -424,7 +464,8 @@ export function mount(el, ctx) {
       ${added.map((x, i) => html`<div class="edit-line added"><div class="el-head"><b>+ ${x.name}</b><span class="num">${x.qty} × ${money(x.price)}</span>
         <button class="btn btn-sm btn-ghost" type="button" data-dadd-rm="${i}">✕</button></div></div>`)}
       <div class="row" style="justify-content:space-between;margin-top:10px;font-weight:800"><span>الإجمالي</span>
-        <span class="num">${money(o.total)} ← <b style="color:var(--gold)">${money(total())}</b></span></div>`);
+        <span class="num">${money(o.total)} ← <b style="color:var(--gold)">${money(total())}</b></span></div>
+      ${pct ? html`<p class="muted num edit-disc-note">بعد خصم ${pct}% على الفاتورة</p>` : ''}`);
     paint();
     box.addEventListener('click', (e) => {
       const row = e.target.closest('[data-i]');
@@ -446,6 +487,7 @@ export function mount(el, ctx) {
       if (e.target.matches('[data-dprice]')) { const v = Number(e.target.value); l.price = Number.isInteger(v) && v >= 0 ? v : l.orig.price; paint(); }
       if (e.target.matches('[data-dnote]')) l.note = e.target.value.trim();
     });
+    $('#re-pct', m.body).addEventListener('input', (e) => { const v = Math.trunc(Number(e.target.value) || 0); pct = v >= 0 && v <= 90 ? v : pct; paint(); });
     // إضافة صنف للمسودة (اقتراحات من المنيو)
     const af = $('[data-draft-add]', m.body);
     let picked = null;
@@ -470,6 +512,12 @@ export function mount(el, ctx) {
         parts.push(`+ ${x.qty}× ${x.name}`);
       });
       const why = $('#re-why', m.body).value.trim();
+      const dwhy = $('#re-dwhy', m.body).value.trim();
+      if (pct !== origPct || (pct && dwhy !== (o.pay_discount_reason || ''))) {
+        if (pct && dwhy.length < 3) { err.textContent = 'اكتب سبب الخصم.'; return; }
+        ops.push({ op: 'discount', pct, reason: dwhy });
+        parts.push(pct ? `خصم الفاتورة: ${origPct}% ← ${pct}%` : 'إلغاء خصم الفاتورة');
+      }
       if (!ops.length) { err.textContent = 'ما غيّرت شي.'; return; }
       if (why.length < 3) { err.textContent = 'اكتب سبب التعديل.'; return; }
       await withBusy(e.currentTarget, async () => {

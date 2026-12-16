@@ -1,44 +1,44 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=165';
+import { DB_SCHEMA } from '../config.js?v=166';
 import { money,
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=165';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=165';
-import { mountAssistant } from '../assistant.js?v=165';
-import { printThermal } from './thermal.js?v=165';
-import { kitchenTpl, printKitchen } from './receipt.js?v=165';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=165';
-import { mountNetBar } from './netbar.js?v=165';
-import * as dashboardTab from './dashboard.js?v=165';
-import * as posTab from './pos.js?v=165';
-import * as ordersTab from './orders.js?v=165';
-import * as shiftsTab from './shifts.js?v=165';
-import * as expensesTab from './expenses.js?v=165';
-import * as menuTab from './menu-admin.js?v=165';
-import * as inventoryTab from './inventory.js?v=165';
-import * as tablesTab from './tables.js?v=165';
-import * as offersTab from './offers.js?v=165';
-import * as eventsTab from './events.js?v=165';
-import * as reportsTab from './reports.js?v=165';
-import * as stocktakeTab from './stocktake.js?v=165';
-import * as costingTab from './costing.js?v=165';
-import { fmtQty, levelOf } from './ingredients.js?v=165';
-import * as itemsReportTab from './items-report.js?v=165';
-import * as backupTab from './backup.js?v=165';
-import * as staffTab from './staff.js?v=165';
-import * as wifiTab from './wifi.js?v=165';
-import * as settingsTab from './settings.js?v=165';
-import * as printerTab from './printer.js?v=165';
-import * as fxTab from './fx.js?v=165';
-import * as employeesTab from './employees.js?v=165';
-import * as auditTab from './audit.js?v=165';
-import * as printLogTab from './print-history.js?v=165';
-import { startPrintLog } from './printlog.js?v=165';
-import * as loyaltyTab from './loyalty.js?v=165';
-import * as alertsTab from './alerts.js?v=165';
+} from '../common.js?v=166';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=166';
+import { mountAssistant } from '../assistant.js?v=166';
+import { printThermal } from './thermal.js?v=166';
+import { kitchenTpl, printKitchen } from './receipt.js?v=166';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange } from '../offline.js?v=166';
+import { mountNetBar } from './netbar.js?v=166';
+import * as dashboardTab from './dashboard.js?v=166';
+import * as posTab from './pos.js?v=166';
+import * as ordersTab from './orders.js?v=166';
+import * as shiftsTab from './shifts.js?v=166';
+import * as expensesTab from './expenses.js?v=166';
+import * as menuTab from './menu-admin.js?v=166';
+import * as inventoryTab from './inventory.js?v=166';
+import * as tablesTab from './tables.js?v=166';
+import * as offersTab from './offers.js?v=166';
+import * as eventsTab from './events.js?v=166';
+import * as reportsTab from './reports.js?v=166';
+import * as stocktakeTab from './stocktake.js?v=166';
+import * as costingTab from './costing.js?v=166';
+import { fmtQty, levelOf } from './ingredients.js?v=166';
+import * as itemsReportTab from './items-report.js?v=166';
+import * as backupTab from './backup.js?v=166';
+import * as staffTab from './staff.js?v=166';
+import * as wifiTab from './wifi.js?v=166';
+import * as settingsTab from './settings.js?v=166';
+import * as printerTab from './printer.js?v=166';
+import * as fxTab from './fx.js?v=166';
+import * as employeesTab from './employees.js?v=166';
+import * as auditTab from './audit.js?v=166';
+import * as printLogTab from './print-history.js?v=166';
+import { startPrintLog } from './printlog.js?v=166';
+import * as loyaltyTab from './loyalty.js?v=166';
+import * as alertsTab from './alerts.js?v=166';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
