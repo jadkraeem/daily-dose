@@ -2,6 +2,7 @@
 // الموظف يدخل تطبيق الفريق ‎/primecash/staff/ برقمه ورمزه، ثم يضغط «فتح ديلي دوز»:
 //   action = "open": نتحقق من جلسته في القاعدة المركزية (team_external_me بجلسته نفسها)، فنعرف دوره وهل هو في دوامه،
 //                    ثم نجهّز حسابه هنا (cafe.profiles) ونعيد جلسة جاهزة والصفحة التي تناسب دوره ومفتاح حفظ الجلسة.
+//   action = "whoami": تسأله دالة «team» المركزية عن صاحب جلسة ديلي دوز (لربط المدير بالفريق دون رموز).
 //   action = "sync": مالك المشروع أو مديره أوقف موظفاً أو أزاله من الفريق ← نوقف حسابه هنا فوراً.
 // لا مفتاح سري مشترك: عنوان القاعدة المركزية ومفتاحها العام (publishable) ليسا سريين، والتحقق بجلسة المستخدم نفسه.
 // المفتاح السري لهذه القاعدة يأتي من بيئة Supabase تلقائياً ولا يُكتب في أي ملف.
@@ -70,6 +71,19 @@ Deno.serve(async (req) => {
   const db = createClient(url, key, { db: { schema: "cafe" }, auth: { persistSession: false, autoRefreshToken: false } });
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+
+  // ---------- من أنا؟ (تسأله دالة الفريق المركزية لربط مدير ديلي دوز بتطبيق الفريق تلقائياً) ----------
+  if (body?.action === "whoami") {
+    const dd = typeof body.token === "string" ? body.token : "";
+    if (dd.length < 20 || dd.length > 4000) return json({ error: "انتهت جلستك. ادخل من جديد." }, 401);
+    const u = await db.auth.getUser(dd);
+    if (u.error || !u.data.user) return json({ error: "انتهت جلستك. ادخل من جديد." }, 401);
+    if ((u.data.user.email ?? "").endsWith("@team.dailydose.app")) return json({ error: "حسابك مربوط بتطبيق الفريق بالفعل." }, 403);
+    const { data: p } = await db.from("profiles").select("role, active, full_name").eq("id", u.data.user.id).maybeSingle();
+    if (!p?.active) return json({ error: "حسابك غير مفعّل." }, 403);
+    return json({ uid: u.data.user.id, role: p.role, name: p.full_name ?? "" });
+  }
+
   const token = typeof body?.hub_token === "string" ? body.hub_token : "";
   if (!body || token.length < 20 || token.length > 4000) return json({ error: "بيانات الطلب غير صالحة." }, 400);
 

@@ -15,6 +15,29 @@ const dutyText = (e) => [e.recv_waiter && '🙋 كرسون', e.recv_charcoal && 
 const monthName = (m) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { month: 'long', year: 'numeric' }).format(new Date(`${m}-15T12:00:00`));
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
+// تطبيق الفريق الموحّد «برايم تيم» (برايم فيو): المدير يدخله مالكاً لفريق ديلي دوز دون أي رمز من أحد.
+// القاعدة المركزية تتحقق من جلستك هنا عبر جسر ديلي دوز، ثم تفتح التطبيق بدعوة مالك لمرة واحدة.
+const HUB_TEAM = 'https://wsgpvqwapdpmpqsdjbks.supabase.co/functions/v1/team';
+const HUB_KEY = 'sb_publishable_NRLTHP1jIdH_DYL7-jtOCw_XXe8s4Tf';   // مفتاح عام (publishable) وليس سرياً
+const TEAM_APP = 'https://jadkraeem.github.io/primecash/staff/';
+async function teamLink() {
+  const win = window.open('', '_blank');   // نفتح النافذة فوراً عند الضغط كي لا يمنعها المتصفح
+  try {
+    const { data } = await sb.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error('انتهت جلستك. ادخل من جديد.');
+    const r = await fetch(HUB_TEAM, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: HUB_KEY }, body: JSON.stringify({ action: 'link_owner', project: 'dailydose', ext_token: token }) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok || !out.code) throw new Error(out.error || 'تعذّر الربط. حاول بعد قليل.');
+    const url = `${TEAM_APP}join?c=${encodeURIComponent(out.code)}`;
+    if (win) win.location.href = url; else location.href = url;
+    toast('افتح تطبيق الفريق وسجّل برقمك أو بريدك ورمز سري، فتصبح مالك فريق ديلي دوز.', 'success', 7000);
+  } catch (err) {
+    win?.close();
+    toast(err.message || 'تعذّر الربط.', 'error', 6000);
+  }
+}
+
 export function mount(el, ctx) {
   let staff = [];
   let pays = [];
@@ -78,6 +101,7 @@ export function mount(el, ctx) {
         <div class="row">
           <label class="sr-only" for="emp-month">الشهر</label>
           <input class="input" type="month" id="emp-month" value="${month}" style="width:180px">
+          ${ctx.isManager ? html`<button class="btn" data-team-link type="button" title="إدارة الموظفين ودوامهم وإشعاراتهم من تطبيق برايم تيم">فريق العمل</button>` : ''}
           <button class="btn btn-gold" data-add type="button">+ موظف</button>
         </div></div>
       <div class="kpis">
@@ -356,6 +380,8 @@ export function mount(el, ctx) {
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-add]')) return empForm();
+    const tl = e.target.closest('[data-team-link]');
+    if (tl) return withBusy(tl, teamLink);
     const pf = e.target.closest('[data-period]');
     if (pf) { period = pf.dataset.period; return render(); }
     if (e.target.closest('[data-csv]')) {
