@@ -1,6 +1,6 @@
 // عجلة الحظ لبطاقة الأختام: تدور ثم تقف على الجائزة التي اختارها الخادم (wheel_spin).
 // لا تُطبَّق أي جائزة وحدها: الكاشير يطبّق الخصم من نافذة التحصيل أو يقدّم الهدية بيده.
-import { sb, html, setHTML, $, errMsg, toast, openModal, formData } from '../common.js?v=169';
+import { sb, html, setHTML, $, errMsg, toast, openModal, formData } from '../common.js?v=170';
 
 const LABEL = { pct10: 'خصم 10%', pct20: 'خصم 20%', item: 'هدية', spin: 'لفّة مجانية' };
 // الخصومات أكثر تكراراً على القرص، كما هي أرجح في السحب

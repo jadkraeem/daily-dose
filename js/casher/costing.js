@@ -1,8 +1,9 @@
 // التكلفة والمقادير (لصاحب المحل): المواد الخام بأسعارها، ومقادير كل صنف ← التكلفة والربح بينحسبوا لحالهم.
 // كل بيعة بتخصم المواد لحالها (dd_0033)، ولما مادة تقرّب تخلص بيطلع تنبيه بـ«الإخطارات».
-import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=169';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=169';
-import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=169';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=170';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=170';
+import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=170';
+import { libraryFor, matchMaterial } from '../recipe-suggest.js?v=170';
 
 const REASON = { restock: 'توريد', sale: 'بيع', waste: 'تالف', adjust: 'جرد فعلي', cancel: 'إرجاع (حذف/تعديل طلب)' };
 const TARGET = 30;   // نسبة التكلفة المريحة من سعر البيع
@@ -184,6 +185,7 @@ export function mount(el, ctx) {
       </div>
       <div class="row" style="gap:6px;margin:8px 0 14px">
         <button class="btn btn-sm" data-add-line type="button">+ ضيف مادة</button>
+        <button class="btn btn-sm btn-soft" data-suggest type="button" title="مقادير قياسية مقترحة لهذا الصنف، تختار منها وتعدّل">اقتراح مقادير</button>
         ${others.length ? html`<select class="input" data-copy style="width:auto;min-height:34px;font-size:13px"><option value="">انسخ المقادير من صنف…</option>
           ${others.map((x) => html`<option value="${x.id}">${x.name}</option>`)}</select>` : ''}
       </div>
@@ -219,6 +221,59 @@ export function mount(el, ctx) {
       toast(`انحفظت مقادير «${name}»`, 'success');
       dirty = false; editId = null; draft = [];
       await load();
+    });
+  }
+
+  // ---------- اقتراح مقادير من المكتبة القياسية (recipe-suggest.js) ----------
+  // اقتراح فقط: صاحب المحل يختار ويعدّل، والمواد الناقصة تُضاف بلا سعر، ولا يُحفظ شيء إلا بـ«حفظ المقادير».
+  function suggestModal() {
+    const it = items.find((x) => x.id === editId);
+    if (!it) return;
+    const lib = libraryFor(it.name);
+    if (!lib) { toast('هذا الصنف ليس في مكتبة المقادير القياسية. أضف مقاديره يدوياً.', 'error'); return; }
+    const rows = lib.lines.map((l) => ({ ...l, mat: matchMaterial(l, ings)?.id ?? 0 }));
+    const warn = lib.extra.length ? `انتبه: في اسم الصنف «${lib.extra.join(' ')}» ولم تُقترح لها مادة؛ أضفها إن كانت مكوّناً.` : '';
+    const m = openModal(`اقتراح مقادير — ${it.name}`, html`<form novalidate class="sug-form">
+      <p class="muted small">${lib.title !== it.name ? html`أقرب صنف في المكتبة: <b>${lib.title}</b>. ` : ''}${lib.note}</p>
+      ${warn ? html`<p class="ce-hint">${warn}</p>` : ''}
+      <div class="sug-lines">${rows.map((r, n) => html`<div class="sug-line" data-n="${n}">
+        <label class="check"><input type="checkbox" data-on checked> <b>${r.name}</b>${r.note ? html` <small class="muted">${r.note}</small>` : ''}</label>
+        <div class="ce-qty"><input class="input num" data-sq type="number" min="0" step="any" inputmode="decimal" value="${r.qty}" aria-label="كمية ${r.name}"><span class="muted">${UNITS[r.unit].short}</span></div>
+        <select class="input" data-mat aria-label="المادة المقابلة لـ ${r.name}">
+          <option value="0">مادة جديدة: ${r.name}</option>
+          ${ings.filter((x) => x.unit === r.unit).map((x) => html`<option value="${x.id}" ${x.id === r.mat ? html`selected` : ''}>${x.name}</option>`)}
+        </select></div>`)}</div>
+      <p class="muted small">المواد الجديدة تُضاف إلى «المواد الخام» بلا سعر؛ اكتب سعرها بعد ذلك لتكتمل التكلفة.</p>
+      <p class="form-error" role="alert"></p>
+      <button class="btn btn-gold" type="submit">إضافة المختار إلى المقادير</button></form>`, { wide: true });
+    const f = $('form', m.body);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('.form-error', f);
+      const picked = [...f.querySelectorAll('.sug-line')].filter((x) => $('[data-on]', x).checked)
+        .map((x) => ({ r: rows[Number(x.dataset.n)], qty: Number($('[data-sq]', x).value), mat: Number($('[data-mat]', x).value) }));
+      if (!picked.length) { err.textContent = 'اختر مادة واحدة على الأقل.'; return; }
+      if (picked.some((p) => !(p.qty > 0))) { err.textContent = 'اكتب كمية أكبر من صفر لكل مادة مختارة.'; return; }
+      const mats = picked.map((p) => p.mat).filter(Boolean);
+      if (new Set(mats).size !== mats.length) { err.textContent = 'اخترت المادة نفسها لسطرين. غيّر إحداهما.'; return; }
+      await withBusy(f.querySelector('[type=submit]'), async () => {
+        let added = 0;
+        for (const p of picked) {
+          if (p.mat) continue;
+          const { data, error } = await sb.rpc('save_ingredient', { p_id: null, p_name: p.r.name, p_unit: p.r.unit, p_pack_size: p.r.unit === 'pc' ? 1 : 1000, p_pack_price: 0, p_low: 0, p_stock: null });
+          if (error) { err.textContent = `${p.r.name}: ${errMsg(error)}`; return; }
+          p.mat = Number(data); added++;
+        }
+        draft = draft.filter((l) => l.ingredient_id);
+        for (const p of picked) {
+          const l = draft.find((x) => x.ingredient_id === p.mat);
+          if (l) l.qty = p.qty; else draft.push({ ingredient_id: p.mat, qty: p.qty });
+        }
+        dirty = true;
+        m.close();
+        toast(added ? `أُضيفت المقادير، و${added} مادة جديدة بلا سعر. راجع الكميات واحفظ.` : 'أُضيفت المقادير. راجع الكميات واحفظ.', 'success');
+        await load();
+      });
     });
   }
 
@@ -304,6 +359,7 @@ export function mount(el, ctx) {
     if (t.closest('[data-new-ing]')) return ingForm();
     if (t.closest('[data-edit]')) return openEditor(Number(t.closest('[data-item]').dataset.item));
     if (t.closest('[data-close-editor]')) return closeEditor();
+    if (t.closest('[data-suggest]')) return suggestModal();
     if (t.closest('[data-add-line]')) { draft.push({ ingredient_id: null, qty: '' }); paintEditor(); $('#cost-editor .ce-line:last-child select')?.focus(); return; }
     const del = t.closest('[data-del-line]');
     if (del) { draft.splice(Number(del.closest('[data-idx]').dataset.idx), 1); if (!draft.length) draft.push({ ingredient_id: null, qty: '' }); dirty = true; return paintEditor(); }

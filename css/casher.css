@@ -532,3 +532,11 @@ fieldset.duties.hidden { display: none; }
 .bulk-out-prev li > span:first-child { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bulk-p { display: inline-flex; align-items: center; gap: 6px; direction: rtl; }
 .bulk-out .seg button { white-space: nowrap; padding-inline: 8px; }
+
+/* اقتراح مقادير (costing.js) */
+.sug-form { display: grid; gap: 12px; }
+.sug-lines { display: grid; gap: 8px; }
+.sug-line { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(110px, .7fr) minmax(0, 1.2fr); gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.sug-line .check { min-width: 0; flex-wrap: wrap; }
+.sug-line .input { min-height: 38px; }
+@media (max-width: 560px) { .sug-line { grid-template-columns: 1fr 1fr; } .sug-line .check { grid-column: 1 / -1; } }
