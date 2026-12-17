@@ -540,3 +540,14 @@ fieldset.duties.hidden { display: none; }
 .sug-line .check { min-width: 0; flex-wrap: wrap; }
 .sug-line .input { min-height: 38px; }
 @media (max-width: 560px) { .sug-line { grid-template-columns: 1fr 1fr; } .sug-line .check { grid-column: 1 / -1; } }
+
+/* الصلاحيات */
+.perm-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.perm-group { display: grid; gap: 8px; align-content: start; }
+.perm-group h3 { margin: 0 0 4px; font-size: 16px; }
+.perm-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: var(--r-sm); background: var(--bg-2); cursor: pointer; }
+.perm-row input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--gold); flex-shrink: 0; }
+.perm-row span { display: grid; gap: 2px; font-size: 14px; }
+.perm-row small { font-size: 12.5px; }
+.perm-note { margin-top: 14px; display: grid; gap: 6px; font-size: 14px; }
+.perm-note p { margin: 0; }

@@ -1,9 +1,9 @@
 // المخزون والكميات: الكاشير بيضيف ويورّد ويحدد حد التنبيه · التالف وتصحيح الجرد لصاحب المحل
 import {
   sb, html, setHTML, $, toast, errMsg, withBusy, openModal, formData, fmtDateTime,
-} from '../common.js?v=170';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=170';
-import { fmtQty, levelBadge, levelOf, moveIngredientForm } from './ingredients.js?v=170';
+} from '../common.js?v=171';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=171';
+import { fmtQty, levelBadge, levelOf, moveIngredientForm } from './ingredients.js?v=171';
 
 const REASON = { restock: 'توريد', sale: 'بيع', waste: 'تالف', adjust: 'تصحيح جرد', cancel: 'إرجاع (إلغاء طلب)' };
 
@@ -57,14 +57,14 @@ export function mount(el, ctx) {
           <td><div class="row">
             <button class="btn btn-sm btn-ok" data-act="restock" type="button">+ إضافة كمية</button>
             <button class="btn btn-sm" data-limit type="button">حد التنبيه</button>
-            ${ctx.isManager ? html`<button class="btn btn-sm btn-danger" data-act="waste" type="button">− تالف</button>
+            ${ctx.can('inventory') ? html`<button class="btn btn-sm btn-danger" data-act="waste" type="button">− تالف</button>
             <button class="btn btn-sm" data-act="adjust" type="button">جرد فعلي</button>
             <button class="btn btn-sm btn-ghost" data-untrack type="button">إيقاف التتبّع</button>` : ''}
           </div></td></tr>`)}</tbody></table></div>`
         : emptyTpl('لسا ما في أصناف بالمخزون', 'اضغط «إضافة صنف للمخزون» واكتب الكمية الموجودة.')}
 
       ${ings.length ? html`<div class="section"><h3>🧂 المواد الخام</h3>
-        <p class="muted" style="margin-bottom:8px">بتنخصم لحالها مع كل بيعة حسب مقادير الصنف. لما توصل بضاعة اضغط «+ توريد».${ctx.isManager ? ' الأسعار والمقادير من «التكلفة والمقادير».' : ''}</p>
+        <p class="muted" style="margin-bottom:8px">بتنخصم لحالها مع كل بيعة حسب مقادير الصنف. لما توصل بضاعة اضغط «+ توريد».${ctx.can('inventory') ? ' الأسعار والمقادير من «التكلفة والمقادير».' : ''}</p>
         <div class="table-wrap"><table class="data">
         <thead><tr><th>المادة</th><th>بالمخزون</th><th>نبّهني عند</th><th>الحالة</th><th></th></tr></thead>
         <tbody>${[...ings].sort((a, b) => ({ out: 0, low: 1, ok: 2 }[levelOf(a)] - { out: 0, low: 1, ok: 2 }[levelOf(b)])).map((x) => html`<tr data-ing="${x.id}">

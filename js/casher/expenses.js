@@ -1,10 +1,10 @@
 // المصاريف: تسجيل ومتابعة. صاحب المحل بيعدّل ويلغي فورًا، والكاشير بيبعت التعديل لموافقته (dd_0035)
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js?v=170';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=170';
-import { presetRange, rangeBarTpl } from './reports.js?v=170';
-import { askReason } from './reason.js?v=170';
-import { PERIODS, NOW_LABEL } from '../pay.js?v=170';
-import { isOffline, isNetworkError, markDown, enqueueExpense, pendingExpenses, withTimeout } from '../offline.js?v=170';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js?v=171';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=171';
+import { presetRange, rangeBarTpl } from './reports.js?v=171';
+import { askReason } from './reason.js?v=171';
+import { PERIODS, NOW_LABEL } from '../pay.js?v=171';
+import { isOffline, isNetworkError, markDown, enqueueExpense, pendingExpenses, withTimeout } from '../offline.js?v=171';
 
 export const EXPENSE_CATS = {
   supplies: '🥛 مواد خام ومشتريات', salaries: '👥 رواتب وأجور', rent: '🏠 إيجار',
@@ -66,8 +66,8 @@ export function mount(el, ctx) {
           <td>${r.local ? html`<span class="badge ${r.error ? 'badge-danger' : 'badge-warn'}" title="${r.error || ''}">${r.error ? 'لم يُرفع' : 'محفوظ على الجهاز'}</span>`
             : r.voided_at ? html`<span class="badge badge-danger" title="${r.void_reason}">ملغى</span>`
             : pending.has(r.id) ? html`<span class="badge badge-warn">ناطر موافقة</span>`
-              : html`<div class="row" style="flex-wrap:nowrap;gap:4px"><button class="btn btn-sm" data-edit type="button">✎ ${ctx.isManager ? 'تعديل' : 'طلب تعديل'}</button>
-                <button class="btn btn-sm btn-danger" data-del type="button">${ctx.isManager ? 'إلغاء' : 'طلب إلغاء'}</button></div>`}</td>
+              : html`<div class="row" style="flex-wrap:nowrap;gap:4px"><button class="btn btn-sm" data-edit type="button">✎ ${ctx.can('expenses') ? 'تعديل' : 'طلب تعديل'}</button>
+                <button class="btn btn-sm btn-danger" data-del type="button">${ctx.can('expenses') ? 'إلغاء' : 'طلب إلغاء'}</button></div>`}</td>
         </tr>`)}</tbody></table></div>` : emptyTpl('لا توجد مصاريف في هذه الفترة', 'سجّل كل مصروف (مشتريات، فواتير، رواتب…) لتظهر الأرباح الحقيقية في التقارير.')}`);
   }
 
@@ -77,7 +77,7 @@ export function mount(el, ctx) {
   }
 
   function editForm(r) {
-    const m = openModal(ctx.isManager ? `✎ تعديل مصروف ${money(r.amount)}` : `✎ طلب تعديل مصروف ${money(r.amount)}`, html`
+    const m = openModal(ctx.can('expenses') ? `✎ تعديل مصروف ${money(r.amount)}` : `✎ طلب تعديل مصروف ${money(r.amount)}`, html`
       <form novalidate>
         <div class="field"><label for="ee-cat">النوع</label>
           <select class="input" id="ee-cat" name="category">${Object.entries(EXPENSE_CATS).map(([k, v]) => html`<option value="${k}" ${k === r.category ? html`selected` : ''}>${v}</option>`)}</select></div>
@@ -86,9 +86,9 @@ export function mount(el, ctx) {
         <div class="field"><label for="ee-desc">الوصف</label><input class="input" id="ee-desc" name="description" maxlength="200" value="${r.description ?? ''}"></div>
         <label class="check" style="margin-bottom:10px"><input type="checkbox" name="from_drawer" ${r.from_drawer ? html`checked` : ''} ${!r.from_drawer && !ctx.shift ? html`disabled` : ''}> دُفع من صندوق الوردية</label>
         <div class="field"><label for="ee-why">سبب التعديل</label><input class="input" id="ee-why" name="reason" maxlength="200" placeholder="مثال: المبلغ انكتب غلط"></div>
-        ${!ctx.isManager ? html`<p class="muted" style="font-size:13px;margin-bottom:8px">التعديل ما بينطبق لحتى يوافق صاحب المحل.</p>` : ''}
+        ${!ctx.can('expenses') ? html`<p class="muted" style="font-size:13px;margin-bottom:8px">التعديل ما بينطبق لحتى يوافق صاحب المحل.</p>` : ''}
         <p class="form-error" role="alert"></p>
-        <button class="btn btn-gold" type="submit">${ctx.isManager ? 'حفظ التعديل' : 'ابعت للموافقة'}</button>
+        <button class="btn btn-gold" type="submit">${ctx.can('expenses') ? 'حفظ التعديل' : 'ابعت للموافقة'}</button>
       </form>`);
     const f = $('form', m.body);
     const err = $('.form-error', f);
@@ -223,7 +223,7 @@ export function mount(el, ctx) {
     const del = e.target.closest('[data-del]');
     if (del) {
       const r = rows.find((x) => x.id === Number(del.closest('[data-id]').dataset.id));
-      const reason = await askReason(`${ctx.isManager ? 'إلغاء' : 'طلب إلغاء'} مصروف ${money(r.amount)}`, 'سبب الإلغاء', ctx.isManager ? 'تأكيد الإلغاء' : 'ابعت للموافقة');
+      const reason = await askReason(`${ctx.can('expenses') ? 'إلغاء' : 'طلب إلغاء'} مصروف ${money(r.amount)}`, 'سبب الإلغاء', ctx.can('expenses') ? 'تأكيد الإلغاء' : 'ابعت للموافقة');
       if (!reason) return;
       const { data, error } = await sb.rpc('request_expense_edit', { p_expense_id: r.id, p_changes: { void: true }, p_reason: reason });
       if (error) return toastError(error);

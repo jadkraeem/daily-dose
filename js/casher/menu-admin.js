@@ -1,9 +1,9 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=170';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=170';
-import { search as fuzzy } from '../search.js?v=170';
-import { sypPrice, parseMoney } from './fx.js?v=170';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=170';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=171';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=171';
+import { search as fuzzy } from '../search.js?v=171';
+import { sypPrice, parseMoney } from './fx.js?v=171';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=171';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -19,7 +19,7 @@ export function mount(el, ctx) {
     <div class="page-head"><h2>إضافة / تعديل عنصر في المنيو</h2>
       <span class="row"><button class="btn" data-order type="button">ترتيب المنيو</button>
       <button class="btn" data-cats type="button">🗂️ الأقسام</button>
-      ${ctx.isManager ? html`<button class="btn" data-bulkout type="button" title="ضبط سعر السفري والكاونتر لكل المنيو أو لقسم دفعة واحدة">سعر السفري دفعة واحدة</button>` : ''}</span></div>
+      ${ctx.can('prices') ? html`<button class="btn" data-bulkout type="button" title="ضبط سعر السفري والكاونتر لكل المنيو أو لقسم دفعة واحدة">سعر السفري دفعة واحدة</button>` : ''}</span></div>
     <div class="edit-bar hidden" data-editbar role="status"><span>✏️ عم تعدّل: <strong data-editname></strong></span>
       <button type="button" class="btn btn-sm" data-cancel>إلغاء التعديل</button></div>
     <form class="panel" data-form novalidate>
@@ -109,7 +109,7 @@ export function mount(el, ctx) {
     ]);
     if (c.error || i.error) { setHTML(list, errorTpl(c.error || i.error)); return; }
     cats = c.data;
-    if (ctx.isManager) {
+    if (ctx.can('prices')) {
       const [f, u] = await Promise.all([sb.from('fx_settings').select('usd_rate').maybeSingle(), sb.from('item_usd').select('item_id, usd, usd_out')]);
       rate = f.error || u.error ? 0 : Number(f.data?.usd_rate || 0);
       usd = new Map((u.data || []).filter((x) => x.usd != null).map((x) => [x.item_id, Number(x.usd)]));

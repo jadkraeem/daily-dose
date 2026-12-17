@@ -1,16 +1,16 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=170';
+import { DB_SCHEMA } from '../config.js?v=171';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, fmtDateTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=170';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=170';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=170';
-import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=170';
-import { askReason } from './reason.js?v=170';
-import { openPayment } from './payment.js?v=170';
-import { searchSorted } from '../search.js?v=170';
-import { recall, lineName } from '../offline.js?v=170';
+} from '../common.js?v=171';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=171';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=171';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=171';
+import { askReason } from './reason.js?v=171';
+import { openPayment } from './payment.js?v=171';
+import { searchSorted } from '../search.js?v=171';
+import { recall, lineName } from '../offline.js?v=171';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -61,7 +61,7 @@ export function mount(el, ctx) {
   const direct = (o) => !o.paid_at && !o.printed_at && ['new', 'preparing'].includes(o.status) && minutesSince(o.created_at) < 15;
   function removeTpl(o) {
     if (o.status === 'cancelled') return '';
-    if (!ctx.isManager && requests.some((r) => r.order_id === o.id)) return html`<span class="badge badge-warn">🕒 الحذف ناطر موافقة صاحب المحل</span>`;
+    if (!ctx.can('orders') && requests.some((r) => r.order_id === o.id)) return html`<span class="badge badge-warn">🕒 الحذف ناطر موافقة صاحب المحل</span>`;
     return html`<button class="btn btn-sm btn-danger" data-remove type="button">🗑 حذف</button>`;
   }
 
@@ -80,7 +80,7 @@ export function mount(el, ctx) {
       <div class="order-body">
         <div class="row" style="justify-content:space-between;margin-bottom:4px">
           <span class="muted num" style="font-size:12px">#${o.id} · ${fmtTime(o.created_at)}</span>${payBadge(o)}</div>
-        ${!ctx.isManager && requests.some((r) => r.order_id === o.id) ? html`<div style="margin-bottom:4px"><span class="badge badge-warn">🕒 الحذف ناطر موافقة صاحب المحل</span></div>` : ''}
+        ${!ctx.can('orders') && requests.some((r) => r.order_id === o.id) ? html`<div style="margin-bottom:4px"><span class="badge badge-warn">🕒 الحذف ناطر موافقة صاحب المحل</span></div>` : ''}
         ${o.customer_phone ? html`<div style="font-size:13px;margin-bottom:4px">📞 <a href="tel:${o.customer_phone}" dir="ltr" class="num">${o.customer_phone}</a></div>` : ''}
         ${groupLines(o.order_items).map((l) => html`<div class="order-line"><span class="q num">${l.qty}×</span>${l.item_name}
           ${l.note ? html`<span class="note">✎ ${l.note}</span>` : ''}</div>`)}
@@ -97,7 +97,7 @@ export function mount(el, ctx) {
 
   /** خيارات الطلب الأقل استعمالاً بنافذة وحدة */
   function moreMenu(o) {
-    const pending = !ctx.isManager && requests.some((r) => r.order_id === o.id);
+    const pending = !ctx.can('orders') && requests.some((r) => r.order_id === o.id);
     const m = openModal(`طلب #${o.id} · ${orderPlace(o)}`, html`<div class="more-menu">
       ${!o.paid_at ? html`<button class="btn" data-act="edit" type="button">✏️ تعديل الطلب (كمية، سعر، شيل، إضافة)</button>` : ''}
       ${o.order_type === 'table' && !o.paid_at ? html`<button class="btn" data-act="move" type="button">🔀 نقل لطاولة تانية</button>` : ''}
@@ -215,7 +215,7 @@ export function mount(el, ctx) {
   /** حذف الطلب: مباشر للكاشير خلال ربع ساعة، وغير هيك بموافقة صاحب المحل */
   async function removeOrder(o, rm) {
     const id = o.id;
-    if (!ctx.isManager && !direct(o)) {   // مرّ ربع ساعة، أو جاهز أو مطبوع أو مدفوع: بدو موافقة
+    if (!ctx.can('orders') && !direct(o)) {   // مرّ ربع ساعة، أو جاهز أو مطبوع أو مدفوع: بدو موافقة
       const why = await askReason(`حذف الطلب #${id} بدو موافقة صاحب المحل`, 'سبب الحذف', 'إرسال لصاحب المحل');
       if (!why) return;
       await withBusy(rm, async () => {
@@ -228,7 +228,7 @@ export function mount(el, ctx) {
       return;
     }
     let reason = null;
-    if (ctx.isManager) {
+    if (ctx.can('orders')) {
       reason = await askReason(`حذف الطلب #${id}${o.paid_at ? ' (مدفوع: بينشال من المبيعات)' : ''}`, 'سبب الحذف', 'حذف الطلب');
       if (!reason) return;
     } else if (!(await confirmDialog(`حذف الطلب #${id}؟`, { okLabel: 'حذف', danger: true }))) return;
@@ -445,8 +445,8 @@ export function mount(el, ctx) {
       <div class="field" style="margin-top:4px"><label for="re-why">سبب التعديل</label>
         <input class="input" id="re-why" maxlength="300" placeholder="مثال: الزبون رجّع صنف، غلط بالسعر"></div>
       <p class="form-error" role="alert"></p>
-      <button class="btn btn-gold" data-draft-send type="button">${ctx.isManager ? '✓ طبّق التعديل' : '📨 أرسل لصاحب المحل'}</button>
-      <p class="muted" style="font-size:12px;margin-top:8px">${o.paid_at ? 'الطلب مدفوع: إذا تغيّر الإجمالي، الفرق بينسجّل على الطلب وبيبين بالصندوق. ' : ''}${ctx.isManager ? '' : 'ما بينطبق شي لحتى يوافق صاحب المحل.'}</p>`);
+      <button class="btn btn-gold" data-draft-send type="button">${ctx.can('orders') ? '✓ طبّق التعديل' : '📨 أرسل لصاحب المحل'}</button>
+      <p class="muted" style="font-size:12px;margin-top:8px">${o.paid_at ? 'الطلب مدفوع: إذا تغيّر الإجمالي، الفرق بينسجّل على الطلب وبيبين بالصندوق. ' : ''}${ctx.can('orders') ? '' : 'ما بينطبق شي لحتى يوافق صاحب المحل.'}</p>`);
     const box = $('[data-draft]', m.body);
     const unit = (l) => (Number.isInteger(l.price) ? l.price : 0);
     const origPct = Number(o.pay_discount_pct) || 0;

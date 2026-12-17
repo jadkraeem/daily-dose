@@ -1,8 +1,8 @@
 // قوالب الطباعة: فاتورة الزبون وورقة المطبخ
-import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js?v=170';
-import { orderPlace } from '../orders-feed.js?v=170';
-import { printThermal } from './thermal.js?v=170';
-import { logPrint } from './printlog.js?v=170';
+import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js?v=171';
+import { orderPlace } from '../orders-feed.js?v=171';
+import { printThermal } from './thermal.js?v=171';
+import { logPrint } from './printlog.js?v=171';
 
 const METHOD = { cash: 'كاش', card: 'بطاقة' };
 

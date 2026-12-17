@@ -1,8 +1,8 @@
 // بطاقات الولاء: بحث، ختم، تسليم هدية، بطاقة جديدة، والإعدادات (صاحب المحل)
-import { sb, html, setHTML, $, errMsg, toast, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=170';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=170';
-import { scanCard } from './scan.js?v=170';
-import { wheelGet, openWheel, wheelSettings } from './wheel.js?v=170';
+import { sb, html, setHTML, $, errMsg, toast, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=171';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=171';
+import { scanCard } from './scan.js?v=171';
+import { wheelGet, openWheel, wheelSettings } from './wheel.js?v=171';
 
 export function mount(el, ctx) {
   let cards = [];
@@ -12,7 +12,7 @@ export function mount(el, ctx) {
   setHTML(el, html`
     <div class="page-head"><h2>بطاقات الولاء</h2>
       <div class="row"><button class="btn btn-gold" data-add type="button">+ بطاقة لزبون</button>
-        ${ctx.isManager ? html`<button class="btn" data-settings type="button">⚙️ إعدادات البطاقة</button>
+        ${ctx.can('loyalty') ? html`<button class="btn" data-settings type="button">⚙️ إعدادات البطاقة</button>
           <button class="btn" data-wheel-set type="button">عجلة الحظ</button>` : ''}</div></div>
     <form class="row" data-search novalidate style="margin-bottom:14px">
       <input class="input" name="q" placeholder="رقم الجوال، الاسم، أو رمز البطاقة" aria-label="بحث عن بطاقة" style="max-width:360px">
@@ -47,7 +47,7 @@ export function mount(el, ctx) {
             : ready ? html`<button class="btn btn-sm btn-ok" data-act="loyalty_redeem" type="button">🎁 تسليم الهدية</button>` : ''}
           <button class="btn btn-sm btn-ghost" data-act="loyalty_unstamp" type="button">↩ تراجع</button>
           <button class="btn btn-sm btn-ghost" data-link type="button">📲 رابط البطاقة</button>
-          ${ctx.isManager ? html`<button class="btn btn-sm btn-ghost" data-edit type="button">تعديل</button>
+          ${ctx.can('loyalty') ? html`<button class="btn btn-sm btn-ghost" data-edit type="button">تعديل</button>
             <button class="btn btn-sm btn-danger" data-delete type="button">🗑 حذف</button>` : ''}
         </div></article>`;
     })}</div>` : emptyTpl(query ? 'ما لقينا بطاقة' : 'لا توجد بطاقات بعد', 'الزبون بيسجّل من صفحة «بطاقتي» بالمنيو، أو اعملله بطاقة من هون.'));

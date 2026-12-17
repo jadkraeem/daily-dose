@@ -1,8 +1,8 @@
 // صفحة «الإخطارات»: كل التنبيهات التلقائية بمكان واحد (نداءات، طلبات جديدة، ورقة مطبخ، مخزون، طلبات حذف وتعديل)
 // برّا هالصفحة ما في غير صوت ورقم على التبويب.
-import { html, setHTML, money, fmtTime, withBusy } from '../common.js?v=170';
-import { emptyTpl } from './util.js?v=170';
-import { EXPENSE_CATS } from './expenses.js?v=170';
+import { html, setHTML, money, fmtTime, withBusy } from '../common.js?v=171';
+import { emptyTpl } from './util.js?v=171';
+import { EXPENSE_CATS } from './expenses.js?v=171';
 
 const GROUPS = [
   ['approve', '✅ بدها موافقة', ['cancel', 'edit', 'expense']],
@@ -17,14 +17,14 @@ export function mount(el, ctx) {
       case 'order': return html`<button class="btn btn-sm" data-act="go" data-go="orders" type="button">فتح الطلبات</button>
         <button class="btn btn-sm btn-gold" data-act="seen" type="button">✓ شفته</button>`;
       case 'ticket': return html`<button class="btn btn-sm btn-gold" data-act="ticket" type="button">🎫 اطبع للمطبخ</button>`;
-      case 'stock': return n.key.startsWith('i') && ctx.isManager
+      case 'stock': return n.key.startsWith('i') && ctx.can('inventory')
         ? html`<button class="btn btn-sm" data-act="go" data-go="costing" type="button">المواد الخام</button>`
         : html`<button class="btn btn-sm" data-act="go" data-go="inventory" type="button">المخزون</button>`;
-      case 'cancel': return ctx.isManager ? html`<button class="btn btn-sm btn-danger" data-act="cancel-yes" type="button">موافقة على الحذف</button>
+      case 'cancel': return ctx.can('orders') ? html`<button class="btn btn-sm btn-danger" data-act="cancel-yes" type="button">موافقة على الحذف</button>
         <button class="btn btn-sm" data-act="cancel-no" type="button">رفض</button>` : '';
-      case 'edit': return ctx.isManager ? html`<button class="btn btn-sm btn-gold" data-act="edit-yes" type="button">موافقة على التعديل</button>
+      case 'edit': return ctx.can('orders') ? html`<button class="btn btn-sm btn-gold" data-act="edit-yes" type="button">موافقة على التعديل</button>
         <button class="btn btn-sm" data-act="edit-no" type="button">رفض</button>` : '';
-      case 'expense': return ctx.isManager ? html`<button class="btn btn-sm btn-gold" data-act="expense-yes" type="button">موافقة</button>
+      case 'expense': return ctx.can('expenses') ? html`<button class="btn btn-sm btn-gold" data-act="expense-yes" type="button">موافقة</button>
         <button class="btn btn-sm" data-act="expense-no" type="button">رفض</button>` : '';
       default: return '';
     }

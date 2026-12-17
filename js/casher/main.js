@@ -1,44 +1,45 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=170';
+import { DB_SCHEMA } from '../config.js?v=171';
 import { money,
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=170';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=170';
-import { mountAssistant } from '../assistant.js?v=170';
-import { printThermal } from './thermal.js?v=170';
-import { kitchenTpl, printKitchen } from './receipt.js?v=170';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange, isOrderEntry } from '../offline.js?v=170';
-import { mountNetBar } from './netbar.js?v=170';
-import * as dashboardTab from './dashboard.js?v=170';
-import * as posTab from './pos.js?v=170';
-import * as ordersTab from './orders.js?v=170';
-import * as shiftsTab from './shifts.js?v=170';
-import * as expensesTab from './expenses.js?v=170';
-import * as menuTab from './menu-admin.js?v=170';
-import * as inventoryTab from './inventory.js?v=170';
-import * as tablesTab from './tables.js?v=170';
-import * as offersTab from './offers.js?v=170';
-import * as eventsTab from './events.js?v=170';
-import * as reportsTab from './reports.js?v=170';
-import * as stocktakeTab from './stocktake.js?v=170';
-import * as costingTab from './costing.js?v=170';
-import { fmtQty, levelOf } from './ingredients.js?v=170';
-import * as itemsReportTab from './items-report.js?v=170';
-import * as backupTab from './backup.js?v=170';
-import * as staffTab from './staff.js?v=170';
-import * as wifiTab from './wifi.js?v=170';
-import * as settingsTab from './settings.js?v=170';
-import * as printerTab from './printer.js?v=170';
-import * as fxTab from './fx.js?v=170';
-import * as employeesTab from './employees.js?v=170';
-import * as auditTab from './audit.js?v=170';
-import * as printLogTab from './print-history.js?v=170';
-import { startPrintLog } from './printlog.js?v=170';
-import * as loyaltyTab from './loyalty.js?v=170';
-import * as alertsTab from './alerts.js?v=170';
+} from '../common.js?v=171';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=171';
+import { mountAssistant } from '../assistant.js?v=171';
+import { printThermal } from './thermal.js?v=171';
+import { kitchenTpl, printKitchen } from './receipt.js?v=171';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange, isOrderEntry } from '../offline.js?v=171';
+import { mountNetBar } from './netbar.js?v=171';
+import * as dashboardTab from './dashboard.js?v=171';
+import * as posTab from './pos.js?v=171';
+import * as ordersTab from './orders.js?v=171';
+import * as shiftsTab from './shifts.js?v=171';
+import * as expensesTab from './expenses.js?v=171';
+import * as menuTab from './menu-admin.js?v=171';
+import * as inventoryTab from './inventory.js?v=171';
+import * as tablesTab from './tables.js?v=171';
+import * as offersTab from './offers.js?v=171';
+import * as eventsTab from './events.js?v=171';
+import * as reportsTab from './reports.js?v=171';
+import * as stocktakeTab from './stocktake.js?v=171';
+import * as costingTab from './costing.js?v=171';
+import { fmtQty, levelOf } from './ingredients.js?v=171';
+import * as itemsReportTab from './items-report.js?v=171';
+import * as backupTab from './backup.js?v=171';
+import * as staffTab from './staff.js?v=171';
+import * as wifiTab from './wifi.js?v=171';
+import * as settingsTab from './settings.js?v=171';
+import * as printerTab from './printer.js?v=171';
+import * as fxTab from './fx.js?v=171';
+import * as employeesTab from './employees.js?v=171';
+import * as auditTab from './audit.js?v=171';
+import * as printLogTab from './print-history.js?v=171';
+import { startPrintLog } from './printlog.js?v=171';
+import * as loyaltyTab from './loyalty.js?v=171';
+import * as alertsTab from './alerts.js?v=171';
+import * as permsTab from './permissions.js?v=171';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
@@ -65,13 +66,14 @@ const GROUPS = [
   ] },
   { title: 'صاحب المحل', tabs: [
     { key: 'dashboard', icon: '🏠', label: 'نظرة عامة', mod: dashboardTab, roles: MC },
-    { key: 'fx', icon: '💱', label: 'سعر الصرف', mod: fxTab, roles: M },
-    { key: 'reports', icon: '📊', label: 'التقارير والمبيعات', mod: reportsTab, roles: M },
-    { key: 'items-report', icon: '🏆', label: 'تقرير الأصناف', mod: itemsReportTab, roles: M },
-    { key: 'costing', icon: '🧮', label: 'التكلفة والمقادير', mod: costingTab, roles: M },
-    { key: 'stocktake', icon: '📋', label: 'الجرد (يومي/أسبوعي/شهري)', mod: stocktakeTab, roles: M },
-    { key: 'employees', icon: '👥', label: 'الموظفين والرواتب', mod: employeesTab, roles: M },
-    { key: 'audit', icon: '🕵️', label: 'سجل التتبع', mod: auditTab, roles: M },
+    { key: 'fx', icon: '💱', label: 'سعر الصرف', mod: fxTab, roles: M, perm: 'prices' },
+    { key: 'reports', icon: '📊', label: 'التقارير والمبيعات', mod: reportsTab, roles: M, perm: 'reports' },
+    { key: 'items-report', icon: '🏆', label: 'تقرير الأصناف', mod: itemsReportTab, roles: M, perm: 'reports' },
+    { key: 'costing', icon: '🧮', label: 'التكلفة والمقادير', mod: costingTab, roles: M, perm: 'inventory' },
+    { key: 'stocktake', icon: '📋', label: 'الجرد (يومي/أسبوعي/شهري)', mod: stocktakeTab, roles: M, perm: 'inventory' },
+    { key: 'employees', icon: '👥', label: 'الموظفين والرواتب', mod: employeesTab, roles: M, perm: 'employees' },
+    { key: 'audit', icon: '🕵️', label: 'سجل التتبع', mod: auditTab, roles: M, perm: 'audit' },
+    { key: 'permissions', icon: '🛡️', label: 'الصلاحيات', mod: permsTab, roles: M },
     { key: 'settings', icon: '⚙️', label: 'الإعدادات', mod: settingsTab, roles: M },
   ] },
 ];
@@ -87,6 +89,8 @@ staffGate({
     const ctx = {
       profile,
       isManager: profile.role === 'manager',
+      perms: [],   // صلاحيات فتحها صاحب المحل للكاشير (dd_0046)
+      can: (k) => ctx.isManager || ctx.perms.includes(k),
       settings: null,
       orders: [],
       ordersListeners: new Set(),
@@ -104,8 +108,12 @@ staffGate({
       go: (key) => show(key),
     };
     try { await ctx.loadSettings(); } catch (e) { toastError(e); ctx.settings = { late_minutes: 15, currency: 'ل.س' }; }
+    if (profile.role === 'cashier') {
+      const { data: pm, error: pe } = await sb.rpc('my_perms');
+      if (!pe && Array.isArray(pm)) { ctx.perms = pm; remember('perms', pm); } else ctx.perms = recall('perms') || [];
+    }
 
-    const groups = GROUPS.map((g) => ({ ...g, title: g.title === 'صاحب المحل' && profile.role !== 'manager' ? 'ملخّص' : g.title, tabs: g.tabs.filter((t) => t.roles.includes(profile.role)) }))
+    const groups = GROUPS.map((g) => ({ ...g, title: g.title === 'صاحب المحل' && profile.role !== 'manager' ? 'ملخّص' : g.title, tabs: g.tabs.filter((t) => t.roles.includes(profile.role) || (profile.role === 'cashier' && t.perm && ctx.can(t.perm))) }))
       .filter((g) => g.tabs.length);
     const tabs = groups.flatMap((g) => g.tabs);
 
