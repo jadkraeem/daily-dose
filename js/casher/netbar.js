@@ -1,9 +1,10 @@
 // شريط حالة الاتصال فوق لوحة الكاشير، وقائمة الطلبات الناطرة الرفع
-import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../common.js?v=166';
-import { orderPlace } from '../orders-feed.js?v=166';
-import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry } from '../offline.js?v=166';
-import { openPayment } from './payment.js?v=166';
-import { printTicket } from './receipt.js?v=166';
+import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../common.js?v=167';
+import { orderPlace } from '../orders-feed.js?v=167';
+import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry, isOrderEntry } from '../offline.js?v=167';
+import { EXPENSE_CATS } from './expenses.js?v=167';
+import { openPayment } from './payment.js?v=167';
+import { printTicket } from './receipt.js?v=167';
 
 const place = (e) => orderPlace({ order_type: e.type, table_number: e.table });
 
@@ -12,11 +13,13 @@ export function mountNetBar(bar, ctx) {
     const s = syncState();
     const n = s.queue.length;
     const pays = s.queue.filter((e) => e.kind === 'pay').length;
+    const exps = s.queue.filter((e) => e.kind === 'expense').length;
+    const ords = n - pays - exps;
     const failed = s.queue.filter((e) => e.error).length;
     bar.classList.toggle('hidden', !s.offline && !n);
     bar.classList.toggle('off', s.offline || failed > 0);
-    const what = [n - pays ? `${n - pays} طلب` : '', pays ? `${pays} تحصيل` : ''].filter(Boolean).join(' و');
-    const text = s.offline ? `🔴 بدون نت — الطلبات والتحصيل بينحفظوا على هالجهاز وبيرتفعوا لحالهن${n ? ` · ناطر: ${what}` : ''}`
+    const what = [ords ? `${ords} طلب` : '', pays ? `${pays} تحصيل` : '', exps ? `${exps} مصروف` : ''].filter(Boolean).join(' و');
+    const text = s.offline ? `🔴 بدون إنترنت — الطلبات والتحصيل والمصاريف تُحفظ على هذا الجهاز وتُرفع وحدها${n ? ` · بانتظار الرفع: ${what}` : ''}`
       : s.needsUpdate ? `🟡 ${n} طلب ناطر: القاعدة بدها ملف التحديث`
         : s.syncing ? `🟡 عم نرفع… (${what})`
           : failed ? `🔴 ${failed} عملية ما ارتفعت، شوف السبب`
@@ -39,8 +42,9 @@ export function mountNetBar(bar, ctx) {
 
   function list() {
     const q = syncState().queue;
-    const orders = q.filter((e) => e.kind !== 'pay');
+    const orders = q.filter(isOrderEntry);
     const pays = q.filter((e) => e.kind === 'pay');
+    const exps = q.filter((e) => e.kind === 'expense');
     const paid = (e) => pays.some((p) => p.order_ref === e.ref);
     const METHOD = { cash: 'كاش', card: 'بطاقة' };
     const m = openModal('ناطر الرفع', html`
@@ -58,6 +62,11 @@ export function mountNetBar(bar, ctx) {
       ${pays.map((p) => html`<div class="pending-order">
         <div class="row" style="justify-content:space-between"><b>طلب ${p.order_id ? `#${p.order_id}` : p.no}</b><span class="num">${fmtTime(p.at)} · ${money(p.total)} · ${METHOD[p.method]}</span></div>
         ${p.error ? html`<p class="form-error">${p.error}</p><button class="btn btn-sm btn-red" data-drop="${p.ref}" type="button">شيل من القائمة</button>` : ''}</div>`)}
+      ${exps.length ? html`<h4 style="margin:12px 0 4px">💸 مصاريف</h4>` : ''}
+      ${exps.map((x) => html`<div class="pending-order">
+        <div class="row" style="justify-content:space-between"><b>${EXPENSE_CATS[x.category] || x.category}</b><span class="num">${fmtTime(x.at)} · ${money(x.amount)}${x.from_drawer ? ' · من الصندوق' : ''}</span></div>
+        ${x.description ? html`<div style="font-size:13px">${x.description}</div>` : ''}
+        ${x.error ? html`<p class="form-error">${x.error}</p><button class="btn btn-sm btn-red" data-drop="${x.ref}" type="button">احذف من القائمة</button>` : ''}</div>`)}
       ${q.some((e) => e.error) ? html`<button class="btn btn-gold" data-retry-sync type="button" style="margin-top:10px">أعد المحاولة</button>` : ''}`);
     m.body.addEventListener('click', async (ev) => {
       const p = ev.target.closest('[data-print]');

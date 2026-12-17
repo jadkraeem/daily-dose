@@ -1,10 +1,10 @@
 // =========================================================
-// البيع وقت انقطاع النت (المرحلة الأولى: تسجيل الطلب وطباعته)
+// البيع وقت انقطاع النت: الطلبات والتحصيل والمصاريف
 //   - نسخة محفوظة على الجهاز من المنيو والإعدادات
 //   - طابور طلبات بيترفع لحاله لما يرجع النت
 //   - كل طلب إله رقم فريد (ref) فالسيرفر ما بيسجّله مرتين
 // =========================================================
-import { sb } from './common.js?v=166';
+import { sb } from './common.js?v=167';
 
 const QUEUE = 'ddpro-offline-queue';
 const SEQ = 'ddpro-offline-seq';
@@ -61,6 +61,16 @@ export function enqueuePay(entry) {
   return saved;
 }
 export const pendingPays = () => queue().filter((e) => e.kind === 'pay');
+
+/** مصروف بدون إنترنت: يُحفظ على الجهاز بمفتاحه الفريد، ويُرفع بوقته الحقيقي (dd_0043) */
+export function enqueueExpense(entry) {
+  const saved = { ...entry, kind: 'expense', error: null };
+  write([...queue(), saved]);
+  return saved;
+}
+export const pendingExpenses = () => queue().filter((e) => e.kind === 'expense');
+/** الطلبات فقط (من دون التحصيل والمصاريف) */
+export const isOrderEntry = (e) => !e.kind || e.kind === 'order';
 export const isPaidLocally = (orderKey) => queue().some((e) => e.kind === 'pay' && (e.order_id === orderKey || e.order_ref === orderKey));
 
 /** شيل عملية فشلت من الطابور (بعد ما الكاشير يقرر) */
@@ -68,6 +78,10 @@ export function dropEntry(ref) { write(queue().filter((e) => e.ref !== ref)); }
 
 const sendPay = (e) => withTimeout(sb.rpc('pos_pay_offline', {
   p_ref: e.ref, p_order_id: e.order_id, p_order_ref: e.order_ref, p_method: e.method, p_received: e.received, p_paid_at: e.at,
+}));
+
+const sendExpense = (e) => withTimeout(sb.rpc('add_expense_offline', {
+  p_key: e.ref, p_category: e.category, p_amount: e.amount, p_description: e.description, p_from_drawer: e.from_drawer, p_spent_at: e.at,
 }));
 
 export const sendOrder = (e, offlineAt = null) => withTimeout(sb.rpc('pos_send_order', {
@@ -89,7 +103,8 @@ export async function syncNow({ retryFailed = false } = {}) {
   const done = [];
   try {
     for (const entry of waiting) {
-      const { data, error } = entry.kind === 'pay' ? await sendPay(entry) : await sendOrder(entry, entry.at);
+      const { data, error } = entry.kind === 'pay' ? await sendPay(entry)
+        : entry.kind === 'expense' ? await sendExpense(entry) : await sendOrder(entry, entry.at);
       if (error && isNetworkError(error)) { down = true; break; }
       down = false;
       if (error?.code === 'PGRST202') { needsUpdate = true; break; }

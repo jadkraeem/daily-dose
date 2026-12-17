@@ -1,9 +1,10 @@
 // المصاريف: تسجيل ومتابعة. صاحب المحل بيعدّل ويلغي فورًا، والكاشير بيبعت التعديل لموافقته (dd_0035)
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js?v=166';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=166';
-import { presetRange, rangeBarTpl } from './reports.js?v=166';
-import { askReason } from './reason.js?v=166';
-import { PERIODS, NOW_LABEL } from '../pay.js?v=166';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js?v=167';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=167';
+import { presetRange, rangeBarTpl } from './reports.js?v=167';
+import { askReason } from './reason.js?v=167';
+import { PERIODS, NOW_LABEL } from '../pay.js?v=167';
+import { isOffline, isNetworkError, markDown, enqueueExpense, pendingExpenses, withTimeout } from '../offline.js?v=167';
 
 export const EXPENSE_CATS = {
   supplies: '🥛 مواد خام ومشتريات', salaries: '👥 رواتب وأجور', rent: '🏠 إيجار',
@@ -15,20 +16,25 @@ export function mount(el, ctx) {
   let [from, to] = presetRange(preset);
   let rows = [];
   let pending = new Set();   // مصاريف إلها تعديل ناطر موافقة
+  let offline = false;       // تعذّر تحميل المصاريف من السيرفر لانقطاع الإنترنت
 
   async function load() {
     setHTML(el, html`${rangeBarTpl(preset, from, to)}<div id="ex-body">${loadingTpl()}</div>`);
     const [ex, pr, rq] = await Promise.all([
-      sb.from('expenses').select('*').gte('spent_at', dayStart(from).toISOString()).lt('spent_at', dayStart(to).toISOString())
-        .order('spent_at', { ascending: false }).limit(1000),
-      sb.from('profiles').select('id, full_name'),
-      sb.from('expense_requests').select('expense_id').eq('status', 'pending'),
+      withTimeout(sb.from('expenses').select('*').gte('spent_at', dayStart(from).toISOString()).lt('spent_at', dayStart(to).toISOString())
+        .order('spent_at', { ascending: false }).limit(1000)),
+      withTimeout(sb.from('profiles').select('id, full_name')),
+      withTimeout(sb.from('expense_requests').select('expense_id').eq('status', 'pending')),
     ]);
     const body = $('#ex-body', el);
     if (!body) return;
-    if (ex.error) { setHTML(body, errorTpl(ex.error)); return; }
+    offline = !!ex.error && isNetworkError(ex.error);
+    if (ex.error && !offline) { setHTML(body, errorTpl(ex.error)); return; }
     const names = new Map((pr.data || []).map((p) => [p.id, p.full_name]));
-    rows = ex.data.map((r) => ({ ...r, by: names.get(r.created_by) }));
+    // المصاريف المحفوظة على هذا الجهاز ولم تُرفع بعد تظهر أولاً
+    const local = pendingExpenses().map((x) => ({ id: x.ref, local: true, category: x.category, amount: x.amount, description: x.description,
+      from_drawer: x.from_drawer, spent_at: x.at, by: 'هذا الجهاز', error: x.error }));
+    rows = [...local, ...(ex.data || []).map((r) => ({ ...r, by: names.get(r.created_by) }))];
     pending = new Set((rq.data || []).map((r) => r.expense_id));
     render(body);
   }
@@ -45,6 +51,7 @@ export function mount(el, ctx) {
           ${rows.length ? html`<button class="btn btn-sm" data-csv type="button">⬇ CSV</button>` : ''}
         </div>
       </div>
+      ${offline ? html`<p class="badge badge-warn" style="margin-bottom:10px">بدون إنترنت: تظهر هنا المصاريف المحفوظة على هذا الجهاز فقط، ويمكنك تسجيل مصروف جديد.</p>` : ''}
       <div class="kpis">
         <div class="kpi danger"><small>إجمالي المصاريف</small><b>${money(total)}</b></div>
         ${byCat.slice(0, 4).map(([k, v]) => html`<div class="kpi"><small>${EXPENSE_CATS[k]}</small><b>${money(v)}</b></div>`)}
@@ -56,7 +63,8 @@ export function mount(el, ctx) {
           <td class="wrap">${r.description ?? ''}</td><td class="num"><b>${money(r.amount)}</b></td>
           <td>${r.from_drawer ? html`<span class="badge badge-warn">نعم</span>` : html`<span class="muted">لا</span>`}</td>
           <td>${r.by ?? '—'}</td>
-          <td>${r.voided_at ? html`<span class="badge badge-danger" title="${r.void_reason}">ملغى</span>`
+          <td>${r.local ? html`<span class="badge ${r.error ? 'badge-danger' : 'badge-warn'}" title="${r.error || ''}">${r.error ? 'لم يُرفع' : 'محفوظ على الجهاز'}</span>`
+            : r.voided_at ? html`<span class="badge badge-danger" title="${r.void_reason}">ملغى</span>`
             : pending.has(r.id) ? html`<span class="badge badge-warn">ناطر موافقة</span>`
               : html`<div class="row" style="flex-wrap:nowrap;gap:4px"><button class="btn btn-sm" data-edit type="button">✎ ${ctx.isManager ? 'تعديل' : 'طلب تعديل'}</button>
                 <button class="btn btn-sm btn-danger" data-del type="button">${ctx.isManager ? 'إلغاء' : 'طلب إلغاء'}</button></div>`}</td>
@@ -118,6 +126,7 @@ export function mount(el, ctx) {
           <input class="input" id="ex-desc" name="description" maxlength="200" placeholder="مثال: 10 لتر حليب أو ملاحظة"></div>
         <label class="check" style="margin-bottom:6px"><input type="checkbox" name="from_drawer" ${ctx.shift ? html`checked` : html`disabled`}> دُفع من صندوق الوردية الحالية</label>
         ${!ctx.shift ? html`<p class="muted" style="font-size:12px">لا توجد وردية مفتوحة، لذا يُسجَّل كمصروف عام.</p>` : ''}
+        ${isOffline() ? html`<p class="muted" style="font-size:12px">بدون إنترنت: يُحفظ المصروف على هذا الجهاز ويُرفع وحده بوقته الحقيقي عند عودة الاتصال.</p>` : ''}
         <p class="form-error" role="alert" style="margin-top:8px"></p>
         <button class="btn btn-gold" type="submit">حفظ المصروف</button>
       </form>`);
@@ -156,6 +165,16 @@ export function mount(el, ctx) {
       const amount = intOr(d.amount);
       if (paying() && !picked()) { err.textContent = 'اختر الموظف.'; return; }
       if (!amount || amount <= 0) { err.textContent = 'اكتب مبلغاً صحيحاً.'; return; }
+      // قبض أجر الموظف يحتاج إلى الإنترنت (يُفحص الباقي من أجره على السيرفر)
+      if (d.category === 'salaries' && isOffline()) { err.textContent = 'تسجيل الرواتب والأجور يحتاج إلى الإنترنت. سجّله عند عودة الاتصال.'; return; }
+      const entry = { ref: key, category: d.category, amount, description: (d.description || '').trim() || null, from_drawer: !!d.from_drawer };
+      const saveLocal = () => {
+        try { enqueueExpense({ ...entry, at: new Date().toISOString() }); }
+        catch { err.textContent = 'تعذّر حفظ المصروف على هذا الجهاز. سجّله على ورقة.'; return false; }
+        m.close(); toast('حُفظ المصروف على هذا الجهاز، وسيُرفع وحده عند عودة الإنترنت', 'success', 6000);
+        load(); return true;
+      };
+      if (isOffline()) { saveLocal(); return; }
       await withBusy(f.querySelector('[type=submit]'), async () => {
         const x = picked();
         if (x) {
@@ -166,9 +185,11 @@ export function mount(el, ctx) {
           ctx.refreshShift?.(); load();
           return;
         }
-        const save = (force) => sb.rpc('add_expense_once', { p_key: key, p_category: d.category, p_amount: amount,
-          p_description: (d.description || '').trim() || null, p_from_drawer: !!d.from_drawer, p_force: force });
+        const save = (force) => withTimeout(sb.rpc('add_expense_once', { p_key: key, p_category: d.category, p_amount: amount,
+          p_description: entry.description, p_from_drawer: entry.from_drawer, p_force: force }));
         let { data, error } = await save(false);
+        // انقطع الإنترنت أثناء الحفظ: يُحفظ على الجهاز بالمفتاح نفسه، فإن كان قد وصل للسيرفر فلن يتكرر
+        if (error && isNetworkError(error)) { markDown(true); saveLocal(); return; }
         if (error?.code === 'P0097') {
           if (!(await confirmDialog('نفس المصروف (النوع والمبلغ والوصف) تسجّل من أقل من ٣ دقايق. بدك تسجّله مرة تانية؟', { okLabel: 'إيه، سجّله' }))) { m.close(); load(); return; }
           ({ data, error } = await save(true));
