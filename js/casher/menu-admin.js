@@ -1,9 +1,9 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=168';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=168';
-import { search as fuzzy } from '../search.js?v=168';
-import { sypPrice, parseMoney } from './fx.js?v=168';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=168';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=169';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=169';
+import { search as fuzzy } from '../search.js?v=169';
+import { sypPrice, parseMoney } from './fx.js?v=169';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=169';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -18,7 +18,8 @@ export function mount(el, ctx) {
   setHTML(el, html`
     <div class="page-head"><h2>إضافة / تعديل عنصر في المنيو</h2>
       <span class="row"><button class="btn" data-order type="button">ترتيب المنيو</button>
-      <button class="btn" data-cats type="button">🗂️ الأقسام</button></span></div>
+      <button class="btn" data-cats type="button">🗂️ الأقسام</button>
+      ${ctx.isManager ? html`<button class="btn" data-bulkout type="button" title="ضبط سعر السفري والكاونتر لكل المنيو أو لقسم دفعة واحدة">سعر السفري دفعة واحدة</button>` : ''}</span></div>
     <div class="edit-bar hidden" data-editbar role="status"><span>✏️ عم تعدّل: <strong data-editname></strong></span>
       <button type="button" class="btn btn-sm" data-cancel>إلغاء التعديل</button></div>
     <form class="panel" data-form novalidate>
@@ -416,7 +417,71 @@ export function mount(el, ctx) {
     return m;
   }
 
+  // ===== سعر السفري والكاونتر دفعة واحدة (dd_0045: cafe.bulk_price_out) =====
+  // الحساب والحفظ بالقاعدة، وهون معاينة بس بنفس الحساب
+  function bulkOutModal() {
+    let mode = 'pct';
+    const m = openModal('سعر السفري والكاونتر دفعة واحدة', html`<form novalidate class="bulk-out">
+      <p class="muted small">يُحسب سعر السفري من سعر الطاولة لكل صنف. الأصناف المربوطة بالدولار يُحسب لها سعر سفري بالدولار ويتحدّث مع سعر الصرف.</p>
+      <label class="field"><span>الأصناف</span><select class="input" name="cat">
+        <option value="all">كل المنيو (${items.length})</option>
+        ${cats.map((c) => html`<option value="${c.id}" ${String(c.id) === String(filterCat) ? html`selected` : ''}>${c.name}</option>`)}</select></label>
+      <div class="seg seg-wide" role="radiogroup" aria-label="الطريقة">
+        <button type="button" class="on" data-mode="pct" role="radio" aria-checked="true">نسبة ٪</button>
+        <button type="button" data-mode="amount" role="radio" aria-checked="false">مبلغ ثابت</button>
+        <button type="button" data-mode="clear" role="radio" aria-checked="false">سعر الطاولة</button></div>
+      <div class="bulk-out-vals" data-vals>
+        <label class="field"><span data-vlabel>نسبة الخصم ٪ (السالب زيادة)</span><input class="input num" name="val" inputmode="decimal" dir="ltr" value="10"></label>
+        <label class="field"><span>تقريب السعر إلى</span><select class="input num" name="round">
+          ${[1, 5, 10, 25, 50, 100, 250, 500, 1000].map((r) => html`<option value="${r}" ${r === 5 ? html`selected` : ''}>${r === 1 ? 'بلا تقريب' : `أقرب ${r}`}</option>`)}</select></label></div>
+      <div class="bulk-out-prev" data-prev></div>
+      <p class="form-error" role="alert"></p>
+      <button class="btn btn-gold" type="submit">تطبيق</button></form>`);
+    const f = $('form', m.body);
+    const num = () => { const raw = String(f.val.value).trim(); const neg = /^[-−]/.test(raw); const v = parseMoney(raw.replace(/^[-−]/, '')); return v == null || Number.isNaN(v) ? null : neg ? -v : v; };
+    const calc = (it, n, rnd) => {
+      const u = usd.get(it.id);
+      if (u != null && rate) {
+        const uo = Math.round((mode === 'pct' ? u * (1 - n / 100) : u - n / rate) * 100) / 100;
+        return uo >= 0.01 ? sypPrice(uo, rate) : null;
+      }
+      const v = Math.round((mode === 'pct' ? it.price * (1 - n / 100) : it.price - n) / rnd) * rnd;
+      return v > 0 ? v : null;
+    };
+    function paint() {
+      $('.form-error', f).textContent = '';
+      f.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-checked', String(b.dataset.mode === mode)); });
+      $('[data-vals]', f).classList.toggle('hidden', mode === 'clear');
+      $('[data-vlabel]', f).textContent = mode === 'pct' ? 'نسبة الخصم ٪ (السالب زيادة)' : 'المبلغ المطروح من سعر الطاولة';
+      const scope = items.filter((x) => f.cat.value === 'all' || x.category_id === Number(f.cat.value));
+      const n = num(), rnd = Number(f.round.value);
+      setHTML($('[data-prev]', f), scope.length ? html`<small class="muted">معاينة (${scope.length} صنف)</small><ul>${scope.slice(0, 5).map((it) => {
+        const v = mode === 'clear' || n == null ? null : calc(it, n, rnd);
+        return html`<li><span>${it.name}</span><span class="bulk-p"><span class="num">${money(it.price)}</span><span aria-label="يصبح">←</span><b class="num">${mode === 'clear' ? 'نفس سعر الطاولة' : n == null ? '—' : v != null ? money(v) : 'يُتخطّى'}</b></span></li>`;
+      })}</ul>` : html`<small class="muted">لا أصناف في هذا القسم.</small>`);
+    }
+    f.addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) { mode = b.dataset.mode; paint(); } });
+    f.addEventListener('input', paint);
+    f.addEventListener('change', paint);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const n = num(), errEl = $('.form-error', f);
+      if (mode === 'pct' && (n == null || n < -100 || n > 90 || n === 0)) { errEl.textContent = 'اكتب نسبة بين 1 و90 للخصم، أو بين -1 و-100 للزيادة.'; return; }
+      if (mode === 'amount' && (n == null || n <= 0)) { errEl.textContent = 'اكتب المبلغ بالأرقام، أكبر من صفر.'; return; }
+      errEl.textContent = '';
+      await withBusy(f.querySelector('[type=submit]'), async () => {
+        const { data, error } = await sb.rpc('bulk_price_out', { p_category: f.cat.value === 'all' ? null : Number(f.cat.value), p_mode: mode, p_value: mode === 'clear' ? null : n, p_round: Number(f.round.value) });
+        if (error) { errEl.textContent = error.code === 'PGRST202' ? 'القاعدة تحتاج ملف التحديث dd_0045.' : errMsg(error); return; }
+        m.close();
+        toast(mode === 'clear' ? `أُلغي سعر السفري لـ ${data.changed} صنف` : `تغيّر سعر السفري لـ ${data.changed} صنف${data.skipped ? `، وتُخطّي ${data.skipped} لأن سعره يصير صفراً` : ''}`, 'success');
+        load();
+      });
+    });
+    paint();
+  }
+
   el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-bulkout]')) return bulkOutModal();
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-order]')) return orderModal();
     if (e.target.closest('[data-cancel]')) return reset();

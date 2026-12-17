@@ -520,3 +520,15 @@ fieldset.duties.hidden { display: none; }
 .edit-disc h4 { margin: 0; }
 .edit-disc .row { gap: 8px; flex-wrap: wrap; align-items: flex-end; }
 .edit-disc-note { font-size: 12px; margin: 4px 0 0; }
+
+/* سعر السفري دفعة واحدة */
+.bulk-out { display: grid; gap: 12px; }
+.bulk-out-vals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+.bulk-out-vals .field { margin-bottom: 0; }
+.bulk-out-vals.hidden { display: none; }
+.bulk-out-prev { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg-2); }
+.bulk-out-prev ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.bulk-out-prev li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.bulk-out-prev li > span:first-child { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bulk-p { display: inline-flex; align-items: center; gap: 6px; direction: rtl; }
+.bulk-out .seg button { white-space: nowrap; padding-inline: 8px; }
