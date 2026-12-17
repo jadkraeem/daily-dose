@@ -1,10 +1,10 @@
 // شريط حالة الاتصال فوق لوحة الكاشير، وقائمة الطلبات الناطرة الرفع
-import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../common.js?v=167';
-import { orderPlace } from '../orders-feed.js?v=167';
-import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry, isOrderEntry } from '../offline.js?v=167';
-import { EXPENSE_CATS } from './expenses.js?v=167';
-import { openPayment } from './payment.js?v=167';
-import { printTicket } from './receipt.js?v=167';
+import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../common.js?v=168';
+import { orderPlace } from '../orders-feed.js?v=168';
+import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry, isOrderEntry } from '../offline.js?v=168';
+import { EXPENSE_CATS } from './expenses.js?v=168';
+import { openPayment } from './payment.js?v=168';
+import { printTicket } from './receipt.js?v=168';
 
 const place = (e) => orderPlace({ order_type: e.type, table_number: e.table });
 
@@ -36,7 +36,7 @@ export function mountNetBar(bar, ctx) {
   function reprint(e) {
     const saved = recall('pos');
     if (!saved) return;
-    const q = quoteLocal({ items: saved.items, offers: saved.offers, cats: saved.cats, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
+    const q = quoteLocal({ items: saved.items, offers: saved.offers, cats: saved.cats, settings: ctx.settings, type: e.type }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
     printTicket({ id: e.no, order_type: e.type, table_number: e.table, created_at: e.at, order_items: q.lines });
   }
 
@@ -92,7 +92,7 @@ export function mountNetBar(bar, ctx) {
   function localLines(e) {
     const saved = recall('pos');
     if (!saved) return { order_items: [] };
-    const q = quoteLocal({ items: saved.items, offers: saved.offers, cats: saved.cats, settings: ctx.settings }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
+    const q = quoteLocal({ items: saved.items, offers: saved.offers, cats: saved.cats, settings: ctx.settings, type: e.type }, e.items.filter((l) => saved.items.some((i) => i.id === l.item_id)));
     return { order_items: q.lines, subtotal: q.subtotal, discount: q.discount, service: q.service, tax: q.tax };
   }
 

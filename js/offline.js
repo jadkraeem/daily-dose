@@ -4,7 +4,7 @@
 //   - طابور طلبات بيترفع لحاله لما يرجع النت
 //   - كل طلب إله رقم فريد (ref) فالسيرفر ما بيسجّله مرتين
 // =========================================================
-import { sb } from './common.js?v=167';
+import { sb } from './common.js?v=168';
 
 const QUEUE = 'ddpro-offline-queue';
 const SEQ = 'ddpro-offline-seq';
@@ -156,10 +156,12 @@ export function lineName(it, items, cats) {
   return !label || `${it.name.trim()} `.startsWith(`${label} `) ? it.name : `${label} ${it.name.trim()}`;
 }
 
-export function quoteLocal({ items, offers, settings, cats }, lines) {
+export function quoteLocal({ items, offers, settings, cats, type }, lines) {
   const now = Date.now();
   const out = lines.map((l) => {
-    const it = items.find((i) => i.id === l.item_id);
+    const raw = items.find((i) => i.id === l.item_id);
+    // سعر السفري (إن وُجد) لطلبات السفري، وإلا سعر الطاولة
+    const it = type === 'takeaway' && raw.price_out != null ? { ...raw, price: raw.price_out } : raw;
     let off = 0;
     (offers || []).forEach((o) => {
       if (o.active === false || o.discount_type === 'none') return;

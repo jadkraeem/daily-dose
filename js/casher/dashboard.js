@@ -1,8 +1,8 @@
 // الرئيسية: لمحة اليوم + إجراءات سريعة
-import { sb, html, setHTML, $, money, fmtNum, fmtTime, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE, toast, errMsg, waLinkNumber } from '../common.js?v=167';
-import { orderPlace } from '../orders-feed.js?v=167';
-import { loadingTpl, errorTpl } from './util.js?v=167';
-import { payBadge } from './orders.js?v=167';
+import { sb, html, setHTML, $, money, fmtNum, fmtTime, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE, toast, errMsg, waLinkNumber } from '../common.js?v=168';
+import { orderPlace } from '../orders-feed.js?v=168';
+import { loadingTpl, errorTpl } from './util.js?v=168';
+import { payBadge } from './orders.js?v=168';
 
 /** رسالة ملخّص اليوم: بتنفتح بالواتساب وصاحب المحل بيكبس إرسال */
 async function sendSummary(ctx, btn) {

@@ -1,7 +1,7 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=167';
-import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=167';
-import { suggestForLine } from './search.js?v=167';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=168';
+import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=168';
+import { suggestForLine } from './search.js?v=168';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -47,7 +47,7 @@ if ('launchQueue' in window) {
   window.launchQueue.setConsumer((params) => {
     const t = params && params.targetURL ? tableFromURL(params.targetURL) : null;
     if (!t || t === tableFromQR) return;
-    tableFromQR = t; touchScan(); cart = []; sync(); showWhere();
+    tableFromQR = t; touchScan(); cart = []; repriceForPlace(); sync(); showWhere();
     history.replaceState(null, '', location.pathname + location.hash);
     toast(t === 'takeaway' ? 'طلب سفري' : 'صرت على طاولة ' + t);
   });
@@ -91,16 +91,20 @@ function showCachedMenu() {
 async function loadMenu() {
   const [{ data: cats, error: e1 }, { data: prods, error: e2 }, { data: offs, error: e3 }] = await Promise.all([
     dbClient.from('categories').select('id, name, sort').order('sort').order('id'),
-    dbClient.from('menu_items').select('id, category_id, name, name_en, price, sort, sold_out, off_label').order('sort').order('id'),
+    dbClient.from('menu_items').select('id, category_id, name, name_en, price, price_out, sort, sold_out, off_label').order('sort').order('id'),
     dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at').order('id')
   ]);
   if (e1 || e2 || e3 || !prods) throw (e1 || e2 || e3 || new Error('no data'));
   try { localStorage.setItem(MENU_CACHE, JSON.stringify({ cats, prods, offs })); } catch { /* التخزين ممتلئ أو محجوب */ }
   buildMenu(cats, prods, offs);
 }
+let lastMenu = null;
+/** مكان الطلب تغيّر (سفري ↔ طاولة): نعيد بناء الأسعار من آخر منيو */
+function repriceForPlace() { if (lastMenu) buildMenu(...lastMenu); }
 function buildMenu(cats, prods, offs) {
+  lastMenu = [cats, prods, offs];
   offers = offs || [];
-  const sig = JSON.stringify([cats, prods, offers]);
+  const sig = JSON.stringify([cats, prods, offers, isTakeaway()]);
   if (built && sig === menuSig) return;   // ما تغيّر شي: ما منهزّ الشاشة
   menuSig = sig;
   items = {};
@@ -110,8 +114,10 @@ function buildMenu(cats, prods, offs) {
       id: c.id, name: c.name, code, en: CAT_EN[code],
       // الأصناف بالترتيب الذي يحدده المدير («ترتيب المنيو» في الكاشير)
       items: prods.filter((p) => p.category_id === c.id).map((p) => {
-        const off = discountOf(p);
-        const it = { id: String(p.id), cat: p.category_id, ar: p.name, en: p.name_en || '', price: p.price - off, was: off ? p.price : 0, ok: !p.sold_out, label: p.off_label || '' };
+        // من رمز السفري: سعر السفري إن حدده صاحب المحل، وإلا سعر الطاولة
+        const pr = isTakeaway() && p.price_out != null ? { ...p, price: p.price_out } : p;
+        const off = discountOf(pr);
+        const it = { id: String(p.id), cat: p.category_id, ar: p.name, en: p.name_en || '', price: pr.price - off, was: off ? pr.price : 0, ok: !p.sold_out, label: p.off_label || '' };
         items[it.id] = it; return it;
       })
     };
@@ -466,7 +472,7 @@ $('svcFab').addEventListener('click', () => svcOpen($('svcMenu').hidden));
 // إذا المتصفح رجّع الصفحة من ذاكرته، منحمّلها من جديد (طاولة وأسعار حديثة)
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 // الجلسة خلصت والصفحة لسا مفتوحة: منرجع لعرض المنيو بلا طلب
-function expire() { if (!tableFromQR) return; tableFromQR = null; cart = []; sync(); showWhere(); }
+function expire() { if (!tableFromQR) return; tableFromQR = null; cart = []; repriceForPlace(); sync(); showWhere(); }
 setInterval(() => { if (tableFromQR && !readScan()) expire(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tableFromQR && !readScan()) expire(); });
 function showWhere() {

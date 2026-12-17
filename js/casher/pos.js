@@ -1,13 +1,13 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=167';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=167';
-import { printTicket, printKitchen } from './receipt.js?v=167';
-import { searchSorted, suggestForLine } from '../search.js?v=167';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=167';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=168';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=168';
+import { printTicket, printKitchen } from './receipt.js?v=168';
+import { searchSorted, suggestForLine } from '../search.js?v=168';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=168';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=167';
+import { openPayment } from './payment.js?v=168';
 
 const MAX_NOTE = 200;
 
@@ -26,6 +26,8 @@ export function mount(el, ctx) {
   let offers = [];
 
   const itemById = (id) => items.find((i) => i.id === id);
+  // سعر الواحدة حسب نوع الطلب: سعر السفري (إن وُجد) للسفري، وإلا سعر الطاولة
+  const unit = (i) => (type === 'takeaway' && i?.price_out != null ? i.price_out : i?.price);
   const qtyOf = (id) => lines.filter((l) => l.item_id === id).reduce((s, l) => s + l.qty, 0);
   const newKey = () => Math.random().toString(36).slice(2, 9);
 
@@ -36,7 +38,7 @@ export function mount(el, ctx) {
     if (!(isOffline() && saved)) {
       const [c, i, t, o] = await Promise.all([
         sb.from('categories').select('*').eq('active', true).order('sort').order('id'),
-        sb.from('menu_items').select('id, category_id, name, name_en, price, sold_out, sort, off_label, hidden').order('sort').order('id'),
+        sb.from('menu_items').select('id, category_id, name, name_en, price, price_out, sold_out, sort, off_label, hidden').order('sort').order('id'),
         sb.from('cafe_tables').select('number, label').eq('active', true).order('number'),
         sb.from('offers').select('id, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at, active'),
       ].map((q) => withTimeout(q)));
@@ -116,7 +118,7 @@ export function mount(el, ctx) {
     setHTML($('[data-tiles]', el), list.length ? html`${list.map((i) => html`
       <button class="pos-tile ${i.sold_out ? 'sold' : ''}" data-item="${i.id}" type="button" ${i.sold_out ? html`disabled` : ''}>
         ${qtyOf(i.id) ? html`<span class="in-cart num">${qtyOf(i.id)}</span>` : ''}
-        <b>${i.name}</b><small class="num">${i.sold_out ? i.off_label || 'نفد' : money(i.price)}</small></button>`)}`
+        <b>${i.name}</b><small class="num">${i.sold_out ? i.off_label || 'نفد' : money(unit(i))}</small></button>`)}`
       : emptyTpl('لا توجد أصناف'));
   }
 
@@ -137,10 +139,10 @@ export function mount(el, ctx) {
         <div class="row" style="justify-content:space-between">
           <div><b style="font-size:14px">${it?.name ?? 'صنف'}</b>
             ${editingPrice === l.key ? html`<form class="price-edit" data-price-form novalidate>
-                <input class="input num" name="price" type="number" min="0" max="100000000" step="1" inputmode="numeric" value="${l.price ?? it?.price ?? ''}" aria-label="سعر الواحدة">
+                <input class="input num" name="price" type="number" min="0" max="100000000" step="1" inputmode="numeric" value="${l.price ?? unit(it) ?? ''}" aria-label="سعر الواحدة">
                 <button class="btn btn-sm btn-gold" type="submit">تم</button></form>`
               : html`<button class="line-price ${l.price != null ? 'custom' : ''}" data-edit-price type="button" title="غيّر سعر الواحدة">
-                <span class="num">${money(l.price ?? it?.price ?? 0)}</span> ✎</button>
+                <span class="num">${money(l.price ?? unit(it) ?? 0)}</span> ✎</button>
                 ${l.price != null ? html`<button class="line-price" data-reset-price type="button" title="رجّع سعر المنيو">↺ سعر المنيو</button>` : ''}`}
           </div>
           <div class="stepper" style="display:flex;align-items:center;gap:6px">
@@ -163,7 +165,7 @@ export function mount(el, ctx) {
     let data = null, error = null;
     if (!isOffline()) {
       box.style.opacity = '.5';
-      ({ data, error } = await withTimeout(sb.rpc('quote_order', { p_items: payload().map(({ price, ...x }) => x) }), 6000));
+      ({ data, error } = await withTimeout(sb.rpc('quote_order', { p_items: payload().map(({ price, ...x }) => x), p_type: type }), 6000));
       if (seq !== quoteSeq || !box.isConnected) return;
     }
     if (error && isNetworkError(error)) { markDown(true); error = null; data = null; }
@@ -181,7 +183,7 @@ export function mount(el, ctx) {
   }
 
   const payload = () => lines.map((l) => ({ item_id: l.item_id, qty: l.qty, note: l.note.trim() || null, ...(l.price != null ? { price: l.price } : {}) }));
-  const localQuote = () => quoteLocal({ items, offers, cats, settings: ctx.settings }, payload());
+  const localQuote = () => quoteLocal({ items, offers, cats, settings: ctx.settings, type }, payload());
 
   /** النت مقطوع: الطلب بينحفظ على الجهاز، بتنطبع ورقة المطبخ، وبيترفع لحاله بعدين */
   function saveOffline(ref, err) {
@@ -206,7 +208,7 @@ export function mount(el, ctx) {
     const pool = items.filter((i) => !i.sold_out && i.id !== l.item_id && !lines.some((x) => x.item_id === i.id));
     const found = line && l.note.trim().length >= 2 ? suggestForLine(l.note, line, pool, { name: (x) => x.name, cat: (x) => x.category_id }) : [];
     box.classList.toggle('hidden', !found.length);
-    setHTML(box, html`${found.map((x) => html`<div class="note-sug-row"><span>💡 «${x.name}» · <span class="num">${money(x.price)}</span></span>
+    setHTML(box, html`${found.map((x) => html`<div class="note-sug-row"><span>💡 «${x.name}» · <span class="num">${money(unit(x))}</span></span>
       <span class="row" style="gap:4px"><button class="btn btn-sm" data-sug-swap="${x.id}" type="button">بدّل</button>
       <button class="btn btn-sm btn-gold" data-sug-add="${x.id}" type="button">+ أضف</button></span></div>`)}`);
   }
@@ -256,7 +258,7 @@ export function mount(el, ctx) {
     const c = e.target.closest('[data-cat]');
     if (c) { filter = c.dataset.cat; renderCats(); renderTiles(); return; }
     const t = e.target.closest('[data-type]');
-    if (t) { type = t.dataset.type; renderTicket(); return; }
+    if (t) { type = t.dataset.type; renderTiles(); renderTicket(); return; }
     if (e.target.closest('[data-clear]')) { lines = []; editingPrice = null; renderTiles(); renderTicket(); return; }
     const line = e.target.closest('[data-key]');
     const sw = e.target.closest('[data-sug-swap]'), sa = e.target.closest('[data-sug-add]');
@@ -301,7 +303,7 @@ export function mount(el, ctx) {
     const v = f.elements.price.value.trim();
     const price = Number(v);
     if (v === '' || !Number.isInteger(price) || price < 0 || price > 100000000) { toast('اكتب سعر صحيح.', 'error'); return; }
-    if (l) l.price = price === itemById(l.item_id)?.price ? null : price;
+    if (l) l.price = price === unit(itemById(l.item_id)) ? null : price;
     editingPrice = null; renderTicket();
   });
   el.addEventListener('input', (e) => {

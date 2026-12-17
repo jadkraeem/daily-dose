@@ -1,16 +1,16 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=167';
+import { DB_SCHEMA } from '../config.js?v=168';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, fmtDateTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=167';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=167';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=167';
-import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=167';
-import { askReason } from './reason.js?v=167';
-import { openPayment } from './payment.js?v=167';
-import { searchSorted } from '../search.js?v=167';
-import { recall, lineName } from '../offline.js?v=167';
+} from '../common.js?v=168';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=168';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=168';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=168';
+import { askReason } from './reason.js?v=168';
+import { openPayment } from './payment.js?v=168';
+import { searchSorted } from '../search.js?v=168';
+import { recall, lineName } from '../offline.js?v=168';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -245,16 +245,17 @@ export function mount(el, ctx) {
    * اقتراحات أصناف المنيو تحت خانة الاسم، بالترتيب الأبجدي ومعها قسمها.
    * onPick(صنف) لما ينختار اقتراح، و onPick(null) لما يرجع يكتب. name بالصنف المختار هو الاسم مع القسم.
    */
-  function menuSuggest(form, onPick) {
+  function menuSuggest(form, onPick, kind) {
     const input = form.elements.namedItem('name'), box = $('[data-suggest]', form);
     let items = recall('pos')?.items || [], cats = recall('pos')?.cats || [], list = [];
     Promise.all([
-      sb.from('menu_items').select('id, category_id, name, name_en, price, hidden, sold_out, off_label').order('sort').order('id'),
+      sb.from('menu_items').select('id, category_id, name, name_en, price, price_out, hidden, sold_out, off_label').order('sort').order('id'),
       sb.from('categories').select('*'),
     ]).then(([i, c]) => { if (i.data) items = i.data; if (c.data) cats = c.data; });
     const show = () => {
       const q = input.value.trim();
-      const menu = items.filter((i) => !i.hidden).map((i) => ({ ...i, base: i.name, name: lineName(i, items, cats), section: cats.find((c) => c.id === i.category_id)?.name || '' }));
+      // طلب سفري: سعر السفري إن وُجد (نفس حساب الخادم)
+      const menu = items.filter((i) => !i.hidden).map((i) => ({ ...i, price: kind === 'takeaway' && i.price_out != null ? i.price_out : i.price, base: i.name, name: lineName(i, items, cats), section: cats.find((c) => c.id === i.category_id)?.name || '' }));
       list = q ? searchSorted(menu, q, (i) => [i.base, i.name, i.name_en], (i) => `${i.base} ${i.section}`).slice(0, 40) : [];
       box.classList.toggle('hidden', !list.length);
       box.scrollTop = 0;
@@ -345,7 +346,7 @@ export function mount(el, ctx) {
     menuSuggest(addForm, (item) => {
       picked = item; showInfo();
       if (item) addForm.qty.focus();
-    });
+    }, o.order_type);
     // الكمية بالأزرار، وشيل صنف، وإعادة ورقة المطبخ
     m.body.addEventListener('click', async (e) => {
       const qb = e.target.closest('[data-q]');
@@ -491,7 +492,7 @@ export function mount(el, ctx) {
     // إضافة صنف للمسودة (اقتراحات من المنيو)
     const af = $('[data-draft-add]', m.body);
     let picked = null;
-    menuSuggest(af, (item) => { picked = item; });
+    menuSuggest(af, (item) => { picked = item; }, o.order_type);
     af.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = af.name.value.trim(), price = Number(af.price.value), qty = Number(af.qty.value || 1);

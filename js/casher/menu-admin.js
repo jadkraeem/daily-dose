@@ -1,9 +1,9 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=167';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=167';
-import { search as fuzzy } from '../search.js?v=167';
-import { sypPrice, parseMoney } from './fx.js?v=167';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=167';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=168';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=168';
+import { search as fuzzy } from '../search.js?v=168';
+import { sypPrice, parseMoney } from './fx.js?v=168';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=168';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -12,6 +12,7 @@ export function mount(el, ctx) {
   let search = '';
   let editing = null;
   let usd = new Map();   // لصاحب المحل فقط
+  let usdOut = new Map(); // سعر السفري بالدولار
   let rate = 0;          // 0 = ميزة الدولار مو متاحة
 
   setHTML(el, html`
@@ -26,6 +27,9 @@ export function mount(el, ctx) {
       <div class="field"><label for="mi-cat">القسم</label><select class="input" id="mi-cat" name="category_id"></select></div>
       <div class="field"><label for="mi-price">السعر</label><input class="input num" id="mi-price" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="مثال: 250"></div>
       <div class="field hidden" data-usdfield><label for="mi-usd">السعر بالدولار (اختياري)</label><input class="input num" id="mi-usd" name="usd" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="2.5"></div>
+      <div class="field"><label for="mi-out">سعر السفري والكاونتر (اختياري)</label><input class="input num" id="mi-out" name="price_out" type="number" min="0" step="1" inputmode="numeric" placeholder="فارغ = نفس سعر الطاولة">
+        <small class="muted">يُطبَّق على طلبات السفري من الكاشير ومن رمز السفري. اتركه فارغاً ليبقى السعر نفسه.</small></div>
+      <div class="field hidden" data-usdfield><label for="mi-usd-out">سعر السفري بالدولار (اختياري)</label><input class="input num" id="mi-usd-out" name="usd_out" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="2"></div>
       <div class="field"><label for="mi-img">صورة الصنف (اختياري)</label>
         <div class="photo-pick">
           <img class="photo-prev hidden" data-photo-prev alt="صورة الصنف">
@@ -105,10 +109,11 @@ export function mount(el, ctx) {
     if (c.error || i.error) { setHTML(list, errorTpl(c.error || i.error)); return; }
     cats = c.data;
     if (ctx.isManager) {
-      const [f, u] = await Promise.all([sb.from('fx_settings').select('usd_rate').maybeSingle(), sb.from('item_usd').select('item_id, usd')]);
+      const [f, u] = await Promise.all([sb.from('fx_settings').select('usd_rate').maybeSingle(), sb.from('item_usd').select('item_id, usd, usd_out')]);
       rate = f.error || u.error ? 0 : Number(f.data?.usd_rate || 0);
-      usd = new Map((u.data || []).map((x) => [x.item_id, Number(x.usd)]));
-      $('[data-usdfield]', el).classList.toggle('hidden', !rate);
+      usd = new Map((u.data || []).filter((x) => x.usd != null).map((x) => [x.item_id, Number(x.usd)]));
+      usdOut = new Map((u.data || []).filter((x) => x.usd_out != null).map((x) => [x.item_id, Number(x.usd_out)]));
+      el.querySelectorAll('[data-usdfield]').forEach((x) => x.classList.toggle('hidden', !rate));
     }
     const rank = new Map(cats.map((x, n) => [x.id, n]));
     // الترتيب كما يحدده المدير (sort)، وهو نفسه في المنيو والكاشير
@@ -134,6 +139,7 @@ export function mount(el, ctx) {
         <header><b>${it.name}</b>${statusBadge(it)}</header>
         <p class="muted">القسم: <strong>${cats.find((c) => c.id === it.category_id)?.name ?? '—'}</strong>${it.track_stock ? ` · الكمية: ${it.stock_qty}` : ''}</p>
         <p class="price num">السعر: ${money(it.price)}${usd.has(it.id) ? html` <span class="badge badge-gold" dir="ltr">${usd.get(it.id)} $</span>` : ''}</p>
+        ${it.price_out != null ? html`<p class="price num">السفري: ${money(it.price_out)}${usdOut.has(it.id) ? html` <span class="badge badge-gold" dir="ltr">${usdOut.get(it.id)} $</span>` : ''}</p>` : ''}
         <footer>
           <button class="btn btn-sm ${it.available ? 'btn-warn' : 'btn-ok'}" data-status type="button">الحالة ▾</button>
           <button class="btn btn-sm btn-soft" data-edit type="button">تعديل ✏️</button>
@@ -207,6 +213,8 @@ export function mount(el, ctx) {
     field('image_url').value = it.image_url || '';
     photoMsg.textContent = ''; paintPhoto();
     field('usd').value = usd.get(it.id) ?? '';
+    field('price_out').value = it.price_out ?? '';
+    field('usd_out').value = usdOut.get(it.id) ?? '';
     paintUsd();
     if (field('track_stock')) field('track_stock').checked = !!it.track_stock;
     err.textContent = '';
@@ -230,8 +238,12 @@ export function mount(el, ctx) {
     const v = rate ? parseMoney(field('usd').value) : null;
     field('price').readOnly = v > 0;
     if (v > 0) field('price').value = sypPrice(v, rate);
+    const o = rate ? parseMoney(field('usd_out').value) : null;
+    field('price_out').readOnly = o > 0;
+    if (o > 0) field('price_out').value = sypPrice(o, rate);
   }
   field('usd').addEventListener('input', paintUsd);
+  field('usd_out').addEventListener('input', paintUsd);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -242,6 +254,12 @@ export function mount(el, ctx) {
       category_id: intOr(f.category_id), price: intOr(f.price), image_url: (f.image_url || '').trim() || null,
     };
     if (field('track_stock')) row.track_stock = !!f.track_stock;
+    // سعر السفري: فارغ = نفس سعر الطاولة
+    const outRaw = String(f.price_out ?? '').trim();
+    row.price_out = outRaw === '' ? null : intOr(outRaw);
+    if (outRaw !== '' && (row.price_out === null || row.price_out < 0 || row.price_out > 100000000)) { err.textContent = 'اكتب سعر السفري بالأرقام، أو اترك الخانة فارغة.'; return; }
+    const dollarsOut = rate ? parseMoney(f.usd_out) : null;
+    if (Number.isNaN(dollarsOut) || dollarsOut === 0) { err.textContent = 'سعر السفري بالدولار رقم أكبر من صفر، أو اترك الخانة فارغة.'; return; }
     const dollars = rate ? parseMoney(f.usd) : null;
     if (Number.isNaN(dollars) || dollars === 0) { err.textContent = 'السعر بالدولار رقم أكبر من صفر، أو اترك الخانة فاضية.'; return; }
     if (!row.name) { err.textContent = 'اكتب اسم الصنف.'; return; }
@@ -260,12 +278,21 @@ export function mount(el, ctx) {
         const off = await sb.rpc('set_item_usd', { p_item: editing.id, p_usd: null });
         if (off.error) { err.textContent = errMsg(off.error); return; }
       }
+      if (editing && usdOut.has(editing.id) && dollarsOut === null) {   // كذلك سعر السفري
+        const off = await sb.rpc('set_item_usd_out', { p_item: editing.id, p_usd: null });
+        if (off.error) { err.textContent = errMsg(off.error); return; }
+      }
       const data = { ...row };
       if (editing && dollars !== null) delete data.price;   // السعر بيحسبه السيرفر
+      if (editing && dollarsOut !== null) delete data.price_out;
       const res = editing ? await sb.from('menu_items').update(data).eq('id', editing.id).select('id') : await sb.from('menu_items').insert(data).select('id');
       if (res.error || !res.data?.length) { err.textContent = res.error ? errMsg(res.error) : 'ما انحفظ. جرّب مرة تانية.'; return; }
       if (dollars !== null) {
         const set = await sb.rpc('set_item_usd', { p_item: res.data[0].id, p_usd: dollars });
+        if (set.error) { err.textContent = errMsg(set.error); load(); return; }
+      }
+      if (dollarsOut !== null) {
+        const set = await sb.rpc('set_item_usd_out', { p_item: res.data[0].id, p_usd: dollarsOut });
         if (set.error) { err.textContent = errMsg(set.error); load(); return; }
       }
       toast(editing ? 'انحفظ التعديل' : 'انضاف الصنف', 'success');
