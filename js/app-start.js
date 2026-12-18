@@ -1,8 +1,8 @@
 // =========================================================
 // Daily Dose — بداية تطبيق أندرويد: دخول واحد للجميع، ثم الانتقال إلى شاشة كل دور
 // =========================================================
-import { $, staffGate } from './common.js?v=180';
-import { pinPad } from './pin-pad.js?v=180';
+import { $, staffGate } from './common.js?v=181';
+import { pinPad } from './pin-pad.js?v=181';
 
 const PAGE = { manager: 'casher.html', cashier: 'casher.html', kitchen: 'kitchen.html', waiter: 'waiter.html', shisha: 'waiter.html' };
 

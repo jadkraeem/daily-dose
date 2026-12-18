@@ -1,9 +1,9 @@
 // التكلفة والمقادير (لصاحب المحل): المواد الخام بأسعارها، ومقادير كل صنف ← التكلفة والربح بينحسبوا لحالهم.
 // كل بيعة بتخصم المواد لحالها (dd_0033)، ولما مادة تقرّب تخلص بيطلع تنبيه بـ«الإخطارات».
-import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=180';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=180';
-import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=180';
-import { libraryFor, matchMaterial } from '../recipe-suggest.js?v=180';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=181';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=181';
+import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=181';
+import { libraryFor, matchMaterial } from '../recipe-suggest.js?v=181';
 
 const REASON = { restock: 'توريد', sale: 'بيع', waste: 'تالف', adjust: 'جرد فعلي', cancel: 'إرجاع (حذف/تعديل طلب)' };
 const TARGET = 30;   // نسبة التكلفة المريحة من سعر البيع

@@ -1,10 +1,10 @@
 // المصاريف: تسجيل ومتابعة. صاحب المحل بيعدّل ويلغي فورًا، والكاشير بيبعت التعديل لموافقته (dd_0035)
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js?v=180';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=180';
-import { presetRange, rangeBarTpl } from './reports.js?v=180';
-import { askReason } from './reason.js?v=180';
-import { PERIODS, NOW_LABEL } from '../pay.js?v=180';
-import { isOffline, isNetworkError, markDown, enqueueExpense, pendingExpenses, withTimeout } from '../offline.js?v=180';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, toastError, withBusy, openModal, confirmDialog, formData, downloadCSV, addDays, dayStart } from '../common.js?v=181';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=181';
+import { presetRange, rangeBarTpl } from './reports.js?v=181';
+import { askReason } from './reason.js?v=181';
+import { PERIODS, NOW_LABEL } from '../pay.js?v=181';
+import { isOffline, isNetworkError, markDown, enqueueExpense, pendingExpenses, withTimeout } from '../offline.js?v=181';
 
 export const EXPENSE_CATS = {
   supplies: '🥛 مواد خام ومشتريات', salaries: '👥 رواتب وأجور', rent: '🏠 إيجار',

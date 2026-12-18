@@ -593,3 +593,24 @@ fieldset.duties.hidden { display: none; }
 .res-cfg-form { display: grid; gap: 12px; margin-top: 12px; }
 .badge-info { background: var(--gold-soft); color: var(--info); border-color: var(--line); }
 .banner { padding: 10px 14px; border-radius: var(--r-sm); background: var(--warn-soft); border: 1px solid var(--line); margin: 0 0 12px; }
+
+/* ===== العملاء والديون + الموردون (dd_0053) ===== */
+.led-tools { margin-block: 4px 12px; max-width: 420px; }
+.led-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-block-end: 14px; }
+.led-kpi { display: grid; gap: 4px; padding: 14px 16px; }
+.led-kpi b { font-size: 1.25rem; color: var(--gold); }
+.led-item { text-align: start; width: 100%; cursor: pointer; font: inherit; color: inherit; }
+.led-item header { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.led-item.is-off { opacity: .6; }
+.led-bal { margin: 6px 0; }
+.led-bal.is-due b { color: var(--warn); }
+.led-bal.big { font-size: 1.15rem; margin-block-end: 12px; }
+.led-move { display: grid; gap: 10px; padding: 14px; margin-block-end: 14px; }
+.led-move .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.led-h { margin: 6px 0 8px; }
+.led-moves { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.led-moves li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); }
+.led-moves li > div { display: grid; gap: 2px; min-width: 0; }
+.led-moves li.is-off { opacity: .55; }
+.led-moves li.is-off b, .led-moves li.is-off .num { text-decoration: line-through; }
+.led-void { color: var(--danger); }
