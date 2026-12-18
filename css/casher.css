@@ -614,3 +614,7 @@ fieldset.duties.hidden { display: none; }
 .led-moves li.is-off { opacity: .55; }
 .led-moves li.is-off b, .led-moves li.is-off .num { text-decoration: line-through; }
 .led-void { color: var(--danger); }
+
+/* اسم الزبون ورقمه للسفري في «طلب جديد» (اختياريان، dd_0054) */
+.pos-cust { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.pos-cust.hidden { display: none; }

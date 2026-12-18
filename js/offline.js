@@ -4,8 +4,8 @@
 //   - طابور طلبات بيترفع لحاله لما يرجع النت
 //   - كل طلب إله رقم فريد (ref) فالسيرفر ما بيسجّله مرتين
 // =========================================================
-import { sb } from './common.js?v=182';
-import { roundedOff } from './price-round.js?v=182';
+import { sb } from './common.js?v=183';
+import { roundedOff } from './price-round.js?v=183';
 
 const QUEUE = 'ddpro-offline-queue';
 const SEQ = 'ddpro-offline-seq';
@@ -112,6 +112,8 @@ export async function syncNow({ retryFailed = false } = {}) {
       needsUpdate = false;
       if (error && isTemporary(error)) break;
       if (error) { write(queue().map((e) => (e.ref === entry.ref ? { ...e, error: error.message } : e))); continue; }
+      // اسم الزبون ورقمه لطلب السفري المحفوظ دون إنترنت
+      if (entry.customer && !entry.kind) await withTimeout(sb.rpc('pos_set_customer', { p_ref: entry.ref, p_name: entry.customer.name, p_phone: entry.customer.phone })).catch(() => {});
       write(queue().filter((e) => e.ref !== entry.ref));
       done.push({ entry, data });
     }

@@ -1,14 +1,14 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=182';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=182';
-import { printTicket, printKitchen } from './receipt.js?v=182';
-import { loadRoundStep } from '../price-round.js?v=182';
-import { searchSorted, suggestForLine } from '../search.js?v=182';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=182';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=183';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=183';
+import { printTicket, printKitchen } from './receipt.js?v=183';
+import { loadRoundStep } from '../price-round.js?v=183';
+import { searchSorted, suggestForLine } from '../search.js?v=183';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=183';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=182';
+import { openPayment } from './payment.js?v=183';
 
 const MAX_NOTE = 200;
 
@@ -84,6 +84,10 @@ export function mount(el, ctx) {
               ${tables.map((t) => html`<option value="${t.number}">طاولة ${t.number}${t.label ? ` — ${t.label}` : ''}</option>`)}
             </select>
           </div>
+          <div class="pos-cust" data-cust>
+            <input class="input" data-cname maxlength="40" placeholder="اسم الزبون (اختياري)" aria-label="اسم الزبون (اختياري)" autocomplete="off">
+            <input class="input num" data-cphone type="tel" dir="ltr" inputmode="numeric" maxlength="10" placeholder="09xxxxxxxx (اختياري)" aria-label="رقم جوال الزبون (اختياري)" autocomplete="off">
+          </div>
           <div class="ticket-lines" data-lines></div>
           <div data-totals></div>
           <p class="form-error" data-err></p>
@@ -129,6 +133,7 @@ export function mount(el, ctx) {
     const sel = $('[data-table]', el);
     sel.classList.toggle('hidden', type !== 'table');
     sel.value = tableNo;
+    $('[data-cust]', el).classList.toggle('hidden', type !== 'takeaway');
     const box = $('[data-lines]', el);
     if (!lines.length) {
       setHTML(box, html`<p class="muted" style="text-align:center;padding:24px 0">اضغط على الأصناف لإضافتها</p>`);
@@ -188,15 +193,15 @@ export function mount(el, ctx) {
   const localQuote = () => quoteLocal({ items, offers, cats, settings: ctx.settings, type }, payload());
 
   /** النت مقطوع: الطلب بينحفظ على الجهاز، بتنطبع ورقة المطبخ، وبيترفع لحاله بعدين */
-  function saveOffline(ref, err) {
+  function saveOffline(ref, err, cust = null) {
     const q = localQuote();
     const table = type === 'table' ? Number(tableNo) : null;
     let saved;
     try {
-      saved = enqueue({ ref, type, table, items: payload(), at: new Date().toISOString(), total: q.total, names: q.lines.map((l) => `${l.qty}× ${l.item_name}`) });
+      saved = enqueue({ ref, type, table, items: payload(), customer: cust, at: new Date().toISOString(), total: q.total, names: q.lines.map((l) => `${l.qty}× ${l.item_name}`) });
     } catch { err.textContent = 'ما قدرنا نحفظ الطلب على هالجهاز. سجّله على ورقة.'; return null; }
-    const order = { id: saved.no, ref, order_type: type, table_number: table, created_at: saved.at, order_items: q.lines, ...q };
-    lines = []; tableNo = '';
+    const order = { id: saved.no, ref, order_type: type, table_number: table, created_at: saved.at, order_items: q.lines, ...q, customer_name: cust?.name || null, customer_phone: cust?.phone || null };
+    lines = []; tableNo = ''; clearCustomer();
     renderTiles(); renderTicket(); paintNet();
     toast(`انحفظ الطلب ${saved.no} على الجهاز، وبيترفع لما يرجع النت`, 'success', 6000);
     if (kitchenPaper()) printTicket(order);
@@ -224,24 +229,38 @@ export function mount(el, ctx) {
     renderTiles(); renderTicket();
   }
 
+  // اسم الزبون ورقمه للسفري (اختياريان)
+  function customer() {
+    if (type !== 'takeaway') return null;
+    const name = $('[data-cname]', el).value.trim().replace(/\s+/g, ' ');
+    const phone = $('[data-cphone]', el).value.replace(/[\s-]/g, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    return name || phone ? { name, phone } : null;
+  }
+  function clearCustomer() { $('[data-cname]', el).value = ''; $('[data-cphone]', el).value = ''; }
+
   async function send(btn, andPay) {
     const err = $('[data-err]', el);
     err.textContent = '';
     if (!lines.length) { err.textContent = 'أضف صنفاً واحداً على الأقل.'; return; }
+    const cust = customer();
+    if (cust?.phone && !/^09\d{8}$/.test(cust.phone)) { err.textContent = 'رقم الجوال يبدأ بـ09 ويتكوّن من 10 أرقام، أو اتركه فارغاً.'; return; }
     if (type === 'table' && !tableNo) { err.textContent = 'اختر رقم الطاولة.'; return; }
     if (andPay && !ctx.shift) { err.textContent = 'لا توجد وردية مفتوحة. افتح وردية أولاً، أو استخدم "إرسال للمطبخ" والتحصيل لاحقاً.'; return; }
     await withBusy(btn, async () => {
       const ref = crypto.randomUUID();
-      if (isOffline()) { const o = saveOffline(ref, err); if (o && andPay) await openPayment(o, ctx); return; }
-      const entry = { ref, type, table: type === 'table' ? Number(tableNo) : null, items: payload() };
+      if (isOffline()) { const o = saveOffline(ref, err, cust); if (o && andPay) await openPayment(o, ctx); return; }
+      const entry = { ref, type, table: type === 'table' ? Number(tableNo) : null, items: payload(), customer: cust };
       let { data, error } = await sendOrder(entry);
       // القاعدة لسا بلا ملف التحديث: منرجع للطريقة القديمة
       if (error?.code === 'PGRST202') ({ data, error } = await sb.rpc('pos_create_order', { p_type: type, p_table: entry.table, p_items: entry.items }));
-      else if (error && isNetworkError(error)) { markDown(true); const o = saveOffline(ref, err); if (o && andPay) await openPayment(o, ctx); return; }   // نفس الرقم: إذا كان واصل ما بيتكرر
+      else if (error && isNetworkError(error)) { markDown(true); const o = saveOffline(ref, err, cust); if (o && andPay) await openPayment(o, ctx); return; }   // نفس الرقم: إذا كان واصل ما بيتكرر
       if (error) { err.textContent = errMsg(error); return; }
+      if (cust) await sb.rpc('pos_set_customer', { p_ref: ref, p_name: cust.name, p_phone: cust.phone }).then(({ error: e }) => { if (e) toast(errMsg(e), 'error'); });
+      clearCustomer();
       syncNow();
       toast(`تم إرسال الطلب #${data.order_id} للمطبخ`, 'success');
       const order = { id: data.order_id, total: data.total, order_type: data.order_type, table_number: data.table_number,
+        customer_name: cust?.name || null, customer_phone: cust?.phone || null,
         created_at: data.created_at, subtotal: data.subtotal, discount: data.discount, service: data.service, tax: data.tax,
         order_items: data.lines.map((l) => ({ item_name: l.item_name, qty: l.qty, note: l.note, unit_price: l.unit_price, unit_discount: l.unit_discount, line_total: l.line_total })) };
       lines = []; tableNo = '';
