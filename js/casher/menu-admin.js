@@ -1,12 +1,13 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=183';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=183';
-import { search as fuzzy } from '../search.js?v=183';
-import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=183';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=183';
-import { ic } from '../icons.js?v=183';
-import { setRoundStep as setStoreStep } from '../price-round.js?v=183';
-import { AI_WORKER_URL } from '../config.js?v=183';
+import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=184';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=184';
+import { search as fuzzy } from '../search.js?v=184';
+import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=184';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=184';
+import { ic } from '../icons.js?v=184';
+import { setRoundStep as setStoreStep } from '../price-round.js?v=184';
+import { AI_WORKER_URL } from '../config.js?v=184';
+import { importModal } from './menu-import.js?v=184';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -23,7 +24,8 @@ export function mount(el, ctx) {
       <span class="row"><button class="btn" data-order type="button">ترتيب المنيو</button>
       <button class="btn" data-cats type="button">الأقسام</button>
       ${ctx.can('prices') ? html`<button class="btn" data-bulkout type="button" title="ضبط سعر السفري والكاونتر لكل المنيو أو لقسم دفعة واحدة">سعر السفري دفعة واحدة</button>
-      <button class="btn" data-round type="button" title="تقريب كل أسعار المنيو لأقرب 5 أو 10">تقريب الأسعار</button>` : ''}</span></div>
+      <button class="btn" data-round type="button" title="تقريب كل أسعار المنيو لأقرب 5 أو 10">تقريب الأسعار</button>
+      <button class="btn" data-import type="button" title="إضافة الأصناف أو تعديل أسعارها من ملف Excel">استيراد من Excel</button>` : ''}</span></div>
     <div class="edit-bar hidden" data-editbar role="status"><span>تعديل الصنف: <strong data-editname></strong></span>
       <button type="button" class="btn btn-sm" data-cancel>إلغاء التعديل</button></div>
     <form class="panel item-form" data-form novalidate>
@@ -593,6 +595,7 @@ export function mount(el, ctx) {
   }
 
   el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-import]')) return importModal({ cats, items, linked: { price: usd, out: usdOut }, onDone: load });
     if (e.target.closest('[data-round]')) return roundModal();
     if (e.target.closest('[data-bulkout]')) return bulkOutModal();
     if (e.target.closest('[data-retry]')) return load();

@@ -618,3 +618,8 @@ fieldset.duties.hidden { display: none; }
 /* اسم الزبون ورقمه للسفري في «طلب جديد» (اختياريان، dd_0054) */
 .pos-cust { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
 .pos-cust.hidden { display: none; }
+
+/* استيراد الأصناف من Excel */
+.imp-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+.imp-table { max-height: 320px; overflow: auto; }
+.imp-up { display: flex; gap: 8px; align-items: center; min-height: 44px; }
