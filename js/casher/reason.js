@@ -1,5 +1,5 @@
 // نافذة «اكتب السبب»: مشتركة لكل إلغاء
-import { html, $, openModal, formData } from '../common.js?v=171';
+import { html, $, openModal, formData } from '../common.js?v=172';
 
 /** يعيد نص السبب، أو null إذا انسكرت النافذة */
 export function askReason(title, label, okLabel = 'تأكيد الإلغاء') {

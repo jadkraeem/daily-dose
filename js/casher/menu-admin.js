@@ -1,9 +1,9 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=171';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=171';
-import { search as fuzzy } from '../search.js?v=171';
-import { sypPrice, parseMoney } from './fx.js?v=171';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=171';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=172';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=172';
+import { search as fuzzy } from '../search.js?v=172';
+import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=172';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=172';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -19,7 +19,8 @@ export function mount(el, ctx) {
     <div class="page-head"><h2>إضافة / تعديل عنصر في المنيو</h2>
       <span class="row"><button class="btn" data-order type="button">ترتيب المنيو</button>
       <button class="btn" data-cats type="button">🗂️ الأقسام</button>
-      ${ctx.can('prices') ? html`<button class="btn" data-bulkout type="button" title="ضبط سعر السفري والكاونتر لكل المنيو أو لقسم دفعة واحدة">سعر السفري دفعة واحدة</button>` : ''}</span></div>
+      ${ctx.can('prices') ? html`<button class="btn" data-bulkout type="button" title="ضبط سعر السفري والكاونتر لكل المنيو أو لقسم دفعة واحدة">سعر السفري دفعة واحدة</button>
+      <button class="btn" data-round type="button" title="تقريب كل أسعار المنيو لأقرب 5 أو 10">تقريب الأسعار</button>` : ''}</span></div>
     <div class="edit-bar hidden" data-editbar role="status"><span>✏️ عم تعدّل: <strong data-editname></strong></span>
       <button type="button" class="btn btn-sm" data-cancel>إلغاء التعديل</button></div>
     <form class="panel" data-form novalidate>
@@ -110,8 +111,9 @@ export function mount(el, ctx) {
     if (c.error || i.error) { setHTML(list, errorTpl(c.error || i.error)); return; }
     cats = c.data;
     if (ctx.can('prices')) {
-      const [f, u] = await Promise.all([sb.from('fx_settings').select('usd_rate').maybeSingle(), sb.from('item_usd').select('item_id, usd, usd_out')]);
+      const [f, u] = await Promise.all([sb.from('fx_settings').select('*').maybeSingle(), sb.from('item_usd').select('item_id, usd, usd_out')]);
       rate = f.error || u.error ? 0 : Number(f.data?.usd_rate || 0);
+      setRoundStep(f.data?.price_round);
       usd = new Map((u.data || []).filter((x) => x.usd != null).map((x) => [x.item_id, Number(x.usd)]));
       usdOut = new Map((u.data || []).filter((x) => x.usd_out != null).map((x) => [x.item_id, Number(x.usd_out)]));
       el.querySelectorAll('[data-usdfield]').forEach((x) => x.classList.toggle('hidden', !rate));
@@ -433,7 +435,7 @@ export function mount(el, ctx) {
       <div class="bulk-out-vals" data-vals>
         <label class="field"><span data-vlabel>نسبة الخصم ٪ (السالب زيادة)</span><input class="input num" name="val" inputmode="decimal" dir="ltr" value="10"></label>
         <label class="field"><span>تقريب السعر إلى</span><select class="input num" name="round">
-          ${[1, 5, 10, 25, 50, 100, 250, 500, 1000].map((r) => html`<option value="${r}" ${r === 5 ? html`selected` : ''}>${r === 1 ? 'بلا تقريب' : `أقرب ${r}`}</option>`)}</select></label></div>
+          ${[1, 5, 10, 25, 50, 100, 250, 500, 1000].map((r) => html`<option value="${r}" ${r === roundStep() ? html`selected` : ''}>${r === 1 ? 'بلا تقريب' : `أقرب ${r}`}</option>`)}</select></label></div>
       <div class="bulk-out-prev" data-prev></div>
       <p class="form-error" role="alert"></p>
       <button class="btn btn-gold" type="submit">تطبيق</button></form>`);
@@ -480,7 +482,47 @@ export function mount(el, ctx) {
     paint();
   }
 
+  // ===== تقريب كل أسعار المنيو لأقرب 5 أو 10 (dd_0048: cafe.round_menu_prices) =====
+  // الإعداد يبقى محفوظاً: أسعار الدولار القادمة تُقرَّب بنفس الخطوة
+  function roundModal() {
+    let step = roundStep() === 10 ? 10 : 5;
+    const m = openModal('تقريب أسعار المنيو', html`<form novalidate class="bulk-out">
+      <p class="muted small">يُقرَّب سعر الطاولة وسعر السفري لكل الأصناف. الأصناف بالليرة تُقرَّب لأقرب رقم، والمربوطة بالدولار تُقرَّب للأعلى، ويبقى الإعداد محفوظاً عند تغيير سعر الصرف.</p>
+      <div class="seg seg-wide" role="radiogroup" aria-label="التقريب">
+        <button type="button" data-step="5" role="radio">لأقرب 5</button>
+        <button type="button" data-step="10" role="radio">لأقرب 10</button></div>
+      <div class="bulk-out-prev" data-prev></div>
+      <p class="form-error" role="alert"></p>
+      <button class="btn btn-gold" type="submit">تطبيق</button></form>`);
+    const f = $('form', m.body);
+    const near = (p) => (p > 0 ? Math.max(step, Math.round(p / step) * step) : p);
+    const next = (it) => {
+      const u = usd.get(it.id), uo = usdOut.get(it.id), up = (x) => Math.ceil(Number((x * rate / step).toFixed(6))) * step;
+      return { p: u != null && rate ? up(u) : near(Number(it.price)), o: uo != null && rate ? up(uo) : it.price_out == null ? null : near(Number(it.price_out)) };
+    };
+    function paint() {
+      f.querySelectorAll('[data-step]').forEach((b) => { const on = Number(b.dataset.step) === step; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+      const ch = items.map((it) => ({ it, n: next(it) })).filter(({ it, n }) => n.p !== Number(it.price) || n.o !== (it.price_out == null ? null : Number(it.price_out)));
+      setHTML($('[data-prev]', f), ch.length ? html`<small class="muted">يتغيّر سعر ${ch.length} صنف من ${items.length}</small><ul>${ch.slice(0, 6).map(({ it, n }) => html`<li><span>${it.name}</span><span class="bulk-p"><span class="num">${money(it.price)}</span><span aria-label="يصبح">←</span><b class="num">${money(n.p)}</b></span></li>`)}</ul>` : html`<small class="muted">كل الأسعار مقرّبة لأقرب ${step} أصلاً.</small>`);
+    }
+    f.addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) { step = Number(b.dataset.step); paint(); } });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('.form-error', f);
+      await withBusy(f.querySelector('[type=submit]'), async () => {
+        const { data, error } = await sb.rpc('round_menu_prices', { p_step: step });
+        if (error) { errEl.textContent = error.code === 'PGRST202' ? 'القاعدة تحتاج ملف التحديث dd_0048.' : errMsg(error); return; }
+        m.close();
+        setRoundStep(step);
+        toast(data.changed ? `قُرِّب سعر ${data.changed} صنف لأقرب ${step}` : `حُفظ التقريب لأقرب ${step}، والأسعار مقرّبة أصلاً`, 'success');
+        load();
+      });
+    });
+    paint();
+  }
+
   el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-round]')) return roundModal();
     if (e.target.closest('[data-bulkout]')) return bulkOutModal();
     if (e.target.closest('[data-retry]')) return load();
     if (e.target.closest('[data-order]')) return orderModal();

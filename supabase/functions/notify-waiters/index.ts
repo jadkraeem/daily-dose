@@ -1,4 +1,4 @@
-// Daily Dose — إشعارات نداءات الطاولات لموبايلات الكراسين
+// Daily Dose — إشعارات نداءات الطاولات لموبايلات الكراسين (المتصفح، وتطبيق أندرويد عبر الاتصال الدائم)
 // بترسل فقط نداءات حقيقية موجودة بالقاعدة ولسا ما انبعتت (فاستدعاؤها المتكرر ما بيعمل إزعاج).
 // مفاتيح الإشعارات بتتولّد هون وبتنحفظ بالقاعدة، ولا بتنكتب بأي ملف.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -79,6 +79,13 @@ Deno.serve(async (req) => {
         if (code === 404 || code === 410) dead.push(s.id);
       }
     })));
+    // تطبيق أندرويد «ديلي دوز» دون Google: بثّ مباشر على قناة كل جهاز + صندوق لما يفوته (dd_0047)
+    for (const call of calls) {
+      const live = (targets[call.kind] ?? []).filter((s) => s.endpoint.startsWith("rt:"));
+      if (!live.length) continue;
+      const { data: n } = await db.rpc("push_live", { p_ids: live.map((s) => s.id), p_msg: { title: `طاولة ${call.table_number}`, body: TEXT[call.kind] ?? "نداء", path: "", cafe: "", tag: `call-${call.id}` } });
+      sent += Number(n) || 0;
+    }
     if (dead.length) await db.from("push_subscriptions").delete().in("id", dead);
     return json({ sent });
   } catch (_e) {

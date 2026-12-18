@@ -1,10 +1,14 @@
 // سعر الصرف والأسعار بالدولار (صاحب المحل فقط). الزبون والكاشير بيشوفوا الليرة بس.
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, confirmDialog } from '../common.js?v=171';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=171';
-import { search as fuzzy } from '../search.js?v=171';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, confirmDialog } from '../common.js?v=172';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=172';
+import { search as fuzzy } from '../search.js?v=172';
 
-/** نفس حساب السيرفر: لأقرب ٥ لفوق (السيرفر هو المعتمد) */
-export const sypPrice = (usd, rate) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
+/** خطوة التقريب من إعداد المحل (dd_0048: fx_settings.price_round = 5 أو 10) */
+let STEP = 5;
+export const setRoundStep = (s) => { STEP = Number(s) === 10 ? 10 : 5; };
+export const roundStep = () => STEP;
+/** نفس حساب السيرفر: لأقرب خطوة لفوق (السيرفر هو المعتمد) */
+export const sypPrice = (usd, rate) => Math.ceil(Number((usd * rate / STEP).toFixed(6))) * STEP;
 /** يقبل أرقام عربية وفاصلة عربية */
 export const parseMoney = (v) => {
   const s = String(v ?? '').trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[٫,]/g, '.');
@@ -20,7 +24,7 @@ export function mount(el) {
 
   async function load() {
     const [f, u, i] = await Promise.all([
-      sb.from('fx_settings').select('usd_rate, updated_at').maybeSingle(),
+      sb.from('fx_settings').select('*').maybeSingle(),
       sb.from('item_usd').select('item_id, usd'),
       sb.from('menu_items').select('id, name, name_en, price, sort').order('category_id').order('sort').order('id'),
     ]);
@@ -31,6 +35,7 @@ export function mount(el) {
       return;
     }
     fx = f.data || {};
+    setRoundStep(fx.price_round);
     usd = new Map(u.data.map((x) => [x.item_id, Number(x.usd)]));
     items = i.data;
     render();
@@ -42,7 +47,7 @@ export function mount(el) {
       <form class="card" data-rate-form novalidate style="max-width:560px;margin-bottom:14px">
         <div class="field"><label for="fx-rate">سعر الدولار الواحد بالليرة</label>
           <input class="input num" id="fx-rate" name="rate" inputmode="decimal" dir="ltr" autocomplete="off" value="${fx.usd_rate ? Number(fx.usd_rate) : ''}"></div>
-        <p class="muted" style="font-size:13px;margin-bottom:10px">${fx.usd_rate ? `آخر تعديل: ${fmtDateTime(fx.updated_at)}` : 'لسا ما تحدد سعر صرف.'} · السعر بالليرة بيتقرّب لأقرب ٥ لفوق · مربوط بالدولار: <b class="num" data-linked>${usd.size}</b> من <b class="num">${items.length}</b></p>
+        <p class="muted" style="font-size:13px;margin-bottom:10px">${fx.usd_rate ? `آخر تعديل: ${fmtDateTime(fx.updated_at)}` : 'لسا ما تحدد سعر صرف.'} · السعر بالليرة يُقرَّب لأقرب ${roundStep()} للأعلى · مربوط بالدولار: <b class="num" data-linked>${usd.size}</b> من <b class="num">${items.length}</b></p>
         <p class="muted" data-summary style="font-size:13px;margin-bottom:10px"></p>
         <p class="form-error" role="alert"></p>
         <button class="btn btn-gold" type="submit">حفظ سعر الصرف</button>

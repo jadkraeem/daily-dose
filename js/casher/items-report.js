@@ -1,9 +1,9 @@
 // تقرير الأصناف (صاحب المحل): كل صنف كم انباع وكم جاب، مين الأكثر والأقل، ومين ما انباع أبدًا
-import { sb, html, setHTML, $, money, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime } from '../common.js?v=171';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=171';
-import { bars, chartCard, attachTips } from './charts.js?v=171';
-import { presetRange, rangeBarTpl } from './reports.js?v=171';
-import { search as fuzzy } from '../search.js?v=171';
+import { sb, html, setHTML, $, money, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime } from '../common.js?v=172';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=172';
+import { bars, chartCard, attachTips } from './charts.js?v=172';
+import { presetRange, rangeBarTpl } from './reports.js?v=172';
+import { search as fuzzy } from '../search.js?v=172';
 
 const SORTS = [
   ['qty', 'الأكثر مبيعًا (كمية)'], ['revenue', 'الأكثر إيرادًا'], ['least', 'الأقل مبيعًا'], ['zero', 'ما انباع أبدًا'], ['trend', 'الأكثر صعودًا'], ['menu', 'ترتيب المنيو'],
