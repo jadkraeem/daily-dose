@@ -2,9 +2,9 @@
 //   • العملاء والديون: دَين على العميل وتسديد منه. الرصيد = ما بقي عليه.
 //   • الموردون والمشتريات: فاتورة شراء ودفعة للمورد (تُسجَّل مصروفاً «مستلزمات»). الرصيد = ما بقي له.
 // الحساب والقفل كله في القاعدة. لا حذف: الإلغاء بسبب ويُسجَّل في سجل التتبع.
-import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, fmtNum, money, fmtDateTime, formData } from '../common.js?v=181';
-import { errorTpl, emptyTpl, loadingTpl, intOr } from './util.js?v=181';
-import { askReason } from './reason.js?v=181';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, fmtNum, money, fmtDateTime, formData } from '../common.js?v=182';
+import { errorTpl, emptyTpl, loadingTpl, intOr } from './util.js?v=182';
+import { askReason } from './reason.js?v=182';
 
 const CFG = {
   credit: {
