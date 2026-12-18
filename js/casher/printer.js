@@ -1,12 +1,12 @@
 // تبويب إعدادات الطباعة: ورقة المطبخ والفاتورة، كل وحدة بقياسها
-import { sb, html, setHTML, $, toast, formData, errMsg, withBusy } from '../common.js?v=187';
-import { kitchenTpl, receiptTpl, receiptDesign, RECEIPT_DEFAULT, RECEIPT_STYLES } from './receipt.js?v=187';
-import { printThermal, measureThermal, previewThermal, getPaper, setPaper, cleanPaper, PAPER_DEFAULT, LIMITS } from './thermal.js?v=187';
+import { sb, html, setHTML, $, toast, formData, errMsg, withBusy } from '../common.js?v=188';
+import { kitchenTpl, receiptTpl, receiptDesign, RECEIPT_DEFAULT, RECEIPT_DISC, RECEIPT_STYLES } from './receipt.js?v=188';
+import { printThermal, measureThermal, previewThermal, getPaper, setPaper, cleanPaper, PAPER_DEFAULT, LIMITS } from './thermal.js?v=188';
 
 // طلب وهمي للتجربة (ما بينحفظ بالنظام)
 const sample = () => ({
   id: 'تجربة', order_type: 'table', table_number: 5, created_at: new Date().toISOString(),
-  subtotal: 650, discount: 0, service: 0, tax: 0, total: 650, payment_method: 'cash', amount_received: 1000, change_due: 350,
+  subtotal: 650, discount: 0, service: 0, tax: 0, pay_discount: 65, pay_discount_pct: 10, total: 585, payment_method: 'cash', amount_received: 1000, change_due: 415,
   order_items: [{ item_name: 'قهوة تركية', qty: 2, note: 'بلا سكر', unit_price: 150, unit_discount: 0, line_total: 300 }, { item_name: 'بان كيك', qty: 1, note: null, unit_price: 350, unit_discount: 0, line_total: 350 }],
 });
 const KINDS = { kitchen: '🎫 ورقة المطبخ', invoice: '🧾 فاتورة الزبون' };
@@ -76,6 +76,8 @@ export function mount(el, ctx) {
           <textarea class="input" id="rc-foot" name="footer" rows="2" maxlength="200">${d.footer}</textarea></div>
         <div class="field"><label for="rc-foot2">سطر صغير تحتها (اختياري)</label>
           <textarea class="input" id="rc-foot2" name="footer2" rows="2" maxlength="200" placeholder="مثلًا: تابعونا على إنستغرام daily_dose_cafesy">${d.footer2}</textarea></div>
+        <div class="field"><label for="rc-disc">السعر بعد الخصم</label><select class="input" id="rc-disc" name="disc">
+          ${Object.entries(RECEIPT_DISC).map(([k, l]) => html`<option value="${k}" ${d.disc === k ? html`selected` : ''}>${l}</option>`)}</select></div>
         <div class="field"><label>شو يبين بالفاتورة</label><div class="rc-flags">
           ${Object.entries(FLAGS).map(([k, l]) => html`<label class="check"><input type="checkbox" name="${k}" ${d[k] ? html`checked` : ''}> ${l}</label>`)}</div></div>
         <p class="form-error" role="alert"></p>

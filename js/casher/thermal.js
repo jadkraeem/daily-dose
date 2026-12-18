@@ -1,6 +1,6 @@
 // طباعة الطابعة الحرارية (TYSSO PRP-300) بلا هوامش. عرض الورق وحجم الخط وطول الورقة من «إعدادات الطباعة».
 // الفاتورة بتنطبع من إطار مخفي معزول عن تنسيقات اللوحة، حتى ما تطلع خلفية أو صفحة فاضية.
-import { setHTML } from '../common.js?v=187';
+import { setHTML } from '../common.js?v=188';
 
 const PAPER_KEY = 'ddpro-paper';   // لكل جهاز إعداداته لأنو الطابعة موصولة فيه
 export const PAPER_DEFAULT = { width: 80, kitchen: { font: 120, min: 81, extra: 2 }, invoice: { font: 100, min: 81, extra: 4 } };
@@ -39,6 +39,7 @@ const css = (body, k) => {
   .items td.n { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .items td.n:last-child { font-weight: bold; padding-inline-end: 0; }
   .items tr:last-child td { border-bottom: 0; }
+  .items del { display: block; font-size: ${px(12)}; font-weight: normal; text-decoration: line-through; text-decoration-thickness: 1.5px; }
   .items .note { padding-inline-start: 0; }
   .ticket { line-height: 1.35; }
   .ticket hr { margin: 1mm 0; }

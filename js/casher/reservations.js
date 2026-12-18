@@ -1,7 +1,7 @@
 // حجوزات الطاولات (dd_0052): الزبون يحجز من المنيو، والكاشير يؤكد أو يسجّل الوصول أو يلغي.
 // الإعدادات (تفعيل الحجز، المدة، الدوام، رقم الهاتف) لصاحب المحل أو من يملك صلاحية «الإعدادات».
-import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, beep } from '../common.js?v=187';
-import { errorTpl, emptyTpl, loadingTpl } from './util.js?v=187';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, beep } from '../common.js?v=188';
+import { errorTpl, emptyTpl, loadingTpl } from './util.js?v=188';
 
 const TZ = 'Asia/Damascus';
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);

@@ -1,7 +1,7 @@
 // تسجيل كل ورقة بتنبعت للطابعة. التسجيل ما بيوقّف الطباعة أبداً:
 // بينحفظ على الجهاز أولاً، وبيرتفع لحاله (وإذا النت مقطوع بيرتفع لما يرجع)
-import { sb } from '../common.js?v=187';
-import { withTimeout, isNetworkError, onOfflineChange } from '../offline.js?v=187';
+import { sb } from '../common.js?v=188';
+import { withTimeout, isNetworkError, onOfflineChange } from '../offline.js?v=188';
 
 const KEY = 'ddpro-print-log';
 const MAX = 300;
@@ -12,7 +12,7 @@ let started = false;
 const read = () => { try { const q = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(q) ? q : []; } catch { return []; } };
 const write = (q) => { try { localStorage.setItem(KEY, JSON.stringify(q.slice(-MAX))); } catch { /* تجاهل */ } };
 
-const ORDER_FIELDS = ['id', 'order_type', 'table_number', 'customer_name', 'customer_phone', 'created_at', 'subtotal', 'discount', 'service', 'tax', 'total', 'payment_method', 'amount_received', 'change_due'];
+const ORDER_FIELDS = ['id', 'order_type', 'table_number', 'customer_name', 'customer_phone', 'created_at', 'subtotal', 'discount', 'service', 'tax', 'total', 'pay_discount', 'pay_discount_pct', 'payment_method', 'amount_received', 'change_due'];
 const LINE_FIELDS = ['item_id', 'item_name', 'qty', 'note', 'unit_price', 'unit_discount', 'line_total'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const slim = (kind, doc) => (kind === 'shift' ? { ...doc } : { ...pick(doc, ORDER_FIELDS), order_items: (doc.order_items || []).map((l) => pick(l, LINE_FIELDS)) });
