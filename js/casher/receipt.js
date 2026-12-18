@@ -1,8 +1,8 @@
 // قوالب الطباعة: فاتورة الزبون وورقة المطبخ
-import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js?v=185';
-import { orderPlace } from '../orders-feed.js?v=185';
-import { printThermal } from './thermal.js?v=185';
-import { logPrint } from './printlog.js?v=185';
+import { sb, html, money, fmtNum, fmtDateTime, fmtTime, toast, errMsg } from '../common.js?v=186';
+import { orderPlace } from '../orders-feed.js?v=186';
+import { printThermal } from './thermal.js?v=186';
+import { logPrint } from './printlog.js?v=186';
 
 const METHOD = { cash: 'كاش', card: 'بطاقة' };
 
@@ -99,6 +99,7 @@ export const shiftTpl = (s) => html`<div class="receipt">
     <div class="line"><span>مبيعات كاش</span><span>${money(s.cash_sales)}</span></div>
     <div class="line"><span>مبيعات بطاقة</span><span>${money(s.card_sales)}</span></div>
     <div class="line"><span>مصاريف من الصندوق</span><span>${money(s.cash_expenses)}</span></div>
+    ${s.other_in ? html`<div class="line"><span>عربون الطلبات المسبقة</span><span>${money(s.other_in)}</span></div>` : ''}
     <hr>
     <div class="line"><span>المتوقع</span><span>${money(s.expected_cash)}</span></div>
     <div class="line"><span>المعدود</span><span>${s.counted_cash != null ? money(s.counted_cash) : '—'}</span></div>

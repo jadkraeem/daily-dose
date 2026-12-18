@@ -1,10 +1,10 @@
 // الوردية والصندوق: فتح وردية، متابعة الصندوق، إغلاق بعدّ الكاش
-import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=185';
-import { queue } from '../offline.js?v=185';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=185';
-import { printThermal } from './thermal.js?v=185';
-import { shiftTpl } from './receipt.js?v=185';
-import { logPrint } from './printlog.js?v=185';
+import { sb, html, setHTML, $, money, fmtDateTime, errMsg, toast, withBusy, confirmDialog, formData } from '../common.js?v=186';
+import { queue } from '../offline.js?v=186';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=186';
+import { printThermal } from './thermal.js?v=186';
+import { shiftTpl } from './receipt.js?v=186';
+import { logPrint } from './printlog.js?v=186';
 
 export function mount(el, ctx) {
   let history = [];
@@ -36,6 +36,7 @@ export function mount(el, ctx) {
           <div class="kpi ok"><small>💵 مبيعات كاش</small><b>${money(s.cash_sales)}</b></div>
           <div class="kpi"><small>💳 مبيعات بطاقة</small><b>${money(s.card_sales)}</b></div>
           <div class="kpi danger"><small>مصاريف من الصندوق</small><b>${money(s.cash_expenses)}</b></div>
+          ${s.other_in ? html`<div class="kpi"><small>عربون الطلبات المسبقة</small><b>${money(s.other_in)}</b></div>` : ''}
           <div class="kpi gold"><small>المتوقع في الصندوق الآن</small><b>${money(s.expected_cash)}</b></div>
           <div class="kpi"><small>طلبات محصّلة</small><b class="num">${s.paid_orders}</b></div>
         </div>`}

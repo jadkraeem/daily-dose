@@ -619,6 +619,11 @@ fieldset.duties.hidden { display: none; }
 .pos-cust { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
 .pos-cust.hidden { display: none; }
 
+/* الطلبات المسبقة */
+.pre-item.is-off { opacity: .6; }
+.pre-item p { margin: 4px 0; overflow-wrap: anywhere; }
+.pre-text { white-space: pre-line; }
+
 /* المساعدة */
 .help-search { max-width: 340px; }
 .help-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
