@@ -1,6 +1,6 @@
 // تبويب الشبكة: قفل الطلب على واي فاي الكافيه (المدير والكاشير)
-import { sb, html, setHTML, $, $$, toast, errMsg, withBusy, confirmDialog } from '../common.js?v=188';
-import { loadingTpl, errorTpl, switchTpl } from './util.js?v=188';
+import { sb, html, setHTML, $, $$, toast, errMsg, withBusy, confirmDialog } from '../common.js?v=189';
+import { loadingTpl, errorTpl, switchTpl } from './util.js?v=189';
 
 export function mount(el, ctx) {
   let lock = false;

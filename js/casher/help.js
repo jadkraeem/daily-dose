@@ -1,7 +1,7 @@
 // المساعدة: تعليمات كل قسم، ويظهر لكل حساب تعليمات الأقسام المفتوحة له فقط (ctx.tabs).
 // عند تغيير اسم زر في البرنامج غيّره هنا أيضاً. m: لصاحب المحل فقط.
-import { html, setHTML, $ } from '../common.js?v=188';
-import { search as fuzzy } from '../search.js?v=188';
+import { html, setHTML, $ } from '../common.js?v=189';
+import { search as fuzzy } from '../search.js?v=189';
 
 const q = (title, ...steps) => ({ title, steps });
 const own = (title, ...steps) => ({ title, steps, m: true });

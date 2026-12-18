@@ -1,8 +1,8 @@
 // استيراد أصناف المنيو من ملف Excel أو CSV: ملف ← معاينة (جديد / موجود / خطأ) ← استيراد.
 // «تنزيل ملف الأصناف» يعطي المنيو الحالي ملفاً، فيُعدَّل في Excel ثم يُستورد. الموجود لا يتكرر.
-import { sb, html, setHTML, $, money, toast, errMsg, openModal } from '../common.js?v=188';
-import { readSheet, writeXlsx } from './sheet.js?v=188';
-import { familyOf } from '../menu-order.js?v=188';
+import { sb, html, setHTML, $, money, toast, errMsg, openModal } from '../common.js?v=189';
+import { readSheet, writeXlsx } from './sheet.js?v=189';
+import { familyOf } from '../menu-order.js?v=189';
 
 const BATCH = 200;
 const HEADS = [['category', 'القسم'], ['name', 'اسم الصنف'], ['price', 'السعر'], ['price_out', 'سعر السفري'], ['description', 'الوصف'], ['name_en', 'الاسم بالإنكليزية']];

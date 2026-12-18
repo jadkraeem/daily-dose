@@ -1,7 +1,7 @@
 // تسجيل كل ورقة بتنبعت للطابعة. التسجيل ما بيوقّف الطباعة أبداً:
 // بينحفظ على الجهاز أولاً، وبيرتفع لحاله (وإذا النت مقطوع بيرتفع لما يرجع)
-import { sb } from '../common.js?v=188';
-import { withTimeout, isNetworkError, onOfflineChange } from '../offline.js?v=188';
+import { sb } from '../common.js?v=189';
+import { withTimeout, isNetworkError, onOfflineChange } from '../offline.js?v=189';
 
 const KEY = 'ddpro-print-log';
 const MAX = 300;

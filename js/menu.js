@@ -1,8 +1,8 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=188';
-import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=188';
-import { suggestForLine } from './search.js?v=188';
-import { roundedOff, loadRoundStep } from './price-round.js?v=188';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=189';
+import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=189';
+import { suggestForLine } from './search.js?v=189';
+import { roundedOff, loadRoundStep } from './price-round.js?v=189';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -503,7 +503,8 @@ const hadCache = showCachedMenu();
     }
     if (data && tableFromQR && !isTakeaway() && data.table_valid === false) { tableFromQR = null; showWhere(); }
   } catch (e) { /* إذا فشل الفحص بيضل المنيو مفتوح، والسيرفر بيرفض الطلب من برّا */ }
-  const refresh = () => { loadMenu().catch(() => {}); loadTape().catch(() => {}); loadTapeStyle().catch(() => {}); };
+  let lastRefresh = Date.now();
+  const refresh = () => { lastRefresh = Date.now(); loadMenu().catch(() => {}); loadTape().catch(() => {}); loadTapeStyle().catch(() => {}); };
   // أول تحميل. إذا فشل منكمّل التحديث لحتى يرجع النت
   try { await first; }
   catch (e) { if (!hadCache && $('menuState')) $('menuState').textContent = 'ما قدرنا نحمّل المنيو. تأكد من الإنترنت وحدّث الصفحة.'; }
@@ -512,14 +513,20 @@ const hadCache = showCachedMenu();
   document.fonts && document.fonts.ready.then(() => DDTape.speed($('tape'), tapeStyle.tape_speed));
 
   // 1) لحظي: أي تعديل من الكاشير (سعر، «نفد»، صنف جديد، عرض، فعالية، مظهر الشريط) بيوصل فورًا
-  let live = null;
+  let live = null, liveOn = false;
   function subscribeLive() {
     if (live) dbClient.removeChannel(live);
-    live = dbClient.channel('menu-updates').on('broadcast', { event: 'changed' }, () => refresh()).subscribe();
+    liveOn = false;
+    const ch = live = dbClient.channel('menu-updates').on('broadcast', { event: 'changed' }, () => refresh());
+    ch.subscribe((status) => {
+      if (ch !== live) return;   // قناة قديمة أُغلقت
+      liveOn = status === 'SUBSCRIBED';
+      if (liveOn) refresh();   // ما فات أثناء الانقطاع
+    });
   }
   subscribeLive();
-  // 2) شبكة أمان: الجوال بيقطع الاتصال الحي لما الشاشة تنطفي. منحدّث كل 8 ثواني وعند الرجوع للصفحة (وبس إذا في تغيير بنعيد الرسم)
-  setInterval(() => { if (!document.hidden) refresh(); }, 8000);
+  // 2) شبكة أمان: تحديث كل دقيقة ما دام الاتصال الحي يعمل، وكل 8 ثوانٍ إذا انقطع، وعند الرجوع للصفحة
+  setInterval(() => { if (!document.hidden && Date.now() - lastRefresh >= (liveOn ? 60000 : 7500)) refresh(); }, 8000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { subscribeLive(); loadLoyalty(); } });
   addEventListener('online', subscribeLive);
 })();
