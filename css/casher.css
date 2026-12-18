@@ -577,3 +577,6 @@ fieldset.duties.hidden { display: none; }
 .if-sug-wait { display: inline-block; margin-block-start: 6px; }
 .tile .item-en { margin: 0; text-align: end; }
 .tile .item-desc { margin: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* اختيار صاحب الصلاحيات (dd_0050) */
+.perm-who { display: grid; gap: 8px; margin-bottom: 14px; max-width: 520px; }
+.perm-row.is-inherited { opacity: .7; cursor: default; }

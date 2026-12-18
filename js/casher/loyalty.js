@@ -1,8 +1,8 @@
 // بطاقات الولاء: بحث، ختم، تسليم هدية، بطاقة جديدة، والإعدادات (صاحب المحل)
-import { sb, html, setHTML, $, errMsg, toast, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=174';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=174';
-import { scanCard } from './scan.js?v=174';
-import { wheelGet, openWheel, wheelSettings } from './wheel.js?v=174';
+import { sb, html, setHTML, $, errMsg, toast, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=175';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=175';
+import { scanCard } from './scan.js?v=175';
+import { wheelGet, openWheel, wheelSettings } from './wheel.js?v=175';
 
 export function mount(el, ctx) {
   let cards = [];

@@ -1,45 +1,45 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=174';
+import { DB_SCHEMA } from '../config.js?v=175';
 import { money,
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
   toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=174';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=174';
-import { mountAssistant } from '../assistant.js?v=174';
-import { printThermal } from './thermal.js?v=174';
-import { kitchenTpl, printKitchen } from './receipt.js?v=174';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange, isOrderEntry } from '../offline.js?v=174';
-import { mountNetBar } from './netbar.js?v=174';
-import * as dashboardTab from './dashboard.js?v=174';
-import * as posTab from './pos.js?v=174';
-import * as ordersTab from './orders.js?v=174';
-import * as shiftsTab from './shifts.js?v=174';
-import * as expensesTab from './expenses.js?v=174';
-import * as menuTab from './menu-admin.js?v=174';
-import * as inventoryTab from './inventory.js?v=174';
-import * as tablesTab from './tables.js?v=174';
-import * as offersTab from './offers.js?v=174';
-import * as eventsTab from './events.js?v=174';
-import * as reportsTab from './reports.js?v=174';
-import * as stocktakeTab from './stocktake.js?v=174';
-import * as costingTab from './costing.js?v=174';
-import { fmtQty, levelOf } from './ingredients.js?v=174';
-import * as itemsReportTab from './items-report.js?v=174';
-import * as backupTab from './backup.js?v=174';
-import * as staffTab from './staff.js?v=174';
-import * as wifiTab from './wifi.js?v=174';
-import * as settingsTab from './settings.js?v=174';
-import * as printerTab from './printer.js?v=174';
-import * as fxTab from './fx.js?v=174';
-import * as employeesTab from './employees.js?v=174';
-import * as auditTab from './audit.js?v=174';
-import * as printLogTab from './print-history.js?v=174';
-import { startPrintLog } from './printlog.js?v=174';
-import * as loyaltyTab from './loyalty.js?v=174';
-import * as alertsTab from './alerts.js?v=174';
-import * as permsTab from './permissions.js?v=174';
+} from '../common.js?v=175';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=175';
+import { mountAssistant } from '../assistant.js?v=175';
+import { printThermal } from './thermal.js?v=175';
+import { kitchenTpl, printKitchen } from './receipt.js?v=175';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange, isOrderEntry } from '../offline.js?v=175';
+import { mountNetBar } from './netbar.js?v=175';
+import * as dashboardTab from './dashboard.js?v=175';
+import * as posTab from './pos.js?v=175';
+import * as ordersTab from './orders.js?v=175';
+import * as shiftsTab from './shifts.js?v=175';
+import * as expensesTab from './expenses.js?v=175';
+import * as menuTab from './menu-admin.js?v=175';
+import * as inventoryTab from './inventory.js?v=175';
+import * as tablesTab from './tables.js?v=175';
+import * as offersTab from './offers.js?v=175';
+import * as eventsTab from './events.js?v=175';
+import * as reportsTab from './reports.js?v=175';
+import * as stocktakeTab from './stocktake.js?v=175';
+import * as costingTab from './costing.js?v=175';
+import { fmtQty, levelOf } from './ingredients.js?v=175';
+import * as itemsReportTab from './items-report.js?v=175';
+import * as backupTab from './backup.js?v=175';
+import * as staffTab from './staff.js?v=175';
+import * as wifiTab from './wifi.js?v=175';
+import * as settingsTab from './settings.js?v=175';
+import * as printerTab from './printer.js?v=175';
+import * as fxTab from './fx.js?v=175';
+import * as employeesTab from './employees.js?v=175';
+import * as auditTab from './audit.js?v=175';
+import * as printLogTab from './print-history.js?v=175';
+import { startPrintLog } from './printlog.js?v=175';
+import * as loyaltyTab from './loyalty.js?v=175';
+import * as alertsTab from './alerts.js?v=175';
+import * as permsTab from './permissions.js?v=175';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
@@ -74,7 +74,7 @@ const GROUPS = [
     { key: 'employees', icon: '👥', label: 'الموظفين والرواتب', mod: employeesTab, roles: M, perm: 'employees' },
     { key: 'audit', icon: '🕵️', label: 'سجل التتبع', mod: auditTab, roles: M, perm: 'audit' },
     { key: 'permissions', icon: '🛡️', label: 'الصلاحيات', mod: permsTab, roles: M },
-    { key: 'settings', icon: '⚙️', label: 'الإعدادات', mod: settingsTab, roles: M },
+    { key: 'settings', icon: '⚙️', label: 'الإعدادات', mod: settingsTab, roles: M, perm: 'settings' },
   ] },
 ];
 
