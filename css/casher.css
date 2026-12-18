@@ -619,6 +619,15 @@ fieldset.duties.hidden { display: none; }
 .pos-cust { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
 .pos-cust.hidden { display: none; }
 
+/* المساعدة */
+.help-search { max-width: 340px; }
+.help-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.help-tabs.hidden { display: none; }
+.help-list { display: grid; gap: 10px; }
+.panel.help-item { display: block; margin: 0; }
+.help-item summary { cursor: pointer; font-weight: 800; min-height: 32px; }
+.help-item ol { margin: 10px 0 0; padding-inline-start: 22px; display: grid; gap: 6px; line-height: 1.8; }
+
 /* استيراد الأصناف من Excel */
 .imp-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
 .imp-table { max-height: 320px; overflow: auto; }

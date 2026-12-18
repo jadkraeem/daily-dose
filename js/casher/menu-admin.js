@@ -1,13 +1,13 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=184';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=184';
-import { search as fuzzy } from '../search.js?v=184';
-import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=184';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=184';
-import { ic } from '../icons.js?v=184';
-import { setRoundStep as setStoreStep } from '../price-round.js?v=184';
-import { AI_WORKER_URL } from '../config.js?v=184';
-import { importModal } from './menu-import.js?v=184';
+import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=185';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=185';
+import { search as fuzzy } from '../search.js?v=185';
+import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=185';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=185';
+import { ic } from '../icons.js?v=185';
+import { setRoundStep as setStoreStep } from '../price-round.js?v=185';
+import { AI_WORKER_URL } from '../config.js?v=185';
+import { importModal } from './menu-import.js?v=185';
 
 export function mount(el, ctx) {
   let cats = [];

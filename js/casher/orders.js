@@ -1,17 +1,17 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=184';
+import { DB_SCHEMA } from '../config.js?v=185';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, fmtDateTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=184';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=184';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=184';
-import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=184';
-import { askReason } from './reason.js?v=184';
-import { openPayment } from './payment.js?v=184';
-import { searchSorted } from '../search.js?v=184';
-import { recall, lineName } from '../offline.js?v=184';
-import { roundUp } from '../price-round.js?v=184';
+} from '../common.js?v=185';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=185';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=185';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=185';
+import { askReason } from './reason.js?v=185';
+import { openPayment } from './payment.js?v=185';
+import { searchSorted } from '../search.js?v=185';
+import { recall, lineName } from '../offline.js?v=185';
+import { roundUp } from '../price-round.js?v=185';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
