@@ -1,6 +1,7 @@
 // النسخ الاحتياطي: نسخة هلق، أو تلقائية يومي/أسبوعي على هالجهاز، والملف بينحفظ باللابتوب وبينبعت عالواتس
-import { sb, html, setHTML, $, toast, errMsg, withBusy, fmtDateTime, waLinkNumber } from '../common.js?v=189';
-import { isOffline } from '../offline.js?v=189';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, fmtDateTime, waLinkNumber } from '../common.js?v=190';
+import { isOffline } from '../offline.js?v=190';
+import { mountRestore } from './restore.js?v=190';
 
 const PLAN_KEY = 'ddpro-backup-plan';
 const LOG_KEY = 'ddpro-backup-log';
@@ -132,7 +133,11 @@ export function startBackupScheduler() {
 }
 
 // ---------- التبويب ----------
-export function mount(el) {
+export function mount(root, ctx) {
+  // الاسترجاع لصاحب المحل فقط، في مكان مستقل حتى لا يُعاد رسمه مع النسخ
+  setHTML(root, html`<div data-bk></div><div data-rs></div>`);
+  const el = $('[data-bk]', root);
+  if (ctx.isManager) mountRestore($('[data-rs]', root)).catch(() => {});
   async function render() {
     const plan = getPlan();
     const log = getLog();

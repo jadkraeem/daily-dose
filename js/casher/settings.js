@@ -1,7 +1,7 @@
 // تبويب الإعدادات (المدير)
-import { sb, html, setHTML, $, toast, errMsg, withBusy, formData } from '../common.js?v=189';
-import { loadingTpl, errorTpl } from './util.js?v=189';
-import { mountReport } from './report-push.js?v=189';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, formData } from '../common.js?v=190';
+import { loadingTpl, errorTpl } from './util.js?v=190';
+import { mountReport } from './report-push.js?v=190';
 
 export function mount(el, ctx) {
   async function load() {

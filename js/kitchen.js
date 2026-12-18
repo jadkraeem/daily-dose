@@ -4,10 +4,10 @@
 import {
   sb, html, setHTML, $, staffGate, signOut, elapsed, minutesSince, fmtTime,
   soundButton, soundOn, audioReady, beep, toast, toastError, withBusy, ROLE_LABELS, themeButtonTpl, sectionOff, renderSectionOff,
-} from './common.js?v=189';
-import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js?v=189';
-import { mountAssistant } from './assistant.js?v=189';
-import { pinPad } from './pin-pad.js?v=189';
+} from './common.js?v=190';
+import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js?v=190';
+import { mountAssistant } from './assistant.js?v=190';
+import { pinPad } from './pin-pad.js?v=190';
 
 const root = $('#app');
 let lateMinutes = 15;
