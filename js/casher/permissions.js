@@ -1,7 +1,7 @@
 // الصلاحيات (لصاحب المحل): يفتح للكاشير عمليات كانت لصاحب المحل وحده (dd_0046).
 // القفل الحقيقي بالقاعدة (cafe_private.can)، وهون اختيار وحفظ بس.
-import { sb, html, setHTML, $, toast, errMsg, withBusy } from '../common.js?v=173';
-import { loadingTpl, errorTpl } from './util.js?v=173';
+import { sb, html, setHTML, $, toast, errMsg, withBusy } from '../common.js?v=174';
+import { loadingTpl, errorTpl } from './util.js?v=174';
 
 const GROUPS = [
   { title: 'البيع والطلبات', items: [

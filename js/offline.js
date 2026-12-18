@@ -4,7 +4,8 @@
 //   - طابور طلبات بيترفع لحاله لما يرجع النت
 //   - كل طلب إله رقم فريد (ref) فالسيرفر ما بيسجّله مرتين
 // =========================================================
-import { sb } from './common.js?v=173';
+import { sb } from './common.js?v=174';
+import { roundedOff } from './price-round.js?v=174';
 
 const QUEUE = 'ddpro-offline-queue';
 const SEQ = 'ddpro-offline-seq';
@@ -171,6 +172,7 @@ export function quoteLocal({ items, offers, settings, cats, type }, lines) {
       const d = o.discount_type === 'percent' ? Math.round(it.price * o.discount_value / 100) : Math.round(o.discount_value);
       off = Math.max(off, Math.min(it.price, d));
     });
+    off = roundedOff(it.price, off);   // السعر بعد الخصم مقرَّب للأعلى كما في الخادم
     const name = lineName(it, items, cats);
     if (l.price != null) return { item_name: name, qty: l.qty, note: l.note, unit_price: l.price, unit_discount: 0, line_total: l.price * l.qty };
     return { item_name: name, qty: l.qty, note: l.note, unit_price: it.price, unit_discount: off, line_total: (it.price - off) * l.qty };

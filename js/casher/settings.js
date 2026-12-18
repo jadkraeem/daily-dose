@@ -1,6 +1,6 @@
 // تبويب الإعدادات (المدير)
-import { sb, html, setHTML, $, toast, errMsg, withBusy, formData } from '../common.js?v=173';
-import { loadingTpl, errorTpl } from './util.js?v=173';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, formData } from '../common.js?v=174';
+import { loadingTpl, errorTpl } from './util.js?v=174';
 
 export function mount(el, ctx) {
   async function load() {

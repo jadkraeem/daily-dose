@@ -1,7 +1,8 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=173';
-import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=173';
-import { suggestForLine } from './search.js?v=173';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=174';
+import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=174';
+import { suggestForLine } from './search.js?v=174';
+import { roundedOff, loadRoundStep } from './price-round.js?v=174';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -75,7 +76,7 @@ function discountOf(m) {
     const d = o.discount_type === 'percent' ? Math.round(m.price * o.discount_value / 100) : Math.round(o.discount_value);
     best = Math.max(best, Math.min(m.price, d));
   });
-  return best;
+  return roundedOff(m.price, best);   // السعر بعد الخصم مقرَّب للأعلى كما في الخادم
 }
 
 let menuSig = '';
@@ -92,7 +93,8 @@ async function loadMenu() {
   const [{ data: cats, error: e1 }, { data: prods, error: e2 }, { data: offs, error: e3 }] = await Promise.all([
     dbClient.from('categories').select('id, name, sort').order('sort').order('id'),
     dbClient.from('menu_items').select('id, category_id, name, name_en, description, price, price_out, sort, sold_out, off_label').order('sort').order('id'),
-    dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at').order('id')
+    dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at').order('id'),
+    loadRoundStep(dbClient)   // خطوة التقريب للمعاينة
   ]);
   if (e1 || e2 || e3 || !prods) throw (e1 || e2 || e3 || new Error('no data'));
   try { localStorage.setItem(MENU_CACHE, JSON.stringify({ cats, prods, offs })); } catch { /* التخزين ممتلئ أو محجوب */ }

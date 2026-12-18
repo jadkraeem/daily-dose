@@ -1,8 +1,9 @@
 // نافذة التحصيل (مشتركة: الطلبات، نقطة البيع، الرئيسية)
-import { sb, html, setHTML, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=173';
-import { orderPlace } from '../orders-feed.js?v=173';
-import { printInvoice, printInvoiceOffline } from './receipt.js?v=173';
-import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js?v=173';
+import { sb, html, setHTML, $, $$, money, fmtNum, errMsg, toast, withBusy, openModal } from '../common.js?v=174';
+import { orderPlace } from '../orders-feed.js?v=174';
+import { roundUp, loadRoundStep } from '../price-round.js?v=174';
+import { printInvoice, printInvoiceOffline } from './receipt.js?v=174';
+import { isOffline, isNetworkError, markDown, enqueuePay, isPaidLocally } from '../offline.js?v=174';
 
 /** فئات تقريب سريعة للمبلغ المستلم */
 function quickAmounts(total) {
@@ -27,7 +28,9 @@ export function openPayment(order, ctx) {
     const had = Number(order.pay_discount_pct) > 0;
     const disc = { on: had, pct: had ? Number(order.pay_discount_pct) : 0, reason: had ? order.pay_discount_reason || '' : '' };
     const base = Number(order.total) + (had ? Number(order.pay_discount || 0) : 0);
-    const cut = () => (disc.on && disc.pct > 0 ? Math.round((base * disc.pct) / 100) : 0);
+    // الإجمالي بعد الخصم مقرَّب للأعلى بخطوة المحل (نفس الخادم: dd_0049)
+    const cut = () => (disc.on && disc.pct > 0 ? base - Math.min(base, roundUp(base - Math.round((base * disc.pct) / 100))) : 0);
+    loadRoundStep(sb);
     const net = () => base - cut();
     const m = openModal(`تحصيل — طلب #${order.id}`, html`
       <p class="muted" style="text-align:center">${orderPlace(order)}</p>

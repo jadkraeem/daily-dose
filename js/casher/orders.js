@@ -1,16 +1,17 @@
 // قسم الطلبات: المفتوحة (لحظية) + السجل
-import { DB_SCHEMA } from '../config.js?v=173';
+import { DB_SCHEMA } from '../config.js?v=174';
 import {
   sb, html, setHTML, $, money, elapsed, minutesSince, fmtTime, fmtDateTime, toast, toastError,
   withBusy, errMsg, confirmDialog, openModal, todayYMD, dayStart, addDays, STATUS_LABELS, STATUS_BADGE,
-} from '../common.js?v=173';
-import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=173';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=173';
-import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=173';
-import { askReason } from './reason.js?v=173';
-import { openPayment } from './payment.js?v=173';
-import { searchSorted } from '../search.js?v=173';
-import { recall, lineName } from '../offline.js?v=173';
+} from '../common.js?v=174';
+import { changeStatus, orderPlace, ORDER_SELECT } from '../orders-feed.js?v=174';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=174';
+import { printInvoice, printTicket, printKitchen, groupLines } from './receipt.js?v=174';
+import { askReason } from './reason.js?v=174';
+import { openPayment } from './payment.js?v=174';
+import { searchSorted } from '../search.js?v=174';
+import { recall, lineName } from '../offline.js?v=174';
+import { roundUp } from '../price-round.js?v=174';
 
 const NEXT = {
   new: [{ to: 'preparing', label: 'بدء التحضير', cls: 'btn-gold' }],
@@ -452,7 +453,7 @@ export function mount(el, ctx) {
     const origPct = Number(o.pay_discount_pct) || 0;
     let pct = origPct;
     const gross = () => lines.reduce((a, l) => a + (l.qty ? unit(l) * l.qty : 0), 0) + added.reduce((a, x) => a + x.price * x.qty, 0);
-    const total = () => gross() - Math.round((gross() * pct) / 100);   // تقريبي (الخدمة والضريبة يحسبهما الخادم)
+    const total = () => (pct > 0 ? Math.min(gross(), roundUp(gross() - Math.round((gross() * pct) / 100))) : gross());   // تقريبي (الخدمة والضريبة يحسبهما الخادم)
     const paint = () => setHTML(box, html`${lines.map((l, i) => html`<div class="edit-line ${l.qty ? '' : 'removed'}" data-i="${i}">
         <div class="el-head"><b>${l.name}</b><span class="num muted">${l.qty ? money(unit(l) * l.qty) : 'منشال'}</span></div>
         <div class="el-ctrl">

@@ -1,7 +1,7 @@
 // سعر الصرف والأسعار بالدولار (صاحب المحل فقط). الزبون والكاشير بيشوفوا الليرة بس.
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, confirmDialog } from '../common.js?v=173';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=173';
-import { search as fuzzy } from '../search.js?v=173';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, confirmDialog } from '../common.js?v=174';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=174';
+import { search as fuzzy } from '../search.js?v=174';
 
 /** خطوة التقريب من إعداد المحل (dd_0048: fx_settings.price_round = 5 أو 10) */
 let STEP = 5;

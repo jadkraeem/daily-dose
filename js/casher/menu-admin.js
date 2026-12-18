@@ -1,11 +1,12 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=173';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=173';
-import { search as fuzzy } from '../search.js?v=173';
-import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=173';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=173';
-import { ic } from '../icons.js?v=173';
-import { AI_WORKER_URL } from '../config.js?v=173';
+import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=174';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=174';
+import { search as fuzzy } from '../search.js?v=174';
+import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=174';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=174';
+import { ic } from '../icons.js?v=174';
+import { setRoundStep as setStoreStep } from '../price-round.js?v=174';
+import { AI_WORKER_URL } from '../config.js?v=174';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -514,7 +515,7 @@ export function mount(el, ctx) {
         const uo = Math.round((mode === 'pct' ? u * (1 - n / 100) : u - n / rate) * 100) / 100;
         return uo >= 0.01 ? sypPrice(uo, rate) : null;
       }
-      const v = Math.round((mode === 'pct' ? it.price * (1 - n / 100) : it.price - n) / rnd) * rnd;
+      const v = Math.ceil(Number(((mode === 'pct' ? it.price * (1 - n / 100) : it.price - n) / rnd).toFixed(6))) * rnd;
       return v > 0 ? v : null;
     };
     function paint() {
@@ -554,7 +555,7 @@ export function mount(el, ctx) {
   function roundModal() {
     let step = roundStep() === 10 ? 10 : 5;
     const m = openModal('تقريب أسعار المنيو', html`<form novalidate class="bulk-out">
-      <p class="muted small">يُقرَّب سعر الطاولة وسعر السفري لكل الأصناف. الأصناف بالليرة تُقرَّب لأقرب رقم، والمربوطة بالدولار تُقرَّب للأعلى، ويبقى الإعداد محفوظاً عند تغيير سعر الصرف.</p>
+      <p class="muted small">يُقرَّب سعر الطاولة وسعر السفري لكل الأصناف. كل الأسعار تُقرَّب للأعلى، ويُطبَّق الإعداد نفسه على العروض وخصم الفاتورة وسعر السفري وأسعار الدولار عند تغيير سعر الصرف.</p>
       <div class="seg seg-wide" role="radiogroup" aria-label="التقريب">
         <button type="button" data-step="5" role="radio">لأقرب 5</button>
         <button type="button" data-step="10" role="radio">لأقرب 10</button></div>
@@ -562,7 +563,7 @@ export function mount(el, ctx) {
       <p class="form-error" role="alert"></p>
       <button class="btn btn-gold" type="submit">تطبيق</button></form>`);
     const f = $('form', m.body);
-    const near = (p) => (p > 0 ? Math.max(step, Math.round(p / step) * step) : p);
+    const near = (p) => (p > 0 ? Math.max(step, Math.ceil(p / step) * step) : p);
     const next = (it) => {
       const u = usd.get(it.id), uo = usdOut.get(it.id), up = (x) => Math.ceil(Number((x * rate / step).toFixed(6))) * step;
       return { p: u != null && rate ? up(u) : near(Number(it.price)), o: uo != null && rate ? up(uo) : it.price_out == null ? null : near(Number(it.price_out)) };
@@ -582,6 +583,7 @@ export function mount(el, ctx) {
         m.close();
         setRoundStep(step);
         toast(data.changed ? `قُرِّب سعر ${data.changed} صنف لأقرب ${step}` : `حُفظ التقريب لأقرب ${step}، والأسعار مقرّبة أصلاً`, 'success');
+        setStoreStep(step);
         load();
       });
     });
