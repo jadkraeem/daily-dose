@@ -241,3 +241,9 @@ grant execute on function public.place_order(uuid, text, jsonb) to anon, authent
 - صلاحيات الكاشير الواحد تضاف فوق صلاحيات الكل (تظهر الموروثة معلّمة وغير قابلة للتعديل).
 - مفتاح جديد `settings` (الإعدادات العامة) يفتح تبويب الإعدادات للكاشير.
 - التخزين في `cafe_private.user_perms`، و`can()` و`my_perms()` يجمعان الاثنين. الدوال: `cafe.perms_users()` و`cafe.perms_user_save(user, perms)`.
+
+## تطبيق أندرويد «ديلي دوز»
+- تطبيق واحد للجميع (مستودع `dailydose-app`)، يفتح `app.html`: دخول برمز الموظف أو البريد، ثم الانتقال وحده إلى شاشة الدور.
+- داخل التطبيق: إذا فُتحت صفحة لا تناسب الدور ينتقل مباشرة إلى الصفحة الصحيحة، ولا يظهر زر «ثبّت التطبيق».
+- إشعارات الصالة دون Google: في التطبيق يظهر «تفعيل الإشعارات»، فيُسجَّل الجهاز (`save_push_live`) وتعمل خدمة الاتصال الدائم. الخروج يلغي تسجيل الجهاز.
+- التنزيل: https://github.com/jadkraeem/dailydose-app/releases/latest/download/dailydose.apk

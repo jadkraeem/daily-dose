@@ -1,7 +1,7 @@
 // =========================================================
 // Daily Dose — أدوات مشتركة لكل الصفحات
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=175';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=176';
 
 const PROFILE_KEY = 'ddpro-cache-profile';   // لفتح الكاشير وقت انقطاع النت
 const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
@@ -415,6 +415,8 @@ export function staffGate({ root, allowed, title, onReady, login, offline = fals
       const [page, label] = profile.role === 'kitchen' ? ['kitchen.html', 'شاشة المطبخ']
         : ['waiter', 'shisha'].includes(profile.role) ? ['waiter.html', 'تطبيق الصالة']
           : ['casher.html', 'لوحة الكاشير'];
+      // داخل تطبيق أندرويد: ننتقل مباشرة إلى شاشة الدور
+      if (window.Capacitor?.isNativePlatform?.()) { location.replace(page); return; }
       const link = `<p style="margin:10px 0"><a href="${page}">الانتقال إلى ${label} ←</a></p>`;
       renderBlocked(root, 'لا تملك صلاحية لهذه الصفحة', `دورك: ${ROLE_LABELS[profile.role]}`, link);
       return;

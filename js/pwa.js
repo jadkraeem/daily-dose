@@ -17,7 +17,7 @@
 
   var page = (location.pathname.split('/').pop() || 'index.html');
   var isStaffPage = page === 'casher.html' || page === 'kitchen.html' || page === 'waiter.html';
-  var installed = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var installed = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || !!window.Capacitor;
   if (!isStaffPage || installed) return;
 
   var KEY = 'ddpro-install-hint';

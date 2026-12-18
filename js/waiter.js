@@ -4,9 +4,9 @@
 import {
   sb, html, setHTML, $, staffGate, signOut, fmtTime, minutesSince, errMsg, toast, withBusy,
   soundButton, beep, themeButtonTpl,
-} from './common.js?v=175';
-import { DB_SCHEMA } from './config.js?v=175';
-import { pinPad } from './pin-pad.js?v=175';
+} from './common.js?v=176';
+import { DB_SCHEMA, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js?v=176';
+import { pinPad } from './pin-pad.js?v=176';
 
 const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم', bill: '🧾 بدها الفاتورة' };
 const LIFE_MS = 5 * 60000;   // النداء بينمسح لحاله بعد خمس دقايق
@@ -36,6 +36,38 @@ function render() {
     : html`<div class="state"><h3>ما في نداءات هلق</h3><p>لما حدا يطلب من طاولته بيوصلك هون.</p></div>`);
 }
 
+// ---------- إشعارات تطبيق أندرويد (اتصال دائم من التطبيق نفسه، دون Google) ----------
+const LIVE = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.LivePush : null;
+const LIVE_KEY = 'dd-live';
+function liveSecret() {
+  let s = localStorage.getItem(LIVE_KEY);
+  if (!s || !/^[A-Za-z0-9_-]{40,64}$/.test(s)) {
+    const b = crypto.getRandomValues(new Uint8Array(32));
+    s = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    localStorage.setItem(LIVE_KEY, s);
+  }
+  return s;
+}
+async function liveStart() {
+  const secret = liveSecret();
+  const saved = await sb.rpc('save_push_live', { p_secret: secret });
+  if (saved.error) throw new Error(errMsg(saved.error));
+  await LIVE.start({ url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY, secret });
+}
+async function paintLive() {
+  const box = $('#push');
+  if (!box) return;
+  const st = await LIVE.status();
+  if (st.granted && st.running) {
+    setHTML(box, st.exempt ? html`<p class="w-on">الإشعارات تعمل: تصلك فوراً حتى والتطبيق مغلق.</p>`
+      : html`<div class="card w-enable"><p>الإشعارات تعمل. لتصل دون تأخير، اسمح للتطبيق بالعمل دون توفير البطارية.</p>
+        <button class="btn btn-gold" data-battery type="button">السماح</button></div>`);
+    return;
+  }
+  setHTML(box, html`<div class="card w-enable"><p>فعّل الإشعارات مرة واحدة على هذا الجوال.</p>
+    <button class="btn btn-gold" data-enable type="button">تفعيل الإشعارات</button></div>`);
+}
+
 // ---------- الإشعارات ----------
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const toBytes = (b64) => {
@@ -58,6 +90,7 @@ async function subscribe() {
 }
 
 async function paintPush() {
+  if (LIVE) return paintLive();
   const box = $('#push');
   if (!box) return;
   let on = false;
@@ -88,6 +121,10 @@ staffGate({
       <main class="w-main"><p class="muted">${profile.full_name} · <span id="mine"></span></p><div id="push"></div><div id="list" role="alert"></div></main>`);
     $('#logout').onclick = async () => {
       // موبايل خرج منه صاحبه ما بيضل يستقبل إشعارات
+      if (LIVE) {
+        try { await sb.rpc('remove_push', { p_endpoint: 'rt:' + liveSecret() }); await LIVE.stop(); } catch { /* تجاهل */ }
+        localStorage.removeItem(LIVE_KEY);
+      }
       try {
         const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
         if (sub) { await sb.rpc('remove_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
@@ -96,7 +133,18 @@ staffGate({
     };
     soundButton($('#sound-btn'));
     root.addEventListener('click', async (e) => {
+      const bat = e.target.closest('[data-battery]');
+      if (bat && LIVE) { await LIVE.batteryExempt(); setTimeout(paintPush, 1500); return; }
       const en = e.target.closest('[data-enable]');
+      if (en && LIVE) {
+        return withBusy(en, async () => {
+          try {
+            if (!(await LIVE.requestPermission()).granted) { toast('اسمح بالإشعارات من إعدادات الجوال لهذا التطبيق.', 'error', 7000); return; }
+            await liveStart(); await LIVE.batteryExempt(); toast('تفعّلت الإشعارات', 'success');
+          } catch (err) { toast(err.message || 'تعذّر تفعيل الإشعارات.', 'error', 7000); }
+          paintPush();
+        });
+      }
       if (en) {
         return withBusy(en, async () => {
           try {
@@ -130,6 +178,7 @@ staffGate({
     load();
     paintPush();
     // الاشتراك السابق بيتجدّد على السيرفر (إذا تبدّل الحساب على نفس الموبايل)
-    if (supported() && Notification.permission === 'granted') subscribe().then(paintPush).catch(() => {});
+    if (LIVE) LIVE.status().then((st) => st.granted && st.running && liveStart()).then(paintPush).catch(() => {});
+    else if (supported() && Notification.permission === 'granted') subscribe().then(paintPush).catch(() => {});
   },
 });
