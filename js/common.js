@@ -1,7 +1,7 @@
 // =========================================================
 // Daily Dose — أدوات مشتركة لكل الصفحات
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=176';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=177';
 
 const PROFILE_KEY = 'ddpro-cache-profile';   // لفتح الكاشير وقت انقطاع النت
 const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
@@ -361,6 +361,19 @@ export function renderLogin(root, title) {
     });
   });
   form.querySelector('input').focus();
+}
+
+/** هل أطفأ صاحب المحل هذا القسم لهذا الحساب؟ (dd_0051) — صاحب المحل لا تُطفأ أقسامه */
+export async function sectionOff(profile, key) {
+  if (profile.role === 'manager') return false;
+  const { data, error } = await sb.rpc('my_off');
+  return !error && Array.isArray(data) && data.includes(key);
+}
+/** شاشة «القسم مطفأ» مع زر خروج */
+export function renderSectionOff(root) {
+  setHTML(root, html`<div class="login-screen"><div class="state"><h3>هذا القسم غير مفتوح لحسابك</h3>
+    <p>اطلب من صاحب المحل فتحه من صفحة «الصلاحيات».</p><button class="btn" data-off-out type="button">خروج</button></div></div>`);
+  root.querySelector('[data-off-out]').onclick = () => signOut();
 }
 
 function renderBlocked(root, title, message, extra = '') {

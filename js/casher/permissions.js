@@ -1,7 +1,8 @@
-// الصلاحيات (لصاحب المحل): يفتح لكل الكاشيرية أو لكاشير محدد عمليات كانت لصاحب المحل وحده (dd_0046 + dd_0050).
-// القفل الحقيقي بالقاعدة (cafe_private.can)، وهون اختيار وحفظ بس.
-import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog } from '../common.js?v=176';
-import { loadingTpl, errorTpl } from './util.js?v=176';
+// الصلاحيات (لصاحب المحل): لكل الكاشيرية معاً، أو لأي حساب في الفريق (dd_0046 + dd_0050 + dd_0051):
+//   • الأقسام المفتوحة له حسب دوره، ويستطيع صاحب المحل إطفاء أي منها.
+//   • صلاحيات إضافية فوق دوره (للكاشير فقط). القفل الحقيقي للإضافية بالقاعدة (cafe_private.can).
+import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, ROLE_LABELS } from '../common.js?v=177';
+import { loadingTpl, errorTpl } from './util.js?v=177';
 
 const GROUPS = [
   { title: 'البيع والطلبات', items: [
@@ -23,14 +24,29 @@ const GROUPS = [
   ] },
 ];
 
+// الأقسام المفتوحة تلقائياً لكل دور (مفاتيح تبويبات main.js، وشاشتا المطبخ والصالة)
+const DEFAULTS = {
+  cashier: [['alerts', 'الإخطارات'], ['orders', 'الطلبات الواردة'], ['pos', 'طلب جديد (بيع)'], ['shifts', 'الوردية والصندوق'], ['print-log', 'سجل الطباعة'],
+    ['loyalty', 'بطاقات الولاء'], ['menu', 'إدارة المنيو'], ['inventory', 'المخزون والكميات'], ['tables', 'إدارة الطاولات'], ['offers', 'إدارة العروض'],
+    ['events', 'إدارة الفعاليات'], ['wifi', 'تتبع الشبكة (Wi-Fi)'], ['expenses', 'المصاريف'], ['staff', 'حسابات الدخول'], ['printer', 'إعدادات الطباعة'],
+    ['backup', 'النسخ الاحتياطي'], ['dashboard', 'نظرة عامة']],
+  kitchen: [['kitchen', 'شاشة المطبخ']],
+  waiter: [['calls', 'شاشة الصالة والنداءات']],
+  shisha: [['calls', 'شاشة الصالة والنداءات']],
+};
+
 export function mount(el) {
   let roleSaved = [];          // مفتوح لكل الكاشيرية
-  let users = [];              // [{id, name, perms}]
-  let who = 'all';             // 'all' أو رقم حساب الكاشير
-  let on = new Set();
+  let users = [];              // [{id, role, name, perms, off}]
+  let who = 'all';             // 'all' أو رقم الحساب
+  let on = new Set();          // الصلاحيات الإضافية المختارة
+  let off = new Set();         // الأقسام المطفأة
 
-  const savedOf = () => (who === 'all' ? roleSaved : users.find((u) => u.id === who)?.perms || []);
-  const dirty = () => { const sv = savedOf(); return sv.length !== on.size || sv.some((k) => !on.has(k)); };
+  const user = () => users.find((u) => u.id === who);
+  const savedOf = () => (who === 'all' ? roleSaved : user()?.perms || []);
+  const same = (a, b) => a.length === b.size && a.every((k) => b.has(k));
+  const dirty = () => !same(savedOf(), on) || (who !== 'all' && !same(user()?.off || [], off));
+  const reset = () => { on = new Set(savedOf()); off = new Set(who === 'all' ? [] : user()?.off || []); };
 
   async function load() {
     setHTML(el, loadingTpl());
@@ -38,28 +54,36 @@ export function mount(el) {
     if (a.error || b.error) { setHTML(el, errorTpl(a.error || b.error)); return; }
     roleSaved = a.data || []; users = b.data || [];
     if (who !== 'all' && !users.some((u) => u.id === who)) who = 'all';
-    on = new Set(savedOf());
+    reset();
     render();
   }
 
   function render() {
     const forAll = who === 'all';
-    const name = forAll ? '' : users.find((u) => u.id === who)?.name || '';
+    const u = user();
+    const name = u?.name || '';
+    const cashierLike = forAll || u?.role === 'cashier';
+    const defaults = forAll ? [] : DEFAULTS[u?.role] || [];
     setHTML(el, html`
       <div class="page-head"><div><h2>الصلاحيات</h2>
-        <p class="muted">اختر ما يستطيع الكاشير فعله إضافة إلى البيع اليومي، لكل الكاشيرية معاً أو لكاشير بعينه.</p></div>
+        <p class="muted">اختر ما يستطيعه كل حساب في فريقك: أطفئ ما لا تريده من أقسام دوره، وافتح للكاشير صلاحيات إضافية.</p></div>
         <button class="btn btn-gold" data-save type="button" disabled>حفظ</button></div>
       <div class="perm-who card">
         <label for="perm-who"><b>لمن هذه الصلاحيات؟</b></label>
         <select class="input" id="perm-who" data-who>
           <option value="all" ${forAll ? html`selected` : ''}>كل الكاشيرية</option>
-          ${users.map((u) => html`<option value="${u.id}" ${who === u.id ? html`selected` : ''}>${u.name}${u.perms.length ? ` (${u.perms.length})` : ''}</option>`)}
+          ${users.map((x) => html`<option value="${x.id}" ${who === x.id ? html`selected` : ''}>${x.name} · ${ROLE_LABELS[x.role] || x.role}</option>`)}
         </select>
         <small class="muted">${forAll ? (users.length ? 'ما تختاره هنا يُطبَّق على كل حساب كاشير، الحالي والجديد.' : 'لا يوجد حساب كاشير بعد. ما تختاره يُطبَّق على كل كاشير تضيفه.')
-          : `صلاحيات إضافية لـ«${name}» وحده، فوق ما هو مفتوح لكل الكاشيرية.`}</small>
+          : u?.role === 'cashier' ? `أقسام «${name}» وصلاحياته الإضافية، فوق ما هو مفتوح لكل الكاشيرية.`
+            : `«${name}» (${ROLE_LABELS[u?.role] || ''}): تستطيع إطفاء قسمه فقط، والصلاحيات الإضافية للكاشير.`}</small>
       </div>
       <div class="perm-groups">
-        ${GROUPS.map((g) => html`<section class="card perm-group"><h3>${g.title}</h3>
+        ${defaults.length ? html`<section class="card perm-group"><h3>الأقسام المفتوحة له</h3>
+          <small class="muted">مفتوحة تلقائياً لدوره. أطفئ ما لا تريده أن يراه.</small>
+          ${defaults.map(([k, label]) => html`<label class="perm-row"><input type="checkbox" data-tab="${k}" ${off.has(k) ? '' : html`checked`}>
+            <span><b>${label}</b></span></label>`)}</section>` : ''}
+        ${(cashierLike ? GROUPS : []).map((g) => html`<section class="card perm-group"><h3>${g.title}</h3>
           ${g.items.map(([k, label, hint]) => {
             const inherited = !forAll && roleSaved.includes(k);
             return html`<label class="perm-row ${inherited ? 'is-inherited' : ''}">
@@ -69,7 +93,7 @@ export function mount(el) {
       </div>
       <section class="card perm-note">
         <p>الصلاحيات تُفحص في الخادم مع كل عملية، فلا يمكن تجاوزها من الجهاز. تظهر عند الكاشير عند فتح الصفحة من جديد.</p>
-        <p class="muted">تبقى لك وحدك: حسابات الدخول، وهذه الصفحة.</p>
+        <p class="muted">تبقى لك وحدك: هذه الصفحة. وإطفاء الأقسام يخفيها من شاشة الموظف.</p>
       </section>`);
   }
 
@@ -77,8 +101,10 @@ export function mount(el) {
     if (e.target.closest('[data-who]')) {
       const next = e.target.value;
       if (dirty() && !(await confirmDialog('لم تحفظ التغييرات. المتابعة دون حفظ؟', { okLabel: 'متابعة' }))) { e.target.value = who; return; }
-      who = next; on = new Set(savedOf()); render(); return;
+      who = next; reset(); render(); return;
     }
+    const t = e.target.closest('[data-tab]');
+    if (t) { if (t.checked) off.delete(t.dataset.tab); else off.add(t.dataset.tab); $('[data-save]', el).disabled = !dirty(); return; }
     const c = e.target.closest('[data-perm]');
     if (!c) return;
     if (c.checked) on.add(c.dataset.perm); else on.delete(c.dataset.perm);
@@ -88,10 +114,10 @@ export function mount(el) {
     const b = e.target.closest('[data-save]');
     if (!b) return;
     await withBusy(b, async () => {
-      const keep = who === 'all' ? [...on] : [...on].filter((k) => !roleSaved.includes(k));
-      const { error } = who === 'all' ? await sb.rpc('perms_save', { p_perms: keep }) : await sb.rpc('perms_user_save', { p_user: who, p_perms: keep });
+      const keep = who === 'all' ? [...on] : user()?.role === 'cashier' ? [...on].filter((k) => !roleSaved.includes(k)) : [];
+      const { error } = who === 'all' ? await sb.rpc('perms_save', { p_perms: keep }) : await sb.rpc('perms_user_set', { p_user: who, p_perms: keep, p_off: [...off] });
       if (error) { toast(errMsg(error), 'error'); return; }
-      toast(who === 'all' ? 'حُفظت صلاحيات كل الكاشيرية' : `حُفظت صلاحيات «${users.find((u) => u.id === who)?.name || ''}»`, 'success');
+      toast(who === 'all' ? 'حُفظت صلاحيات كل الكاشيرية' : `حُفظت صلاحيات «${user()?.name || ''}»`, 'success');
       await load();
     });
   });

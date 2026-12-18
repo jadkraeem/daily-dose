@@ -3,11 +3,11 @@
 // =========================================================
 import {
   sb, html, setHTML, $, staffGate, signOut, elapsed, minutesSince, fmtTime,
-  soundButton, soundOn, audioReady, beep, toast, toastError, withBusy, ROLE_LABELS, themeButtonTpl,
-} from './common.js?v=176';
-import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js?v=176';
-import { mountAssistant } from './assistant.js?v=176';
-import { pinPad } from './pin-pad.js?v=176';
+  soundButton, soundOn, audioReady, beep, toast, toastError, withBusy, ROLE_LABELS, themeButtonTpl, sectionOff, renderSectionOff,
+} from './common.js?v=177';
+import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js?v=177';
+import { mountAssistant } from './assistant.js?v=177';
+import { pinPad } from './pin-pad.js?v=177';
 
 const root = $('#app');
 let lateMinutes = 15;
@@ -109,6 +109,7 @@ staffGate({
   title: '👨‍🍳 دخول المطبخ',
   login: (el) => pinPad(el, { title: '👨‍🍳 رمز المطبخ', emailLink: true }),
   onReady: async (profile) => {
+    if (await sectionOff(profile, 'kitchen')) { renderSectionOff(root); return; }
     renderShell(profile);
     const { data: s } = await sb.from('settings').select('late_minutes').maybeSingle();
     if (s?.late_minutes) lateMinutes = s.late_minutes;

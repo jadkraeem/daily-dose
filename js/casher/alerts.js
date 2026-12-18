@@ -1,8 +1,8 @@
 // صفحة «الإخطارات»: كل التنبيهات التلقائية بمكان واحد (نداءات، طلبات جديدة، ورقة مطبخ، مخزون، طلبات حذف وتعديل)
 // برّا هالصفحة ما في غير صوت ورقم على التبويب.
-import { html, setHTML, money, fmtTime, withBusy } from '../common.js?v=176';
-import { emptyTpl } from './util.js?v=176';
-import { EXPENSE_CATS } from './expenses.js?v=176';
+import { html, setHTML, money, fmtTime, withBusy } from '../common.js?v=177';
+import { emptyTpl } from './util.js?v=177';
+import { EXPENSE_CATS } from './expenses.js?v=177';
 
 const GROUPS = [
   ['approve', '✅ بدها موافقة', ['cancel', 'edit', 'expense']],

@@ -3,10 +3,10 @@
 // =========================================================
 import {
   sb, html, setHTML, $, staffGate, signOut, fmtTime, minutesSince, errMsg, toast, withBusy,
-  soundButton, beep, themeButtonTpl,
-} from './common.js?v=176';
-import { DB_SCHEMA, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js?v=176';
-import { pinPad } from './pin-pad.js?v=176';
+  soundButton, beep, themeButtonTpl, sectionOff, renderSectionOff,
+} from './common.js?v=177';
+import { DB_SCHEMA, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js?v=177';
+import { pinPad } from './pin-pad.js?v=177';
 
 const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم', bill: '🧾 بدها الفاتورة' };
 const LIFE_MS = 5 * 60000;   // النداء بينمسح لحاله بعد خمس دقايق
@@ -111,6 +111,7 @@ staffGate({
   login: (el) => pinPad(el, { title: '🛎️ رمز الدخول' }),
   allowed: ['waiter', 'shisha', 'manager', 'cashier'],
   onReady: async (profile) => {
+    if (await sectionOff(profile, 'calls')) { renderSectionOff(root); return; }
     setHTML(root, html`
       <header class="topbar"><div class="topbar-in">
         <span class="brand">Daily Dose<small>CAFE & MORE</small></span>
