@@ -551,3 +551,29 @@ fieldset.duties.hidden { display: none; }
 .perm-row small { font-size: 12.5px; }
 .perm-note { margin-top: 14px; display: grid; gap: 6px; font-size: 14px; }
 .perm-note p { margin: 0; }
+
+/* ===== نموذج الصنف في إدارة المنيو: أقسام مرتبة + اقتراح الاسم الإنكليزي ===== */
+.panel.item-form { display: grid; gap: 0; align-items: stretch; max-width: 860px; }
+.item-form .if-sec { display: grid; gap: 12px; padding-block: 16px; border-block-end: 1px solid var(--line); }
+.item-form .if-sec:first-of-type { padding-block-start: 0; }
+.item-form .if-sec:last-of-type { border-block-end: 0; }
+.item-form .if-h { margin: 0; font: 800 14px/1.4 var(--font-head); color: var(--gold); }
+.item-form .field { margin: 0; min-width: 0; }
+.item-form .if-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 600px) { .item-form .if-grid { grid-template-columns: minmax(0, 1fr); } }
+.item-form .if-desc { min-height: 0; resize: vertical; line-height: 1.6; padding-block: 10px; }
+.item-form .photo-url { width: 100%; }
+.item-form [data-save] { justify-self: start; min-width: 200px; }
+.item-form > .form-error:empty { display: none; }
+.if-sug { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; margin-block-start: 6px; padding: 7px 12px; min-height: 36px;
+  border: 1px dashed var(--gold); border-radius: var(--pill); background: var(--gold-soft); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer;
+  transition: background .18s ease, transform .18s ease; }
+.if-sug .pv-ic { color: var(--gold); }
+.if-sug bdi { font-weight: 800; }
+.if-sug small { color: var(--muted); font-size: 12px; }
+.if-sug:hover { background: var(--card-2); }
+.if-sug:active { transform: scale(.98); }
+.if-sug:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.if-sug-wait { display: inline-block; margin-block-start: 6px; }
+.tile .item-en { margin: 0; text-align: end; }
+.tile .item-desc { margin: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

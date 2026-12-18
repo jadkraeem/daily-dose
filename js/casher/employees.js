@@ -1,8 +1,8 @@
 // الموظفون والرواتب (صاحب المحل): بيانات الموظف، يوم القبض، السلف والمكافآت والخصومات
-import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js?v=172';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=172';
-import { askReason } from './reason.js?v=172';
-import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js?v=172';
+import { sb, html, setHTML, $, money, fmtNum, fmtDateTime, errMsg, toast, withBusy, openModal, confirmDialog, formData, todayYMD, downloadCSV, ROLE_LABELS } from '../common.js?v=173';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=173';
+import { askReason } from './reason.js?v=173';
+import { PERIODS, SALARY_LABEL, NOW_LABEL, WEEKDAYS, periodOf, dueDate, periodAccount } from '../pay.js?v=173';
 
 const KINDS = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
 // الوظيفة بتحدد تلقائيًا شو بيوصله (وبتقدر تغيّره بإيدك)
@@ -118,7 +118,7 @@ export function mount(el, ctx) {
       <div class="filters">
         ${[['all', 'الكل'], ['daily', 'يومي'], ['weekly', 'أسبوعي'], ['monthly', 'شهري']].map(([k, l]) => html`<button class="btn btn-sm ${period === k ? 'on' : ''}" data-period="${k}" type="button">${l} <span class="num">(${countOf(k)})</span></button>`)}
         <select class="input sort-select" data-emp-sort aria-label="الفرز">
-          ${[['due', 'حسب موعد القبض'], ['name', 'حسب الاسم (أ ← ي)'], ['new', 'الأحدث أولاً']].map(([k, l]) => html`<option value="${k}" ${sortBy === k ? html`selected` : ''}>↕ ${l}</option>`)}</select>
+          ${[['due', 'حسب موعد القبض'], ['name', 'حسب الاسم (أ ← ي)'], ['new', 'الأحدث أولاً']].map(([k, l]) => html`<option value="${k}" ${sortBy === k ? html`selected` : ''}>${l}</option>`)}</select>
       </div>
       ${shown.length ? html`<div class="table-wrap"><table class="data">
         <thead><tr><th>الموظف</th><th>الدوام</th><th>الأجر</th><th>سلف</th><th>مكافآت / خصم</th><th>الباقي</th><th>موعد القبض</th><th></th></tr></thead>

@@ -1,7 +1,7 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=172';
-import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=172';
-import { suggestForLine } from './search.js?v=172';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=173';
+import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=173';
+import { suggestForLine } from './search.js?v=173';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
@@ -91,7 +91,7 @@ function showCachedMenu() {
 async function loadMenu() {
   const [{ data: cats, error: e1 }, { data: prods, error: e2 }, { data: offs, error: e3 }] = await Promise.all([
     dbClient.from('categories').select('id, name, sort').order('sort').order('id'),
-    dbClient.from('menu_items').select('id, category_id, name, name_en, price, price_out, sort, sold_out, off_label').order('sort').order('id'),
+    dbClient.from('menu_items').select('id, category_id, name, name_en, description, price, price_out, sort, sold_out, off_label').order('sort').order('id'),
     dbClient.from('offers').select('id, title, discount_type, discount_value, item_id, item_ids, except_ids, category_id, starts_at, ends_at').order('id')
   ]);
   if (e1 || e2 || e3 || !prods) throw (e1 || e2 || e3 || new Error('no data'));
@@ -117,7 +117,7 @@ function buildMenu(cats, prods, offs) {
         // من رمز السفري: سعر السفري إن حدده صاحب المحل، وإلا سعر الطاولة
         const pr = isTakeaway() && p.price_out != null ? { ...p, price: p.price_out } : p;
         const off = discountOf(pr);
-        const it = { id: String(p.id), cat: p.category_id, ar: p.name, en: p.name_en || '', price: pr.price - off, was: off ? pr.price : 0, ok: !p.sold_out, label: p.off_label || '' };
+        const it = { id: String(p.id), cat: p.category_id, ar: p.name, en: p.name_en || '', desc: p.description || '', price: pr.price - off, was: off ? pr.price : 0, ok: !p.sold_out, label: p.off_label || '' };
         items[it.id] = it; return it;
       })
     };
@@ -169,6 +169,7 @@ function card(it, n, code) {
     artIcon(code, it.ar),
     h('h3', { text: it.ar }),
     h('p', { class: 'sub', text: it.en }),
+    it.desc ? h('p', { class: 'desc', text: it.desc }) : null,
     h('div', { class: 'foot' }, [
       h('span', { class: 'price' }, [h('span', { class: built ? '' : 'decode', 'data-v': price, text: price }), h('small', { text: CUR }), it.was ? h('s', { class: 'was', text: fmt(it.was) }) : null]),
       h('span', { 'data-ctl': it.id }, [ctl(it)])

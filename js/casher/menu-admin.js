@@ -1,9 +1,11 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=172';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=172';
-import { search as fuzzy } from '../search.js?v=172';
-import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=172';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=172';
+import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=173';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=173';
+import { search as fuzzy } from '../search.js?v=173';
+import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=173';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=173';
+import { ic } from '../icons.js?v=173';
+import { AI_WORKER_URL } from '../config.js?v=173';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -18,21 +20,36 @@ export function mount(el, ctx) {
   setHTML(el, html`
     <div class="page-head"><h2>إضافة / تعديل عنصر في المنيو</h2>
       <span class="row"><button class="btn" data-order type="button">ترتيب المنيو</button>
-      <button class="btn" data-cats type="button">🗂️ الأقسام</button>
+      <button class="btn" data-cats type="button">الأقسام</button>
       ${ctx.can('prices') ? html`<button class="btn" data-bulkout type="button" title="ضبط سعر السفري والكاونتر لكل المنيو أو لقسم دفعة واحدة">سعر السفري دفعة واحدة</button>
       <button class="btn" data-round type="button" title="تقريب كل أسعار المنيو لأقرب 5 أو 10">تقريب الأسعار</button>` : ''}</span></div>
-    <div class="edit-bar hidden" data-editbar role="status"><span>✏️ عم تعدّل: <strong data-editname></strong></span>
+    <div class="edit-bar hidden" data-editbar role="status"><span>تعديل الصنف: <strong data-editname></strong></span>
       <button type="button" class="btn btn-sm" data-cancel>إلغاء التعديل</button></div>
-    <form class="panel" data-form novalidate>
-      <div class="field"><label for="mi-name">اسم الصنف</label><input class="input" id="mi-name" name="name" maxlength="80" placeholder="مثال: سبانيش لاتيه"></div>
-      <div class="field"><label for="mi-en">الاسم بالإنكليزي</label><input class="input" id="mi-en" name="name_en" maxlength="80" dir="ltr" placeholder="Spanish Latte"></div>
-      <div class="field"><label for="mi-cat">القسم</label><select class="input" id="mi-cat" name="category_id"></select></div>
-      <div class="field"><label for="mi-price">السعر</label><input class="input num" id="mi-price" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="مثال: 250"></div>
-      <div class="field hidden" data-usdfield><label for="mi-usd">السعر بالدولار (اختياري)</label><input class="input num" id="mi-usd" name="usd" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="2.5"></div>
-      <div class="field"><label for="mi-out">سعر السفري والكاونتر (اختياري)</label><input class="input num" id="mi-out" name="price_out" type="number" min="0" step="1" inputmode="numeric" placeholder="فارغ = نفس سعر الطاولة">
-        <small class="muted">يُطبَّق على طلبات السفري من الكاشير ومن رمز السفري. اتركه فارغاً ليبقى السعر نفسه.</small></div>
-      <div class="field hidden" data-usdfield><label for="mi-usd-out">سعر السفري بالدولار (اختياري)</label><input class="input num" id="mi-usd-out" name="usd_out" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="2"></div>
-      <div class="field"><label for="mi-img">صورة الصنف (اختياري)</label>
+    <form class="panel item-form" data-form novalidate>
+      <section class="if-sec" aria-labelledby="if-h1">
+        <h3 class="if-h" id="if-h1">البيانات الأساسية</h3>
+        <div class="if-grid">
+          <div class="field"><label for="mi-name">اسم الصنف</label><input class="input" id="mi-name" name="name" maxlength="80" placeholder="مثال: سبانيش لاتيه" autocomplete="off"></div>
+          <div class="field"><label for="mi-en">الاسم بالإنكليزية</label><input class="input" id="mi-en" name="name_en" maxlength="80" dir="ltr" lang="en" placeholder="Spanish Latte" autocomplete="off">
+            <div data-sug aria-live="polite"></div></div>
+        </div>
+        <div class="field"><label for="mi-cat">القسم</label><select class="input" id="mi-cat" name="category_id"></select></div>
+        <div class="field"><label for="mi-desc">وصف قصير (اختياري)</label>
+          <textarea class="input if-desc" id="mi-desc" name="description" rows="2" maxlength="300" placeholder="مثال: إسبريسو دبل مع حليب مكثف محلى"></textarea>
+          <small class="muted">يظهر للزبون تحت اسم الصنف. <span class="num" data-desc-count>0/300</span></small></div>
+      </section>
+      <section class="if-sec" aria-labelledby="if-h2">
+        <h3 class="if-h" id="if-h2">السعر</h3>
+        <div class="if-grid">
+          <div class="field"><label for="mi-price">سعر الطاولة</label><input class="input num" id="mi-price" name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="مثال: 250"></div>
+          <div class="field"><label for="mi-out">السفري والكاونتر (اختياري)</label><input class="input num" id="mi-out" name="price_out" type="number" min="0" step="1" inputmode="numeric" placeholder="نفس سعر الطاولة"></div>
+          <div class="field hidden" data-usdfield><label for="mi-usd">سعر الطاولة بالدولار (اختياري)</label><input class="input num" id="mi-usd" name="usd" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="2.5"></div>
+          <div class="field hidden" data-usdfield><label for="mi-usd-out">السفري بالدولار (اختياري)</label><input class="input num" id="mi-usd-out" name="usd_out" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="2"></div>
+        </div>
+        <small class="muted">سعر السفري يُطبَّق على طلبات السفري من الكاشير ومن رمز السفري، واتركه فارغاً ليبقى السعر نفسه. السعر بالدولار يحسب سعر الليرة وحده ويتحدّث مع سعر الصرف.</small>
+      </section>
+      <section class="if-sec" aria-labelledby="if-h3">
+        <h3 class="if-h" id="if-h3">الصورة</h3>
         <div class="photo-pick">
           <img class="photo-prev hidden" data-photo-prev alt="صورة الصنف">
           <div class="photo-actions">
@@ -41,15 +58,17 @@ export function mount(el, ctx) {
             <small class="muted" data-photo-msg role="status"></small>
           </div>
         </div>
-        <input class="input photo-url" id="mi-img" name="image_url" type="url" dir="ltr" maxlength="500" placeholder="أو ألصق رابط صورة https://..."></div>
-      <button class="btn btn-add" type="submit" data-save>+ إضافة للمنيو</button>
+        <label class="sr-only" for="mi-img">رابط الصورة</label>
+        <input class="input photo-url" id="mi-img" name="image_url" type="url" dir="ltr" maxlength="500" placeholder="أو ألصق رابط صورة https://...">
+      </section>
       <p class="form-error" role="alert"></p>
+      <button class="btn btn-add" type="submit" data-save>إضافة إلى المنيو</button>
     </form>
     <div class="page-head"><h2>عناصر المنيو الحالية والمخزون</h2>
       <div class="row">
         <input class="input" type="search" data-search placeholder="ابحث عن صنف…" aria-label="بحث عن صنف" style="width:200px">
         <select class="input" data-filter aria-label="القسم" style="width:auto"></select>
-        <button class="btn hidden" data-cat-status type="button">حالة القسم كامل ▾</button>
+        <button class="btn hidden" data-cat-status type="button">حالة القسم كامل</button>
       </div></div>
     <div data-list>${loadingTpl()}</div>`);
 
@@ -140,19 +159,21 @@ export function mount(el, ctx) {
     setHTML(list, shown.length ? html`<div class="cards">${shown.map((it) => html`
       <article class="tile" data-item="${it.id}">
         <header><b>${it.name}</b>${statusBadge(it)}</header>
+        ${it.name_en ? html`<p class="muted small item-en" dir="ltr" lang="en">${it.name_en}</p>` : ''}
+        ${it.description ? html`<p class="small item-desc">${it.description}</p>` : ''}
         <p class="muted">القسم: <strong>${cats.find((c) => c.id === it.category_id)?.name ?? '—'}</strong>${it.track_stock ? ` · الكمية: ${it.stock_qty}` : ''}</p>
         <p class="price num">السعر: ${money(it.price)}${usd.has(it.id) ? html` <span class="badge badge-gold" dir="ltr">${usd.get(it.id)} $</span>` : ''}</p>
         ${it.price_out != null ? html`<p class="price num">السفري: ${money(it.price_out)}${usdOut.has(it.id) ? html` <span class="badge badge-gold" dir="ltr">${usdOut.get(it.id)} $</span>` : ''}</p>` : ''}
         <footer>
-          <button class="btn btn-sm ${it.available ? 'btn-warn' : 'btn-ok'}" data-status type="button">الحالة ▾</button>
-          <button class="btn btn-sm btn-soft" data-edit type="button">تعديل ✏️</button>
-          <button class="btn btn-sm btn-red" data-del type="button">حذف 🗑️</button>
+          <button class="btn btn-sm ${it.available ? 'btn-warn' : 'btn-ok'}" data-status type="button">الحالة</button>
+          <button class="btn btn-sm btn-soft" data-edit type="button">تعديل</button>
+          <button class="btn btn-sm btn-red" data-del type="button">حذف</button>
         </footer>
       </article>`)}</div>` : emptyTpl(items.length ? 'لا توجد نتائج' : 'لا توجد أصناف بعد'));
   }
 
   function statusBadge(it) {
-    if (it.hidden) return html`<span class="badge">🙈 مخفي</span>`;
+    if (it.hidden) return html`<span class="badge">مخفي</span>`;
     if (!it.available) return html`<span class="badge badge-warn">${it.off_label || 'نفد'}</span>`;
     if (it.sold_out) return html`<span class="badge badge-danger">نفد من المخزون</span>`;
     return html`<span class="badge badge-ok">متوفر</span>`;
@@ -180,12 +201,12 @@ export function mount(el, ctx) {
     const m = openModal(group ? `حالة قسم «${group.cat.name}»` : `حالة «${it.name}»`, html`<form novalidate>
       ${group ? html`<p class="cat-status-note"><span>بتنطبق على <b class="num">${group.list.length}</b> صنف بالقسم.</span>
         <span class="muted">هلق: ${counts.map(([k, n]) => `${STATE_NAMES[k]} ${n}`).join(' · ')}</span></p>` : ''}
-      ${opt('on', '✅ متوفر', 'بينطلب عادي')}
-      ${opt('out', '⛔ نفد', 'بيظهر بالمنيو ومكتوب عليه «نفد»')}
-      ${opt('soon', '⏳ قريبًا', 'بيظهر بالمنيو ومكتوب عليه «قريبًا»')}
-      ${opt('custom', '✏️ حالة بكتبها أنا', 'متل: «بعد الساعة ٦» أو «موسمي»')}
+      ${opt('on', 'متوفر', 'بينطلب عادي')}
+      ${opt('out', 'نفد', 'بيظهر بالمنيو ومكتوب عليه «نفد»')}
+      ${opt('soon', 'قريبًا', 'بيظهر بالمنيو ومكتوب عليه «قريبًا»')}
+      ${opt('custom', 'حالة أكتبها بنفسي', 'متل: «بعد الساعة ٦» أو «موسمي»')}
       <input class="input" name="label" maxlength="30" placeholder="اكتب الحالة (٣٠ حرف)" value="${cur === 'custom' ? it.off_label : ''}" style="margin:-4px 0 10px">
-      ${opt('hidden', '🙈 مخفي', 'ما بيظهر للزبون أبدًا')}
+      ${opt('hidden', 'مخفي', 'ما بيظهر للزبون أبدًا')}
       <p class="form-error" role="alert"></p>
       <button class="btn btn-gold" type="submit">حفظ</button></form>`);
     const f = $('form', m.body);
@@ -211,6 +232,8 @@ export function mount(el, ctx) {
     editing = it;
     field('name').value = it.name;
     field('name_en').value = it.name_en || '';
+    field('description').value = it.description || '';
+    paintDesc(); suggest();
     field('category_id').value = String(it.category_id);
     field('price').value = it.price;
     field('image_url').value = it.image_url || '';
@@ -223,7 +246,7 @@ export function mount(el, ctx) {
     err.textContent = '';
     $('[data-editname]', el).textContent = it.name;
     $('[data-editbar]', el).classList.remove('hidden');
-    $('[data-save]', el).textContent = '✓ حفظ التعديل';
+    $('[data-save]', el).textContent = 'حفظ التعديل';
     form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     field('price').focus({ preventScroll: true });
   }
@@ -233,7 +256,8 @@ export function mount(el, ctx) {
     photoMsg.textContent = ''; paintPhoto();
     paintUsd();
     $('[data-editbar]', el).classList.add('hidden');
-    $('[data-save]', el).textContent = '+ إضافة للمنيو';
+    $('[data-save]', el).textContent = 'إضافة إلى المنيو';
+    paintDesc(); suggest();
   }
 
   // إذا انكتب سعر بالدولار، خانة الليرة بتنحسب لحالها
@@ -245,6 +269,49 @@ export function mount(el, ctx) {
     field('price_out').readOnly = o > 0;
     if (o > 0) field('price_out').value = sypPrice(o, rate);
   }
+  // ===== عدّاد الوصف =====
+  function paintDesc() { $('[data-desc-count]', el).textContent = `${String(field('description').value).length}/300`; }
+  field('description').addEventListener('input', paintDesc);
+
+  // ===== اقتراح الاسم الإنكليزي (المساعد الذكي): يظهر زراً ولا يُكتب إلا بالضغط عليه =====
+  const sugBox = $('[data-sug]', el);
+  const sugCache = new Map();
+  let sugTimer = 0, sugFor = '';
+  function paintSug(text, busy) {
+    const cur = String(field('name_en').value).trim().toLowerCase();
+    if (busy) { setHTML(sugBox, html`<small class="muted if-sug-wait" role="status">جارٍ اقتراح ترجمة…</small>`); return; }
+    setHTML(sugBox, text && text.toLowerCase() !== cur ? html`<button type="button" class="if-sug" data-use-sug="${text}">
+      ${raw(ic('languages'))}<span>اقتراح:</span><bdi dir="ltr" lang="en">${text}</bdi><small>اضغط للاعتماد</small></button>` : '');
+  }
+  function suggest() {
+    clearTimeout(sugTimer);
+    const ar = String(field('name').value).trim();
+    sugFor = ar;
+    if (!/[\u0600-\u06FF]/.test(ar) || ar.length < 2) { paintSug('', false); return; }
+    if (sugCache.has(ar)) { paintSug(sugCache.get(ar), false); return; }
+    sugTimer = setTimeout(async () => {
+      paintSug('', true);
+      let en = '';
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        const res = await fetch(AI_WORKER_URL, { method: 'POST', headers: { Authorization: `Bearer ${session?.access_token || ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'translate', name: ar }) });
+        const out = await res.json().catch(() => null);
+        en = res.ok && typeof out?.en === 'string' ? out.en : '';
+      } catch { en = ''; }
+      if (en) sugCache.set(ar, en);
+      if (sugFor === ar) paintSug(en, false);
+    }, 800);
+  }
+  field('name').addEventListener('input', suggest);
+  field('name_en').addEventListener('input', () => paintSug(sugCache.get(sugFor) || '', false));
+  sugBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-use-sug]');
+    if (!b) return;
+    field('name_en').value = b.dataset.useSug;
+    paintSug('', false);
+    field('name_en').focus();
+  });
+
   field('usd').addEventListener('input', paintUsd);
   field('usd_out').addEventListener('input', paintUsd);
 
@@ -253,7 +320,7 @@ export function mount(el, ctx) {
     if (uploading) { err.textContent = 'انتظر حتى ينتهي رفع الصورة.'; return; }
     const f = formData(form);
     const row = {
-      name: (f.name || '').trim(), name_en: (f.name_en || '').trim() || null,
+      name: (f.name || '').trim(), name_en: (f.name_en || '').trim() || null, description: (f.description || '').trim() || null,
       category_id: intOr(f.category_id), price: intOr(f.price), image_url: (f.image_url || '').trim() || null,
     };
     if (field('track_stock')) row.track_stock = !!f.track_stock;

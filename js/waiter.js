@@ -4,9 +4,9 @@
 import {
   sb, html, setHTML, $, staffGate, signOut, fmtTime, minutesSince, errMsg, toast, withBusy,
   soundButton, beep, themeButtonTpl,
-} from './common.js?v=172';
-import { DB_SCHEMA } from './config.js?v=172';
-import { pinPad } from './pin-pad.js?v=172';
+} from './common.js?v=173';
+import { DB_SCHEMA } from './config.js?v=173';
+import { pinPad } from './pin-pad.js?v=173';
 
 const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم', bill: '🧾 بدها الفاتورة' };
 const LIFE_MS = 5 * 60000;   // النداء بينمسح لحاله بعد خمس دقايق

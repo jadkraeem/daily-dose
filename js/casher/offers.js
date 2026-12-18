@@ -1,7 +1,7 @@
 // تبويب العروض (المدير)
-import { sb, html, setHTML, $, $$, money, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=172';
-import { errorTpl, emptyTpl } from './util.js?v=172';
-import { mountTapePanel } from './tape-panel.js?v=172';
+import { sb, html, setHTML, $, $$, money, toast, toastError, errMsg, withBusy, confirmDialog, openModal, formData, fmtDateTime } from '../common.js?v=173';
+import { errorTpl, emptyTpl } from './util.js?v=173';
+import { mountTapePanel } from './tape-panel.js?v=173';
 
 /** تحويل timestamptz إلى قيمة datetime-local (بتوقيت المتصفح) */
 function toLocalInput(ts) {
@@ -129,7 +129,7 @@ export function mount(el, ctx) {
         <div class="field">
           <div class="row" style="justify-content:space-between;margin-bottom:6px"><label style="margin:0" data-pick-title></label><span class="muted num" data-picked></span></div>
           <div class="row" style="gap:6px;margin-bottom:6px">
-            <input class="input" type="search" data-pick-search placeholder="🔍 دوّر على صنف…" style="flex:1">
+            <input class="input" type="search" data-pick-search placeholder="دوّر على صنف…" style="flex:1">
             <button class="btn btn-sm" type="button" data-pick-all>تحديد الكل</button>
             <button class="btn btn-sm btn-ghost" type="button" data-pick-none>إلغاء الكل</button></div>
           <div class="items-pick" data-pick></div>

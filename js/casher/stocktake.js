@@ -1,7 +1,7 @@
 // تبويب الجرد اليومي/الأسبوعي/الشهري (المدير)
-import { sb, html, setHTML, $, $$, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime, openModal, errMsg, withBusy, confirmDialog } from '../common.js?v=172';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=172';
-import { presetRange, rangeBarTpl } from './reports.js?v=172';
+import { sb, html, setHTML, $, $$, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime, openModal, errMsg, withBusy, confirmDialog } from '../common.js?v=173';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=173';
+import { presetRange, rangeBarTpl } from './reports.js?v=173';
 
 export function mount(el, ctx) {
   let preset = 'today';
@@ -99,7 +99,7 @@ export function mount(el, ctx) {
     const m = openModal(i === null ? 'خانة جرد جديدة' : 'تعديل خانة الجرد', html`<form novalidate>
       <div class="field"><label for="ct-name">اسم الخانة</label><input class="input" id="ct-name" name="name" maxlength="40" value="${cur.name}" placeholder="مثال: الأراكيل"></div>
       <p class="muted" style="font-size:13px;margin-bottom:6px">علّم قسم كامل، أو أصناف معيّنة:</p>
-      <input class="input" type="search" data-ct-search placeholder="🔍 دوّر على صنف…" style="margin-bottom:6px">
+      <input class="input" type="search" data-ct-search placeholder="دوّر على صنف…" style="margin-bottom:6px">
       <div class="items-pick">${cats.map((c) => html`<div class="pick-group">
         <label class="check pick-head"><input type="checkbox" data-ct-cat="${c.id}" ${selC.has(c.id) ? html`checked` : ''}> <b>${c.name}</b> <span class="muted">(القسم كلّه)</span></label>
         ${menu.filter((x) => x.category_id === c.id).map((x) => html`<label class="check" data-ct-name="${x.name}"><input type="checkbox" data-ct-item="${x.id}" ${selI.has(x.id) ? html`checked` : ''}> ${x.name}</label>`)}

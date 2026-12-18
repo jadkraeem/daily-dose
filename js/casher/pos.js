@@ -1,13 +1,13 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=172';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=172';
-import { printTicket, printKitchen } from './receipt.js?v=172';
-import { searchSorted, suggestForLine } from '../search.js?v=172';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=172';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=173';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=173';
+import { printTicket, printKitchen } from './receipt.js?v=173';
+import { searchSorted, suggestForLine } from '../search.js?v=173';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=173';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=172';
+import { openPayment } from './payment.js?v=173';
 
 const MAX_NOTE = 200;
 
@@ -62,7 +62,7 @@ export function mount(el, ctx) {
       <div class="pos">
         <section>
           <div class="filters">
-            <input class="input" type="search" data-search placeholder="🔍 بحث سريع عن صنف…" style="max-width:260px" value="${search}">
+            <input class="input" type="search" data-search placeholder="بحث سريع عن صنف…" style="max-width:260px" value="${search}">
           </div>
           <div class="filters" data-cats></div>
           <div class="pos-tiles" data-tiles></div>

@@ -1,10 +1,10 @@
 // شريط حالة الاتصال فوق لوحة الكاشير، وقائمة الطلبات الناطرة الرفع
-import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../common.js?v=172';
-import { orderPlace } from '../orders-feed.js?v=172';
-import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry, isOrderEntry } from '../offline.js?v=172';
-import { EXPENSE_CATS } from './expenses.js?v=172';
-import { openPayment } from './payment.js?v=172';
-import { printTicket } from './receipt.js?v=172';
+import { html, setHTML, openModal, money, fmtTime, confirmDialog } from '../common.js?v=173';
+import { orderPlace } from '../orders-feed.js?v=173';
+import { onOfflineChange, syncState, syncNow, recall, quoteLocal, dropEntry, isOrderEntry } from '../offline.js?v=173';
+import { EXPENSE_CATS } from './expenses.js?v=173';
+import { openPayment } from './payment.js?v=173';
+import { printTicket } from './receipt.js?v=173';
 
 const place = (e) => orderPlace({ order_type: e.type, table_number: e.table });
 

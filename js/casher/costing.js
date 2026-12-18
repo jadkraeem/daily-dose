@@ -1,9 +1,9 @@
 // التكلفة والمقادير (لصاحب المحل): المواد الخام بأسعارها، ومقادير كل صنف ← التكلفة والربح بينحسبوا لحالهم.
 // كل بيعة بتخصم المواد لحالها (dd_0033)، ولما مادة تقرّب تخلص بيطلع تنبيه بـ«الإخطارات».
-import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=172';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=172';
-import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=172';
-import { libraryFor, matchMaterial } from '../recipe-suggest.js?v=172';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, confirmDialog, formData, money, fmtNum, fmtDateTime } from '../common.js?v=173';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=173';
+import { UNITS, fmtQty, fmtCost, unitCost, qtyFieldTpl, readQty, entryUnits, levelOf, levelBadge, moveIngredientForm } from './ingredients.js?v=173';
+import { libraryFor, matchMaterial } from '../recipe-suggest.js?v=173';
 
 const REASON = { restock: 'توريد', sale: 'بيع', waste: 'تالف', adjust: 'جرد فعلي', cancel: 'إرجاع (حذف/تعديل طلب)' };
 const TARGET = 30;   // نسبة التكلفة المريحة من سعر البيع
@@ -82,7 +82,7 @@ export function mount(el, ctx) {
     return html`<div class="cost-layout ${editId ? 'editing' : ''}">
       <div class="cost-list">
         <div class="filters">
-          <input class="input" type="search" data-q placeholder="🔍 دوّر على صنف…" value="${q}" style="max-width:240px">
+          <input class="input" type="search" data-q placeholder="دوّر على صنف…" value="${q}" style="max-width:240px">
           <select class="input" data-cat style="width:auto"><option value="all">كل الأقسام</option>
             ${cats.map((c) => html`<option value="${c.id}" ${String(c.id) === cat ? html`selected` : ''}>${c.name}</option>`)}</select>
           <select class="input" data-only style="width:auto">

@@ -1,9 +1,9 @@
 // تقرير الأصناف (صاحب المحل): كل صنف كم انباع وكم جاب، مين الأكثر والأقل، ومين ما انباع أبدًا
-import { sb, html, setHTML, $, money, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime } from '../common.js?v=172';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=172';
-import { bars, chartCard, attachTips } from './charts.js?v=172';
-import { presetRange, rangeBarTpl } from './reports.js?v=172';
-import { search as fuzzy } from '../search.js?v=172';
+import { sb, html, setHTML, $, money, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime } from '../common.js?v=173';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=173';
+import { bars, chartCard, attachTips } from './charts.js?v=173';
+import { presetRange, rangeBarTpl } from './reports.js?v=173';
+import { search as fuzzy } from '../search.js?v=173';
 
 const SORTS = [
   ['qty', 'الأكثر مبيعًا (كمية)'], ['revenue', 'الأكثر إيرادًا'], ['least', 'الأقل مبيعًا'], ['zero', 'ما انباع أبدًا'], ['trend', 'الأكثر صعودًا'], ['menu', 'ترتيب المنيو'],
@@ -92,7 +92,7 @@ export function mount(el) {
         <p class="muted" style="font-size:12px;margin:6px 0 0">اضغط اسم القسم لعرض أصنافه فقط في الجدول، واضغطه مرة ثانية لإلغاء التصفية.</p>
       </section>` : ''}
       <div class="filters no-print" style="margin-top:14px">
-        <input class="input" type="search" data-q placeholder="🔍 دوّر على صنف…" value="${q}" style="max-width:220px">
+        <input class="input" type="search" data-q placeholder="دوّر على صنف…" value="${q}" style="max-width:220px">
         <select class="input" data-cat style="width:auto"><option value="all">كل الأقسام</option>
           ${cats.map((c) => html`<option value="${c}" ${cat === c ? html`selected` : ''}>${c}</option>`)}</select>
         <select class="input" data-sort style="width:auto">${SORTS.map(([k, l]) => html`<option value="${k}" ${sort === k ? html`selected` : ''}>${l}</option>`)}</select>
