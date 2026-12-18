@@ -1,12 +1,12 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=177';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=177';
-import { search as fuzzy } from '../search.js?v=177';
-import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=177';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=177';
-import { ic } from '../icons.js?v=177';
-import { setRoundStep as setStoreStep } from '../price-round.js?v=177';
-import { AI_WORKER_URL } from '../config.js?v=177';
+import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=178';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=178';
+import { search as fuzzy } from '../search.js?v=178';
+import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=178';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=178';
+import { ic } from '../icons.js?v=178';
+import { setRoundStep as setStoreStep } from '../price-round.js?v=178';
+import { AI_WORKER_URL } from '../config.js?v=178';
 
 export function mount(el, ctx) {
   let cats = [];
@@ -99,7 +99,9 @@ export function mount(el, ctx) {
       const g = c.getContext('2d');
       g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);   // خلفية للصور الشفافة (لون ثابت داخل الصورة نفسها، ليس من الواجهة)
       g.drawImage(img, 0, 0, c.width, c.height);
-      return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
+      // WebP أصغر حجماً بكثير؛ وإن لم يدعمه المتصفح نرجع إلى JPEG
+      const webp = await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.82));
+      return webp?.type === 'image/webp' ? webp : await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
     } finally { URL.revokeObjectURL(url); }
   }
   $('[data-photo]', el).addEventListener('change', async (e) => {
@@ -112,8 +114,8 @@ export function mount(el, ctx) {
     try {
       const blob = await shrink(file).catch(() => null);
       if (!blob) { photoMsg.textContent = 'تعذّر قراءة الصورة. جرّب صورة أخرى.'; return; }
-      const name = `items/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const up = await sb.storage.from('menu-assets').upload(name, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+      const name = `items/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
+      const up = await sb.storage.from('menu-assets').upload(name, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
       if (up.error) { photoMsg.textContent = /row-level|policy|403|Unauthorized/i.test(up.error.message) ? 'لا تملك صلاحية رفع الصور.' : 'تعذّر رفع الصورة. تأكد من الإنترنت وجرّب مرة أخرى.'; return; }
       field('image_url').value = sb.storage.from('menu-assets').getPublicUrl(name).data.publicUrl;
       paintPhoto();

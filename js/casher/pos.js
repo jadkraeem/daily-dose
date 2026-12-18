@@ -1,14 +1,14 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=177';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=177';
-import { printTicket, printKitchen } from './receipt.js?v=177';
-import { loadRoundStep } from '../price-round.js?v=177';
-import { searchSorted, suggestForLine } from '../search.js?v=177';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=177';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=178';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=178';
+import { printTicket, printKitchen } from './receipt.js?v=178';
+import { loadRoundStep } from '../price-round.js?v=178';
+import { searchSorted, suggestForLine } from '../search.js?v=178';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=178';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=177';
+import { openPayment } from './payment.js?v=178';
 
 const MAX_NOTE = 200;
 
