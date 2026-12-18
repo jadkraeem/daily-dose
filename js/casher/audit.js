@@ -1,6 +1,6 @@
 // سجل التتبع (صاحب المحل): مين عمل شو وإيمتى. للقراءة فقط
-import { sb, html, setHTML, $, fmtDateTime, ROLE_LABELS, todayYMD, dayStart, addDays, downloadCSV } from '../common.js?v=179';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=179';
+import { sb, html, setHTML, $, fmtDateTime, ROLE_LABELS, todayYMD, dayStart, addDays, downloadCSV } from '../common.js?v=180';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=180';
 
 export function mount(el) {
   let day = todayYMD();

@@ -3,7 +3,7 @@
 // يظهر زر «احجز طاولة» فقط إذا فعّل المحل الحجز. يختار الزبون اليوم والوقت وعدد الأشخاص،
 // والخادم يتحقق من الدوام والسعة (عدد الطاولات) ويمنع التكرار.
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA } from './config.js?v=179';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA } from './config.js?v=180';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false } });
 const TZ = 'Asia/Damascus';
@@ -20,6 +20,14 @@ function el(tag, attrs = {}, kids = []) {
   }
   for (const c of [].concat(kids)) if (c) n.append(c);
   return n;
+}
+
+// ملاحظة تثبيت الحجز على رقم المحل
+function confirmNote(phone, call) {
+  return el('div', { class: 'rsv-note' }, [
+    el('p', {}, ['لتثبيت الحجز يرجى التواصل على الرقم ', el('a', { href: `tel:${phone}`, dir: 'ltr', text: phone })]),
+    call ? el('a', { class: 'btn btn-line rsv-call', href: `tel:${phone}`, text: 'اتصل الآن لتثبيت الحجز' }) : null,
+  ]);
 }
 
 let st = { day: null, data: null, sel: null, party: 2, err: '', busy: false, done: null };
@@ -53,9 +61,9 @@ function paint() {
   body.replaceChildren();
   if (st.done) {
     body.append(el('div', { class: 'rsv-done' }, [
-      el('h3', { text: 'وصل حجزك' }),
+      el('h3', { text: 'سُجّل حجزك مبدئياً' }),
       el('p', { text: `${dayName(ymd(new Date(st.done.starts_at)), -1)} · ${hm(new Date(st.done.starts_at))} · ${st.done.party} أشخاص` }),
-      el('p', { class: 'rsv-muted', text: 'سيتواصل معك المحل للتأكيد إن لزم. نراك قريباً.' }),
+      st.data?.phone ? confirmNote(st.data.phone, true) : el('p', { class: 'rsv-muted', text: 'سيتواصل معك المحل لتثبيت الحجز. نراك قريباً.' }),
       el('button', { type: 'button', class: 'btn btn-gold', text: 'تم', onclick: close }),
     ]));
     return;
@@ -74,7 +82,7 @@ function paint() {
       type: 'button', class: `rsv-slot${st.sel === s.t ? ' on' : ''}`, disabled: s.busy, 'aria-pressed': st.sel === s.t ? 'true' : 'false',
       text: hm(new Date(s.t)) + (s.busy ? ' · محجوز' : ''), onclick: () => { st.sel = s.t; paint(); },
     }))) : el('p', { class: 'rsv-muted', text: 'لا توجد أوقات متاحة في هذا اليوم. جرّب يوماً آخر.' }));
-  if (st.data.phone) body.append(el('p', { class: 'rsv-muted' }, ['للاستفسار: ', el('a', { href: `tel:${st.data.phone}`, dir: 'ltr', text: st.data.phone })]));
+  if (st.data.phone) body.append(confirmNote(st.data.phone));
   if (!st.sel) return;
   const name = el('input', { class: 'rsv-input', id: 'rsv-name', maxlength: '60', autocomplete: 'name', value: me.name || '' });
   const phone = el('input', { class: 'rsv-input', id: 'rsv-phone', type: 'tel', dir: 'ltr', inputmode: 'numeric', maxlength: '10', placeholder: '09xxxxxxxx', autocomplete: 'tel', value: me.phone || '' });

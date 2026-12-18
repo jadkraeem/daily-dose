@@ -1,7 +1,7 @@
 // حجوزات الطاولات (dd_0052): الزبون يحجز من المنيو، والكاشير يؤكد أو يسجّل الوصول أو يلغي.
 // الإعدادات (تفعيل الحجز، المدة، الدوام، رقم الهاتف) لصاحب المحل أو من يملك صلاحية «الإعدادات».
-import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, beep } from '../common.js?v=179';
-import { errorTpl, emptyTpl, loadingTpl } from './util.js?v=179';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, beep } from '../common.js?v=180';
+import { errorTpl, emptyTpl, loadingTpl } from './util.js?v=180';
 
 const TZ = 'Asia/Damascus';
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
@@ -65,7 +65,7 @@ export function mount(el, ctx) {
         <div class="field"><label for="rc-min">مدة الحجز (دقيقة)</label><input class="input num" id="rc-min" name="minutes" type="number" min="30" max="300" step="15" value="${c.minutes ?? 90}"></div>
         <div class="field"><label for="rc-open">يبدأ الحجز من</label><input class="input num" id="rc-open" name="open" type="time" value="${String(c.open_at || '10:00').slice(0, 5)}"></div>
         <div class="field"><label for="rc-close">وينتهي عند</label><input class="input num" id="rc-close" name="close" type="time" value="${String(c.close_at || '23:59').slice(0, 5)}"></div>
-        <div class="field"><label for="rc-phone">هاتف للاستفسار (اختياري)</label><input class="input num" id="rc-phone" name="phone" type="tel" dir="ltr" maxlength="16" value="${c.phone || ''}"></div>
+        <div class="field"><label for="rc-phone">رقم تثبيت الحجز (يظهر للزبون)</label><input class="input num" id="rc-phone" name="phone" type="tel" dir="ltr" maxlength="16" value="${c.phone || ''}"></div>
       </div>
       <p class="muted">عدد الحجوزات في الوقت نفسه لا يتجاوز عدد الطاولات الفعّالة (${data.capacity}).</p>
       <button class="btn btn-gold" type="submit">حفظ الإعدادات</button></form>`);

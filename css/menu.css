@@ -270,3 +270,7 @@ body.open-order .svc { display: none; }
 @keyframes rsvFade { from { opacity: 0; } to { opacity: 1; } }
 @media (min-width: 720px) { .rsv-bg { align-items: center; } .rsv { border-radius: 22px; } }
 @media (prefers-reduced-motion: reduce) { .rsv, .rsv-bg { animation: none; } }
+.rsv-note { margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--cream); border: 1.5px dashed var(--gold); color: var(--dark); font-weight: 700; font-size: 14px; }
+.rsv-note p { margin: 0; }
+.rsv-note a[dir] { color: var(--green); font-weight: 800; }
+.rsv-call { display: inline-flex; margin-top: 10px; color: var(--green); }

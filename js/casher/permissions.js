@@ -1,8 +1,8 @@
 // الصلاحيات (لصاحب المحل): لكل الكاشيرية معاً، أو لأي حساب في الفريق (dd_0046 + dd_0050 + dd_0051):
 //   • الأقسام المفتوحة له حسب دوره، ويستطيع صاحب المحل إطفاء أي منها.
 //   • صلاحيات إضافية فوق دوره (للكاشير فقط). القفل الحقيقي للإضافية بالقاعدة (cafe_private.can).
-import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, ROLE_LABELS } from '../common.js?v=179';
-import { loadingTpl, errorTpl } from './util.js?v=179';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, ROLE_LABELS } from '../common.js?v=180';
+import { loadingTpl, errorTpl } from './util.js?v=180';
 
 const GROUPS = [
   { title: 'البيع والطلبات', items: [
