@@ -580,3 +580,16 @@ fieldset.duties.hidden { display: none; }
 /* اختيار صاحب الصلاحيات (dd_0050) */
 .perm-who { display: grid; gap: 8px; margin-bottom: 14px; max-width: 520px; }
 .perm-row.is-inherited { opacity: .7; cursor: default; }
+
+/* حجوزات الطاولات (dd_0052) */
+.res-days { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.res-days .chip { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: var(--pill); padding: 6px 14px; font: inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+.res-days .chip.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); font-weight: 700; }
+.res-days .input-sm { width: auto; }
+.res-item.is-off { opacity: .55; }
+.res-item p { margin: 4px 0; }
+.res-cfg { margin-top: 16px; padding: 14px 16px; }
+.res-cfg summary { cursor: pointer; }
+.res-cfg-form { display: grid; gap: 12px; margin-top: 12px; }
+.badge-info { background: var(--gold-soft); color: var(--info); border-color: var(--line); }
+.banner { padding: 10px 14px; border-radius: var(--r-sm); background: var(--warn-soft); border: 1px solid var(--line); margin: 0 0 12px; }

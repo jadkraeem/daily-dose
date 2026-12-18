@@ -1,12 +1,12 @@
 // إدارة المنيو والمخزون (بترتيب الكاشير المعتاد): فورم الإضافة فوق، والأصناف بطاقات تحتها
-import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=178';
-import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=178';
-import { search as fuzzy } from '../search.js?v=178';
-import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=178';
-import { arrangeMenu, familyOf } from '../menu-order.js?v=178';
-import { ic } from '../icons.js?v=178';
-import { setRoundStep as setStoreStep } from '../price-round.js?v=178';
-import { AI_WORKER_URL } from '../config.js?v=178';
+import { sb, html, raw, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData, safeUrl } from '../common.js?v=179';
+import { loadingTpl, errorTpl, emptyTpl, intOr } from './util.js?v=179';
+import { search as fuzzy } from '../search.js?v=179';
+import { sypPrice, parseMoney, setRoundStep, roundStep } from './fx.js?v=179';
+import { arrangeMenu, familyOf } from '../menu-order.js?v=179';
+import { ic } from '../icons.js?v=179';
+import { setRoundStep as setStoreStep } from '../price-round.js?v=179';
+import { AI_WORKER_URL } from '../config.js?v=179';
 
 export function mount(el, ctx) {
   let cats = [];

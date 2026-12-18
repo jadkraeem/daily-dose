@@ -1,8 +1,8 @@
 // الصلاحيات (لصاحب المحل): لكل الكاشيرية معاً، أو لأي حساب في الفريق (dd_0046 + dd_0050 + dd_0051):
 //   • الأقسام المفتوحة له حسب دوره، ويستطيع صاحب المحل إطفاء أي منها.
 //   • صلاحيات إضافية فوق دوره (للكاشير فقط). القفل الحقيقي للإضافية بالقاعدة (cafe_private.can).
-import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, ROLE_LABELS } from '../common.js?v=178';
-import { loadingTpl, errorTpl } from './util.js?v=178';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, ROLE_LABELS } from '../common.js?v=179';
+import { loadingTpl, errorTpl } from './util.js?v=179';
 
 const GROUPS = [
   { title: 'البيع والطلبات', items: [
@@ -27,7 +27,7 @@ const GROUPS = [
 // الأقسام المفتوحة تلقائياً لكل دور (مفاتيح تبويبات main.js، وشاشتا المطبخ والصالة)
 const DEFAULTS = {
   cashier: [['alerts', 'الإخطارات'], ['orders', 'الطلبات الواردة'], ['pos', 'طلب جديد (بيع)'], ['shifts', 'الوردية والصندوق'], ['print-log', 'سجل الطباعة'],
-    ['loyalty', 'بطاقات الولاء'], ['menu', 'إدارة المنيو'], ['inventory', 'المخزون والكميات'], ['tables', 'إدارة الطاولات'], ['offers', 'إدارة العروض'],
+    ['loyalty', 'بطاقات الولاء'], ['menu', 'إدارة المنيو'], ['inventory', 'المخزون والكميات'], ['tables', 'إدارة الطاولات'], ['reservations', 'حجوزات الطاولات'], ['offers', 'إدارة العروض'],
     ['events', 'إدارة الفعاليات'], ['wifi', 'تتبع الشبكة (Wi-Fi)'], ['expenses', 'المصاريف'], ['staff', 'حسابات الدخول'], ['printer', 'إعدادات الطباعة'],
     ['backup', 'النسخ الاحتياطي'], ['dashboard', 'نظرة عامة']],
   kitchen: [['kitchen', 'شاشة المطبخ']],

@@ -1,8 +1,8 @@
 // منيو الزبون (تصميم ديلي دوز المعتمد) — الأسعار والطلب بيتأكدوا على السيرفر
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=178';
-import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=178';
-import { suggestForLine } from './search.js?v=178';
-import { roundedOff, loadRoundStep } from './price-round.js?v=178';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, LOYALTY_STORE } from './config.js?v=179';
+import { ART, artSvg, catCode, CAT_EN } from './item-art.js?v=179';
+import { suggestForLine } from './search.js?v=179';
+import { roundedOff, loadRoundStep } from './price-round.js?v=179';
 
 const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'dd-menu' },
