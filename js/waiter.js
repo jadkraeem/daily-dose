@@ -4,9 +4,9 @@
 import {
   sb, html, setHTML, $, staffGate, signOut, fmtTime, minutesSince, errMsg, toast, withBusy,
   soundButton, beep, themeButtonTpl, sectionOff, renderSectionOff,
-} from './common.js?v=186';
-import { DB_SCHEMA, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js?v=186';
-import { pinPad } from './pin-pad.js?v=186';
+} from './common.js?v=187';
+import { DB_SCHEMA, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js?v=187';
+import { pinPad } from './pin-pad.js?v=187';
 
 const CALL = { waiter: '🙋 بدها الكرسون', charcoal: '🔥 بدها تغيير فحم', bill: '🧾 بدها الفاتورة' };
 const LIFE_MS = 5 * 60000;   // النداء بينمسح لحاله بعد خمس دقايق
@@ -48,17 +48,22 @@ function liveSecret() {
   }
   return s;
 }
+// جهاز صاحب المحل للتقرير اليومي فقط: لا تُفعَّل عليه النداءات إلا بضغطه زر التفعيل
+const REPORT = 'dd-report';
+const reportOnly = () => localStorage.getItem(REPORT) === 'only';
+const callsOn = () => { if (reportOnly()) localStorage.setItem(REPORT, 'also'); };
 async function liveStart() {
   const secret = liveSecret();
   const saved = await sb.rpc('save_push_live', { p_secret: secret });
   if (saved.error) throw new Error(errMsg(saved.error));
+  callsOn();
   await LIVE.start({ url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY, secret });
 }
 async function paintLive() {
   const box = $('#push');
   if (!box) return;
   const st = await LIVE.status();
-  if (st.granted && st.running) {
+  if (st.granted && st.running && !reportOnly()) {
     setHTML(box, st.exempt ? html`<p class="w-on">الإشعارات تعمل: تصلك فوراً حتى والتطبيق مغلق.</p>`
       : html`<div class="card w-enable"><p>الإشعارات تعمل. لتصل دون تأخير، اسمح للتطبيق بالعمل دون توفير البطارية.</p>
         <button class="btn btn-gold" data-battery type="button">السماح</button></div>`);
@@ -87,6 +92,7 @@ async function subscribe() {
   const j = sub.toJSON();
   const saved = await sb.rpc('save_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
   if (saved.error) throw new Error(errMsg(saved.error));
+  callsOn();
 }
 
 async function paintPush() {
@@ -94,7 +100,7 @@ async function paintPush() {
   const box = $('#push');
   if (!box) return;
   let on = false;
-  if (supported() && Notification.permission === 'granted') {
+  if (supported() && Notification.permission === 'granted' && !reportOnly()) {
     const reg = await navigator.serviceWorker.getRegistration();
     on = !!(await reg?.pushManager.getSubscription());
   }
@@ -130,6 +136,7 @@ staffGate({
         const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
         if (sub) { await sb.rpc('remove_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
       } catch { /* تجاهل */ }
+      localStorage.removeItem(REPORT);
       signOut();
     };
     soundButton($('#sound-btn'));
@@ -179,6 +186,7 @@ staffGate({
     load();
     paintPush();
     // الاشتراك السابق بيتجدّد على السيرفر (إذا تبدّل الحساب على نفس الموبايل)
+    if (reportOnly()) return;
     if (LIVE) LIVE.status().then((st) => st.granted && st.running && liveStart()).then(paintPush).catch(() => {});
     else if (supported() && Notification.permission === 'granted') subscribe().then(paintPush).catch(() => {});
   },

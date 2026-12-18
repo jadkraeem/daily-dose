@@ -1,6 +1,7 @@
 // تبويب الإعدادات (المدير)
-import { sb, html, setHTML, $, toast, errMsg, withBusy, formData } from '../common.js?v=186';
-import { loadingTpl, errorTpl } from './util.js?v=186';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, formData } from '../common.js?v=187';
+import { loadingTpl, errorTpl } from './util.js?v=187';
+import { mountReport } from './report-push.js?v=187';
 
 export function mount(el, ctx) {
   async function load() {
@@ -42,7 +43,9 @@ export function mount(el, ctx) {
         <p class="muted" style="font-size:13px;margin-bottom:12px">الخدمة والضريبة تُحسبان على المبلغ بعد الخصم، وتُطبَّقان على الطلبات الجديدة فقط.</p>
         <p class="form-error" role="alert"></p>
         <button class="btn btn-gold" type="submit">حفظ الإعدادات</button>
-      </form>`);
+      </form>
+      <div id="report-box"></div>`);
+    if (ctx.isManager) mountReport($('#report-box', el));
 
     const f = $('form', el);
     const err = $('.form-error', f);

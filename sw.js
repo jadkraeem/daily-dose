@@ -7,7 +7,7 @@
 // لا يلمس طلبات Supabase ولا الخطوط ولا المساعد (نطاقات أخرى) ولا أي طلب غير GET.
 // عند تغيير منطق هذا الملف: غيّر رقم النسخة حتى تُحذف النسخ القديمة.
 // =========================================================
-const CACHE = 'dailydose-v190';
+const CACHE = 'dailydose-v191';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -81,14 +81,14 @@ self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data.json(); } catch (e) { /* رسالة بلا محتوى */ }
   event.waitUntil(self.registration.showNotification(d.title || 'نداء من طاولة', {
-    body: d.body || '', tag: 'call-' + (d.id || 'x'), renotify: true, requireInteraction: true,
-    vibrate: [300, 120, 300, 120, 300], dir: 'rtl', lang: 'ar',
-    icon: 'icons/waiter-icon-192.png', badge: 'icons/waiter-icon-192.png',
+    body: d.body || '', tag: d.report ? d.tag : 'call-' + (d.id || 'x'), renotify: true, requireInteraction: !d.report,
+    vibrate: d.report ? [200] : [300, 120, 300, 120, 300], data: { report: !!d.report }, dir: 'rtl', lang: 'ar',
+    icon: d.report ? 'icons/casher-icon-192.png' : 'icons/waiter-icon-192.png', badge: 'icons/waiter-icon-192.png',
   }));
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL('waiter.html', self.registration.scope).href;
+  const url = new URL(event.notification.data?.report ? 'casher.html' : 'waiter.html', self.registration.scope).href;
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     const open = list.find((c) => c.url.startsWith(url));
     return open ? open.focus() : self.clients.openWindow(url);
