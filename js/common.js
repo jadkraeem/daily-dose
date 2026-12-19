@@ -1,19 +1,23 @@
 // =========================================================
 // Daily Dose — أدوات مشتركة لكل الصفحات
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=190';
-
-const PROFILE_KEY = 'ddpro-cache-profile';   // لفتح الكاشير وقت انقطاع النت
-const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=191';
 
 // الصالة إلها جلسة منفصلة. المطبخ بيستعمل جلسة الكاشير إذا مفتوحة على نفس الجهاز، وإلا جلسة خاصة فيه (دخول برمز)
+// ?s= بالرابط: العامل المنتقل بين شاشاته يبقى على جلسته نفسها (dd_0059)
+const STORES = { main: AUTH_STORE, hall: `${AUTH_STORE}-hall`, kitchen: `${AUTH_STORE}-kitchen` };
 function authKey() {
+  const s = new URLSearchParams(location.search).get('s');
+  if (s && Object.hasOwn(STORES, s)) return STORES[s];
   if (/waiter\.html$/.test(location.pathname)) return `${AUTH_STORE}-hall`;
   if (/kitchen\.html$/.test(location.pathname)) {
     try { if (!localStorage.getItem(AUTH_STORE)) return `${AUTH_STORE}-kitchen`; } catch { /* تجاهل */ }
   }
   return AUTH_STORE;
 }
+
+const PROFILE_KEY = `ddpro-cache-profile${authKey() === AUTH_STORE ? '' : authKey().slice(AUTH_STORE.length)}`;   // لفتح الكاشير وقت انقطاع النت (لكل جلسة ملفها)
+const savedProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   db: { schema: DB_SCHEMA },
@@ -369,10 +373,32 @@ export async function sectionOff(profile, key) {
   const { data, error } = await sb.rpc('my_off');
   return !error && Array.isArray(data) && data.includes(key);
 }
+/** ما فتحه صاحب المحل لعامل فوق دوره (dd_0059): { tabs, perms, off, cats } */
+const OWN_TABS = ['prices', 'reports', 'suppliers', 'inventory', 'employees', 'audit', 'settings'];   // صلاحيات لها تبويب خاص
+export const opens = {
+  casher: (a) => !!a && (a.perms.some((k) => OWN_TABS.includes(k)) || a.tabs.some((k) => k !== 'kitchen' && k !== 'calls')),
+  kitchen: (a) => !!a && a.tabs.includes('kitchen'),
+  waiter: (a) => !!a && (a.tabs.includes('calls') || a.cats.length > 0),
+};
+/** الشاشات الأخرى المفتوحة للعامل (here: الشاشة الحالية) */
+export function otherScreens(profile, here) {
+  const a = profile.access;
+  if (!a) return [];
+  const hall = ['waiter', 'shisha'].includes(profile.role);
+  const store = Object.keys(STORES).find((k) => STORES[k] === authKey());
+  return [
+    ['casher', 'casher.html', 'أقسام الإدارة', opens.casher(a)],
+    ['kitchen', 'kitchen.html', 'المطبخ', !a.off.includes('kitchen') && (profile.role === 'kitchen' || opens.kitchen(a))],
+    ['waiter', 'waiter.html', 'الصالة', a.cats.length > 0 || (!a.off.includes('calls') && (hall || opens.waiter(a)))],
+  ].filter(([k, , , on]) => on && k !== here).map(([, page, label]) => ({ page: `${page}?s=${store}`, label }));
+}
+export const screensTpl = (profile, here, cls = 'btn btn-sm') => otherScreens(profile, here).map((s) => html`<a class="${cls}" href="${s.page}">${s.label}</a>`);
+
 /** شاشة «القسم مطفأ» مع زر خروج */
-export function renderSectionOff(root) {
+export function renderSectionOff(root, profile = {}, here = '') {
   setHTML(root, html`<div class="login-screen"><div class="state"><h3>هذا القسم غير مفتوح لحسابك</h3>
-    <p>اطلب من صاحب المحل فتحه من صفحة «الصلاحيات».</p><button class="btn" data-off-out type="button">خروج</button></div></div>`);
+    <p>اطلب من صاحب المحل فتحه من صفحة «الصلاحيات».</p>
+    <p class="row" style="justify-content:center">${screensTpl(profile, here, 'btn btn-gold')}</p><button class="btn" data-off-out type="button">خروج</button></div></div>`);
   root.querySelector('[data-off-out]').onclick = () => signOut();
 }
 
@@ -391,8 +417,9 @@ function renderBlocked(root, title, message, extra = '') {
 /**
  * يعرض شاشة الدخول حتى يسجّل موظف مسموح له، ثم يستدعي onReady(profile).
  * allowed: الأدوار المسموحة لهذه الصفحة.
+ * open(access): عامل من دور آخر فتح له صاحب المحل هذه الصفحة.
  */
-export function staffGate({ root, allowed, title, onReady, login, offline = false }) {
+export function staffGate({ root, allowed, title, onReady, login, offline = false, open = () => false }) {
   let started = false;
   let checking = false;   // يمنع تشغيل اللوحة مرتين عند وصول INITIAL_SESSION و SIGNED_IN معاً
   const check = async (session) => {
@@ -404,7 +431,7 @@ export function staffGate({ root, allowed, title, onReady, login, offline = fals
         let kept = null;
         try { kept = JSON.parse(localStorage.getItem(authKey()) || 'null'); } catch { /* تجاهل */ }
         const p = savedProfile();
-        if (p && kept?.user?.id === p.id && allowed.includes(p.role)) { started = true; onReady(p, kept); return; }
+        if (p && kept?.user?.id === p.id && (allowed.includes(p.role) || open(p.access))) { started = true; onReady(p, kept); return; }
       }
       if (started) { location.reload(); return; }
       if (!checking) (login || renderLogin)(root, title);
@@ -421,15 +448,19 @@ export function staffGate({ root, allowed, title, onReady, login, offline = fals
     const kept = savedProfile();
     if (error && offline && kept?.id === session.user.id && (!navigator.onLine || /fetch|network|Load failed/i.test(error.message))) { profile = kept; error = null; }
     if (error) { renderBlocked(root, 'تعذّر التحقق', errMsg(error)); return; }
+    if (profile?.active && !['manager', 'cashier'].includes(profile.role) && !profile.access) {
+      const { data: access } = await sb.rpc('my_access');
+      profile.access = access || (kept?.id === profile.id ? kept.access : null) || null;
+    }
     if (offline && profile) { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* تجاهل */ } }
     if (!profile) { renderBlocked(root, 'حساب غير مرتبط', 'هذا الحساب غير مسجّل كموظف. تواصل مع المدير.'); return; }
     if (!profile.active) { renderBlocked(root, 'الحساب معطّل', 'تم تعطيل هذا الحساب. تواصل مع المدير.'); return; }
-    if (!allowed.includes(profile.role)) {
+    if (!allowed.includes(profile.role) && !open(profile.access)) {
       const [page, label] = profile.role === 'kitchen' ? ['kitchen.html', 'شاشة المطبخ']
         : ['waiter', 'shisha'].includes(profile.role) ? ['waiter.html', 'تطبيق الصالة']
           : ['casher.html', 'لوحة الكاشير'];
       // داخل تطبيق أندرويد: ننتقل مباشرة إلى شاشة الدور
-      if (window.Capacitor?.isNativePlatform?.()) { location.replace(page); return; }
+      if (window.Capacitor?.isNativePlatform?.()) { location.replace(page + location.search); return; }
       const link = `<p style="margin:10px 0"><a href="${page}">الانتقال إلى ${label} ←</a></p>`;
       renderBlocked(root, 'لا تملك صلاحية لهذه الصفحة', `دورك: ${ROLE_LABELS[profile.role]}`, link);
       return;

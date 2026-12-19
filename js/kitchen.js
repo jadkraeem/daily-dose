@@ -3,11 +3,11 @@
 // =========================================================
 import {
   sb, html, setHTML, $, staffGate, signOut, elapsed, minutesSince, fmtTime,
-  soundButton, soundOn, audioReady, beep, toast, toastError, withBusy, ROLE_LABELS, themeButtonTpl, sectionOff, renderSectionOff,
-} from './common.js?v=190';
-import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js?v=190';
-import { mountAssistant } from './assistant.js?v=190';
-import { pinPad } from './pin-pad.js?v=190';
+  soundButton, soundOn, audioReady, beep, toast, toastError, withBusy, ROLE_LABELS, themeButtonTpl, sectionOff, renderSectionOff, opens, screensTpl,
+} from './common.js?v=191';
+import { startOrdersFeed, changeStatus, orderPlace } from './orders-feed.js?v=191';
+import { mountAssistant } from './assistant.js?v=191';
+import { pinPad } from './pin-pad.js?v=191';
 
 const root = $('#app');
 let lateMinutes = 15;
@@ -77,7 +77,7 @@ function renderShell(profile) {
       <span class="spacer"></span>
       ${themeButtonTpl()}
       <button class="btn btn-sm" id="sound-btn" type="button">🔔 الصوت شغّال</button>
-      ${profile.role !== 'kitchen' ? html`<a class="btn btn-sm" href="casher.html">لوحة الكاشير</a>` : ''}
+      ${profile.access ? screensTpl(profile, 'kitchen') : html`<a class="btn btn-sm" href="casher.html">لوحة الكاشير</a>`}
       <span class="user-chip">${profile.full_name} · ${ROLE_LABELS[profile.role]}</span>
       <button class="btn btn-sm btn-ghost" id="logout" type="button">خروج</button>
     </div></header>
@@ -106,10 +106,11 @@ function renderShell(profile) {
 staffGate({
   root,
   allowed: ['kitchen', 'manager', 'cashier'],
+  open: opens.kitchen,
   title: '👨‍🍳 دخول المطبخ',
   login: (el) => pinPad(el, { title: '👨‍🍳 رمز المطبخ', emailLink: true }),
   onReady: async (profile) => {
-    if (await sectionOff(profile, 'kitchen')) { renderSectionOff(root); return; }
+    if (await sectionOff(profile, 'kitchen')) { renderSectionOff(root, profile, 'kitchen'); return; }
     renderShell(profile);
     const { data: s } = await sb.from('settings').select('late_minutes').maybeSingle();
     if (s?.late_minutes) lateMinutes = s.late_minutes;
@@ -131,6 +132,6 @@ staffGate({
       onError: toastError,
     });
     setInterval(tick, 1000);
-    mountAssistant(profile);
+    if (['kitchen', 'manager', 'cashier'].includes(profile.role)) mountAssistant(profile);
   },
 });

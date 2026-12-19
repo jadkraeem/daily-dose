@@ -1,4 +1,4 @@
-// Daily Dose — إرسال التقرير اليومي إلى متصفح صاحب المحل أو آيفون (dd_0056).
+// Daily Dose — إرسال التقرير اليومي إلى متصفح صاحب المحل أو آيفون (dd_0056)، وطلبات الأقسام إلى من يحضّرها (dd_0059).
 // تستدعيها القاعدة كل ساعة عند وجود تقرير. الرمز السري تولّده القاعدة وتتحقق منه report_claim، وكل تقرير يُرسل مرة واحدة.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     const dead: number[] = [];
     await Promise.all((jobs ?? []).filter((j: { endpoint: string }) => HOSTS.test(j.endpoint)).map(async (j: { id: number; endpoint: string; p256dh: string; auth: string; msg: unknown }) => {
       try {
-        await webpush.sendNotification({ endpoint: j.endpoint, keys: { p256dh: j.p256dh, auth: j.auth } }, JSON.stringify(j.msg), { TTL: 43200, urgency: "normal", timeout: 8000 });
+        await webpush.sendNotification({ endpoint: j.endpoint, keys: { p256dh: j.p256dh, auth: j.auth } }, JSON.stringify(j.msg), (j.msg as { part?: boolean })?.part ? { TTL: 900, urgency: "high", timeout: 8000 } : { TTL: 43200, urgency: "normal", timeout: 8000 });
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) dead.push(j.id);

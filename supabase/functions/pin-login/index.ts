@@ -112,6 +112,11 @@ Deno.serve(async (req) => {
       account = data;
       if (!account) return json({ error: "الحساب غير موجود." }, 404);
       if (!PIN_ROLES.includes(account.role)) return json({ error: "هذا حساب كاشير أو إدارة. رمز الدخول للمطبخ والكرسون والأراكيل فقط." }, 400);
+      // عامل فُتحت له أقسام إضافية: لا يدير دخوله إلا صاحب المحل، حتى لا يدخل الكاشير مكانه
+      if (me.role !== "manager") {
+        const extra = await db.rpc("account_extra", { p_account: account.id });
+        if (extra.error || extra.data) return json({ error: "لهذا العامل صلاحيات إضافية، فلا يدير دخوله إلا صاحب المحل." }, 403);
+      }
     }
 
     if (body.action === "set") {

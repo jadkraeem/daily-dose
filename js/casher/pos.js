@@ -1,14 +1,14 @@
 // نقطة البيع: طلب من الكاشير (طاولة أو سفري) + تحصيل مباشر
-import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=190';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=190';
-import { printTicket, printKitchen } from './receipt.js?v=190';
-import { loadRoundStep } from '../price-round.js?v=190';
-import { searchSorted, suggestForLine } from '../search.js?v=190';
-import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=190';
+import { sb, html, setHTML, $, $$, money, errMsg, toast, withBusy } from '../common.js?v=191';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=191';
+import { printTicket, printKitchen } from './receipt.js?v=191';
+import { loadRoundStep } from '../price-round.js?v=191';
+import { searchSorted, suggestForLine } from '../search.js?v=191';
+import { remember, recall, isNetworkError, withTimeout, isOffline, markDown, onOfflineChange, enqueue, sendOrder, quoteLocal, repriceQuote, syncNow } from '../offline.js?v=191';
 
 const PAPER_KEY = 'ddpro-kitchen-paper';
 const kitchenPaper = () => { try { return localStorage.getItem(PAPER_KEY) !== '0'; } catch { return true; } };
-import { openPayment } from './payment.js?v=190';
+import { openPayment } from './payment.js?v=191';
 
 const MAX_NOTE = 200;
 
@@ -69,10 +69,13 @@ export function mount(el, ctx) {
           <div class="filters" data-cats></div>
           <div class="pos-tiles" data-tiles></div>
         </section>
-        <aside class="card ticket">
+        <button class="pos-bar" data-ticket-open type="button"></button>
+        <div class="pos-shade" data-ticket-close></div>
+        <aside class="card ticket" aria-label="الطلب الحالي">
           <div class="row" style="justify-content:space-between">
             <h3 style="font-size:17px">🧾 الطلب الحالي</h3>
-            <button class="btn btn-sm btn-ghost" data-clear type="button">تفريغ</button>
+            <span class="row ticket-acts"><button class="btn btn-sm btn-ghost" data-clear type="button">تفريغ</button>
+              <button class="btn btn-sm ticket-x" data-ticket-close type="button">رجوع للأصناف</button></span>
           </div>
           <div class="row" style="margin-top:10px">
             <div class="seg">
@@ -99,6 +102,17 @@ export function mount(el, ctx) {
         </aside>
       </div>`);
     renderCats(); renderTiles(); renderTicket(); paintNet();
+  }
+
+  // على الجوال: الطلب الحالي درج جانبي، وشريط سفلي يفتحه ويعرض العدد والمجموع
+  const drawer = (open) => $('.pos', el)?.classList.toggle('ticket-on', open);
+  function paintBar(total) {
+    const bar = $('[data-ticket-open]', el);
+    if (!bar) return;
+    const n = lines.reduce((s, l) => s + l.qty, 0);
+    const sum = total ?? lines.reduce((s, l) => s + l.qty * (l.price ?? unit(itemById(l.item_id)) ?? 0), 0);
+    bar.classList.toggle('has', n > 0);
+    setHTML(bar, n ? html`<span class="num pos-n">${n}</span><b>عرض الطلب</b><span class="num">${money(sum)}</span>` : html`<b>اختر الأصناف لبدء الطلب</b>`);
   }
 
   let wasOffline = isOffline();
@@ -135,6 +149,7 @@ export function mount(el, ctx) {
     sel.value = tableNo;
     $('[data-cust]', el).classList.toggle('hidden', type !== 'takeaway');
     const box = $('[data-lines]', el);
+    paintBar();
     if (!lines.length) {
       setHTML(box, html`<p class="muted" style="text-align:center;padding:24px 0">اضغط على الأصناف لإضافتها</p>`);
       setHTML($('[data-totals]', el), '');
@@ -180,6 +195,7 @@ export function mount(el, ctx) {
     if (error) { setHTML(box, html`<p class="form-error">${errMsg(error)}</p>`); return; }
     if (!lines.length) return;
     data = data ? repriceQuote(data, payload(), ctx.settings) : localQuote();
+    paintBar(data.total);
     setHTML(box, html`<div class="totals" style="border-top:1px dashed var(--line);padding-top:8px;font-size:14px">
       <div class="row" style="justify-content:space-between"><span>المجموع</span><span class="num">${money(data.subtotal)}</span></div>
       ${data.discount ? html`<div class="row" style="justify-content:space-between"><span>الخصم</span><span class="num">− ${money(data.discount)}</span></div>` : ''}
@@ -201,7 +217,7 @@ export function mount(el, ctx) {
       saved = enqueue({ ref, type, table, items: payload(), customer: cust, at: new Date().toISOString(), total: q.total, names: q.lines.map((l) => `${l.qty}× ${l.item_name}`) });
     } catch { err.textContent = 'ما قدرنا نحفظ الطلب على هالجهاز. سجّله على ورقة.'; return null; }
     const order = { id: saved.no, ref, order_type: type, table_number: table, created_at: saved.at, order_items: q.lines, ...q, customer_name: cust?.name || null, customer_phone: cust?.phone || null };
-    lines = []; tableNo = ''; clearCustomer();
+    lines = []; tableNo = ''; clearCustomer(); drawer(false);
     renderTiles(); renderTicket(); paintNet();
     toast(`انحفظ الطلب ${saved.no} على الجهاز، وبيترفع لما يرجع النت`, 'success', 6000);
     if (kitchenPaper()) printTicket(order);
@@ -263,7 +279,7 @@ export function mount(el, ctx) {
         customer_name: cust?.name || null, customer_phone: cust?.phone || null,
         created_at: data.created_at, subtotal: data.subtotal, discount: data.discount, service: data.service, tax: data.tax,
         order_items: data.lines.map((l) => ({ item_name: l.item_name, qty: l.qty, note: l.note, unit_price: l.unit_price, unit_discount: l.unit_discount, line_total: l.line_total })) };
-      lines = []; tableNo = '';
+      lines = []; tableNo = ''; drawer(false);
       renderTiles(); renderTicket();
       // طلب الكاشير منعتبره انطبع للمطبخ، وإذا الطاولة إلها طلب مفتوح بينضم إله
       const t = await printKitchen(order, ctx, { print: kitchenPaper() });
@@ -274,6 +290,8 @@ export function mount(el, ctx) {
   el.addEventListener('mousedown', (e) => { if (e.target.closest('[data-sug] button')) e.preventDefault(); });
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-retry]')) return load();
+    if (e.target.closest('[data-ticket-open]')) return drawer(true);
+    if (e.target.closest('[data-ticket-close]')) return drawer(false);
     const tile = e.target.closest('[data-item]');
     if (tile) return add(Number(tile.dataset.item));
     const c = e.target.closest('[data-cat]');
@@ -340,6 +358,7 @@ export function mount(el, ctx) {
     if (e.target.matches('[data-table]')) tableNo = e.target.value;
   });
 
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') drawer(false); });
   onOfflineChange(() => { if (el.isConnected) paintNet(); });
   const live = () => { if (!isOffline()) load({ quiet: true }); };
   ctx.menuListeners.add(live);

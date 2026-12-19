@@ -1,50 +1,50 @@
 // =========================================================
 // Daily Dose — لوحة الكاشير والإدارة (القائمة الجانبية والتنقّل)
 // =========================================================
-import { DB_SCHEMA } from '../config.js?v=190';
+import { DB_SCHEMA } from '../config.js?v=191';
 import { money,
   sb, html, setHTML, $, $$, staffGate, signOut, setCurrency, soundButton, soundOn, audioReady, beep,
-  toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime,
-} from '../common.js?v=190';
-import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=190';
-import { mountAssistant } from '../assistant.js?v=190';
-import { printThermal } from './thermal.js?v=190';
-import { kitchenTpl, printKitchen } from './receipt.js?v=190';
-import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange, isOrderEntry } from '../offline.js?v=190';
-import { mountNetBar } from './netbar.js?v=190';
-import * as dashboardTab from './dashboard.js?v=190';
-import * as posTab from './pos.js?v=190';
-import * as ordersTab from './orders.js?v=190';
-import * as shiftsTab from './shifts.js?v=190';
-import * as expensesTab from './expenses.js?v=190';
-import * as menuTab from './menu-admin.js?v=190';
-import * as inventoryTab from './inventory.js?v=190';
-import * as tablesTab from './tables.js?v=190';
-import * as reservationsTab from './reservations.js?v=190';
-import * as preordersTab from './preorders.js?v=190';
-import { credit as creditTab, suppliers as suppliersTab } from './ledger.js?v=190';
-import * as offersTab from './offers.js?v=190';
-import * as eventsTab from './events.js?v=190';
-import * as reportsTab from './reports.js?v=190';
-import * as stocktakeTab from './stocktake.js?v=190';
-import * as costingTab from './costing.js?v=190';
-import { fmtQty, levelOf } from './ingredients.js?v=190';
-import * as itemsReportTab from './items-report.js?v=190';
-import * as backupTab from './backup.js?v=190';
-import * as staffTab from './staff.js?v=190';
-import * as wifiTab from './wifi.js?v=190';
-import * as settingsTab from './settings.js?v=190';
-import { reportLogout } from './report-push.js?v=190';
-import * as printerTab from './printer.js?v=190';
-import * as fxTab from './fx.js?v=190';
-import * as employeesTab from './employees.js?v=190';
-import * as helpTab from './help.js?v=190';
-import * as auditTab from './audit.js?v=190';
-import * as printLogTab from './print-history.js?v=190';
-import { startPrintLog } from './printlog.js?v=190';
-import * as loyaltyTab from './loyalty.js?v=190';
-import * as alertsTab from './alerts.js?v=190';
-import * as permsTab from './permissions.js?v=190';
+  toast, toastError, ROLE_LABELS, themeButtonTpl, fmtTime, opens, otherScreens, screensTpl, renderLogin,
+} from '../common.js?v=191';
+import { startOrdersFeed, orderPlace } from '../orders-feed.js?v=191';
+import { mountAssistant } from '../assistant.js?v=191';
+import { printThermal } from './thermal.js?v=191';
+import { kitchenTpl, printKitchen } from './receipt.js?v=191';
+import { remember, recall, isNetworkError, isOffline, startOffline, onOfflineChange, isOrderEntry } from '../offline.js?v=191';
+import { mountNetBar } from './netbar.js?v=191';
+import * as dashboardTab from './dashboard.js?v=191';
+import * as posTab from './pos.js?v=191';
+import * as ordersTab from './orders.js?v=191';
+import * as shiftsTab from './shifts.js?v=191';
+import * as expensesTab from './expenses.js?v=191';
+import * as menuTab from './menu-admin.js?v=191';
+import * as inventoryTab from './inventory.js?v=191';
+import * as tablesTab from './tables.js?v=191';
+import * as reservationsTab from './reservations.js?v=191';
+import * as preordersTab from './preorders.js?v=191';
+import { credit as creditTab, suppliers as suppliersTab } from './ledger.js?v=191';
+import * as offersTab from './offers.js?v=191';
+import * as eventsTab from './events.js?v=191';
+import * as reportsTab from './reports.js?v=191';
+import * as stocktakeTab from './stocktake.js?v=191';
+import * as costingTab from './costing.js?v=191';
+import { fmtQty, levelOf } from './ingredients.js?v=191';
+import * as itemsReportTab from './items-report.js?v=191';
+import * as backupTab from './backup.js?v=191';
+import * as staffTab from './staff.js?v=191';
+import * as wifiTab from './wifi.js?v=191';
+import * as settingsTab from './settings.js?v=191';
+import { reportLogout } from './report-push.js?v=191';
+import * as printerTab from './printer.js?v=191';
+import * as fxTab from './fx.js?v=191';
+import * as employeesTab from './employees.js?v=191';
+import * as helpTab from './help.js?v=191';
+import * as auditTab from './audit.js?v=191';
+import * as printLogTab from './print-history.js?v=191';
+import { startPrintLog } from './printlog.js?v=191';
+import * as loyaltyTab from './loyalty.js?v=191';
+import * as alertsTab from './alerts.js?v=191';
+import * as permsTab from './permissions.js?v=191';
 
 const M = ['manager'];
 const MC = ['manager', 'cashier'];
@@ -93,12 +93,15 @@ const root = $('#app');
 staffGate({
   root,
   allowed: ['manager', 'cashier'],
+  open: opens.casher,   // عامل فتح له صاحب المحل أقساماً من هنا (dd_0059)
   title: 'تسجيل دخول الإدارة',
+  login: (el, title) => { renderLogin(el, title); el.querySelector('.login-box')?.insertAdjacentHTML('beforeend', '<a class="btn btn-sm btn-ghost" href="app.html" style="margin-top:10px">دخول العمال بالرمز</a>'); },
   offline: true,
   onReady: async (profile) => {
     const ctx = {
       profile,
       isManager: profile.role === 'manager',
+      isTill: ['manager', 'cashier'].includes(profile.role),   // غيرهما: عامل يرى ما فُتح له فقط
       perms: [],   // صلاحيات فتحها صاحب المحل للكاشير (dd_0046)
       can: (k) => ctx.isManager || ctx.perms.includes(k),
       settings: null,
@@ -125,12 +128,17 @@ staffGate({
       const { data: off, error: oe } = await sb.rpc('my_off');
       if (!oe && Array.isArray(off)) { ctx.off = off; remember('off', off); } else ctx.off = recall('off') || [];
     }
+    const acc = profile.access;
+    if (!ctx.isTill) ctx.perms = acc?.perms || [];
     const off = ctx.off || [];
 
-    const groups = GROUPS.map((g) => ({ ...g, title: g.title === 'صاحب المحل' && profile.role !== 'manager' ? 'ملخّص' : g.title, tabs: g.tabs.filter((t) => (t.roles.includes(profile.role) && !off.includes(t.key)) || (profile.role === 'cashier' && t.perm && ctx.can(t.perm))) }))
+    const groups = GROUPS.map((g) => ({ ...g, title: g.title === 'صاحب المحل' && profile.role !== 'manager' ? 'ملخّص' : g.title, tabs: g.tabs.filter((t) => (!ctx.isTill ? t.key === 'help' || acc?.tabs.includes(t.key) || (t.perm && ctx.can(t.perm)) : (t.roles.includes(profile.role) && !off.includes(t.key)) || (profile.role === 'cashier' && t.perm && ctx.can(t.perm)))) }))
       .filter((g) => g.tabs.length);
     const tabs = groups.flatMap((g) => g.tabs);
     ctx.tabs = tabs;   // لصفحة «المساعدة»
+    const has = (...keys) => tabs.some((t) => keys.includes(t.key));
+    const watch = ctx.isTill || has('alerts', 'orders');   // تنبيهات الطلبات والنداءات
+    const home = otherScreens(profile, 'casher')[0];
     if (!tabs.length) {
       setHTML(root, html`<div class="login-screen"><div class="state"><h3>لا توجد أقسام مفتوحة لحسابك</h3><p>اطلب من صاحب المحل فتح ما تحتاجه من صفحة «الصلاحيات».</p>
         <button class="btn" id="logout" type="button">خروج</button></div></div>`);
@@ -151,7 +159,7 @@ staffGate({
           </nav>
           <div class="side-user">
             <div><b>${profile.full_name}</b><small>${ROLE_LABELS[profile.role]}</small></div>
-            <button class="btn btn-sm btn-ghost" id="logout" type="button" title="تسجيل الخروج">خروج ⎋</button>
+            ${home ? html`<a class="btn btn-sm" href="${home.page}">شاشتي</a>` : html`<button class="btn btn-sm btn-ghost" id="logout" type="button" title="تسجيل الخروج">خروج ⎋</button>`}
           </div>
         </aside>
         <div class="side-overlay" id="side-overlay"></div>
@@ -166,7 +174,7 @@ staffGate({
             ${themeButtonTpl()}
             <button class="btn btn-sm" id="sound-btn" type="button">🔔 الصوت شغّال</button>
             <button class="btn btn-sm" id="auto-print" type="button" title="طباعة ورقة المطبخ تلقائيًا لطلبات الزبائن على هذا الجهاز">🎫</button>
-            <a class="btn btn-sm" href="kitchen.html">👨‍🍳 المطبخ</a>
+            ${ctx.isTill ? html`<a class="btn btn-sm" href="kitchen.html">👨‍🍳 المطبخ</a>` : screensTpl(profile, 'casher')}
           </div></header>
           <div class="net-bar hidden no-print" id="net-bar" role="status"></div>
           <div class="work">
@@ -176,14 +184,14 @@ staffGate({
         </div>
       </div>`);
 
-    $('#logout').onclick = async () => { await reportLogout(); signOut(); };
+    if ($('#logout')) $('#logout').onclick = async () => { await reportLogout(); signOut(); };
     const soundBtn = $('#sound-btn');
     soundButton(soundBtn);
 
     // ---------- طباعة ورقة المطبخ تلقائيًا (الطبعة الأولى) ----------
     // شغّالة افتراضيًا على جهاز الكاشير، ومطفية لصاحب المحل (حتى ما تفتح طباعة على جواله)
     const AUTO_KEY = 'ddpro-auto-print';
-    const autoPrint = () => { try { const v = localStorage.getItem(AUTO_KEY); return v ? v === 'on' : !ctx.isManager; } catch { return !ctx.isManager; } };
+    const autoPrint = () => { try { const v = localStorage.getItem(AUTO_KEY); return v ? v === 'on' : profile.role === 'cashier'; } catch { return profile.role === 'cashier'; } };
     const autoBtn = $('#auto-print');
     const paintAuto = () => {
       autoBtn.textContent = autoPrint() ? '🎫 طباعة تلقائية: شغّالة' : '🎫 طباعة تلقائية: مطفية';
@@ -192,9 +200,10 @@ staffGate({
     };
     autoBtn.onclick = () => { try { localStorage.setItem(AUTO_KEY, autoPrint() ? 'off' : 'on'); } catch { /* تجاهل */ } paintAuto(); };
     paintAuto();
+    if (!watch) { autoBtn.classList.add('hidden'); soundBtn.classList.add('hidden'); }
     const PRINTED_KEY = 'ddpro-printed-tickets';   // حتى ما تنطبع الورقة مرتين بنفس الجهاز
     function printNewTickets(list, ids) {
-      if (!autoPrint()) return;
+      if (!watch || !autoPrint()) return;
       let done = [];
       try { done = JSON.parse(localStorage.getItem(PRINTED_KEY) || '[]'); } catch { /* تجاهل */ }
       ids.forEach((id) => {
@@ -226,6 +235,7 @@ staffGate({
     ctx.noticeListeners = new Set();
     const mine = (r) => r.requested_by === profile.id;
     function paintAlerts() {
+      if (!watch) return;
       const hidden = dismissed();
       const list = [
         ...calls.filter((c) => fresh(Date.parse(c.created_at))).map((c) => ({ key: `c${c.id}`, id: c.id, kind: 'call', at: Date.parse(c.created_at), title: `طاولة ${c.table_number}`, text: CALL[c.kind] })),
@@ -251,6 +261,7 @@ staffGate({
       ctx.noticeListeners.forEach((fn) => fn(list));
     }
     async function loadCalls() {
+      if (!watch) return;
       const { data, error } = await sb.from('service_calls').select('id, table_number, kind, created_at')
         .is('done_at', null).gte('created_at', new Date(Date.now() - LIFE_MS).toISOString()).order('id');
       if (error) return;
@@ -260,6 +271,7 @@ staffGate({
       paintAlerts();
     }
     async function loadRequests() {
+      if (!watch) return;
       const [c, e, x] = await Promise.all([
         sb.from('cancel_requests').select('*').eq('status', 'pending').order('id'),
         sb.from('edit_requests').select('*').eq('status', 'pending').order('id'),
@@ -324,7 +336,7 @@ staffGate({
       // تذكير كل دقيقة بالطلبات اللي ما انطبعتلها ورقة مطبخ
       if (ticks % 6 === 0) {
         const late = ctx.orders.filter((o) => !o.ticket_at && o.status !== 'cancelled');
-        if (late.length) beep(2);   // التفاصيل بصفحة «الإخطارات»
+        if (watch && late.length) beep(2);   // التفاصيل بصفحة «الإخطارات»
       }
       if (ticks % 2 === 0) { loadCalls(); if (calls.some((c) => fresh(Date.parse(c.created_at)))) beep(2); }
     }, 10000);
@@ -373,13 +385,15 @@ staffGate({
       if (!chip) return;
       chip.className = `shift-chip ${ctx.shift ? 'open' : 'closed'}`;
       chip.textContent = ctx.shift ? '● الوردية مفتوحة' : '○ لا توجد وردية';
-      chip.onclick = () => show('shifts');
+      if (has('shifts')) chip.onclick = () => show('shifts');
+      else if (!ctx.isTill) chip.classList.add('hidden');
     };
     ctx.refreshShift();
 
     // ---------- تنبيهات المخزون (من أي قسم) ----------
     let stockSeen = null;   // رقم الصنف ← 'low' أو 'out'
     ctx.checkStock = async () => {
+      if (!watch && !has('inventory')) return;
       const [{ data, error }, ing] = await Promise.all([
         sb.from('menu_items').select('id, name, track_stock, stock_qty, low_stock_threshold').eq('track_stock', true),
         sb.rpc('ingredients_stock'),
@@ -399,7 +413,7 @@ staffGate({
       stockLow = low;
       ingLow = ingL;
       paintAlerts();
-      if (fresh.length && !first) beep(2);   // التفاصيل بصفحة «الإخطارات»
+      if (watch && fresh.length && !first) beep(2);   // التفاصيل بصفحة «الإخطارات»
     };
     let stockTimer;
     const stockSoon = () => { clearTimeout(stockTimer); stockTimer = setTimeout(ctx.checkStock, 500); };
@@ -424,7 +438,7 @@ staffGate({
         const badge = $('#new-count');
         if (badge) { badge.textContent = n; badge.classList.toggle('hidden', n === 0); }
         document.title = n ? `(${n}) Daily Dose — الكاشير` : 'Daily Dose — الكاشير والإدارة';
-        if (newIds.length) {
+        if (watch && newIds.length) {
           beep(3);   // التفاصيل بصفحة «الإخطارات» وعلى «الطلبات الواردة»
           if (soundOn() && !audioReady()) toast('اضغط بأي مكان ليشتغل صوت التنبيه.', 'error');
           printNewTickets(list, newIds);
@@ -439,7 +453,7 @@ staffGate({
 
     startPrintLog(profile.id);
     mountNetBar($('#net-bar'), ctx);
-    backupTab.startBackupScheduler();   // النسخة التلقائية (يومي/أسبوعي) على هالجهاز
+    if (ctx.isTill) backupTab.startBackupScheduler();   // النسخة التلقائية (يومي/أسبوعي) على هالجهاز
     startOffline({
       onSynced: (all) => {
         // التحصيل اللي انعمل بدون نت: انطبعت فاتورته من الجهاز، فمنسجّل «انطبعت»
@@ -468,7 +482,7 @@ staffGate({
     });
     let lastOffline = isOffline();
     onOfflineChange(() => { const off = isOffline(); if (lastOffline && !off) { ctx.refreshShift(); ctx.feed?.reload(); } lastOffline = off; });
-    show(location.hash.slice(1) || (isOffline() ? 'pos' : ctx.isManager ? 'dashboard' : 'orders'));
-    mountAssistant(profile);
+    show(location.hash.slice(1) || (isOffline() ? 'pos' : ctx.isManager ? 'dashboard' : ctx.isTill ? 'orders' : tabs.find((t) => t.key !== 'help')?.key));
+    if (ctx.isTill) mountAssistant(profile);
   },
 });
