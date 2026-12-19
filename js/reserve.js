@@ -3,7 +3,7 @@
 // يظهر زر «احجز طاولة» فقط إذا فعّل المحل الحجز. يختار الزبون اليوم والوقت وعدد الأشخاص،
 // والخادم يتحقق من الدوام والسعة (عدد الطاولات) ويمنع التكرار.
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA } from './config.js?v=191';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA } from './config.js?v=192';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { db: { schema: DB_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false } });
 const TZ = 'Asia/Damascus';

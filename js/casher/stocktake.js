@@ -1,7 +1,7 @@
 // تبويب الجرد اليومي/الأسبوعي/الشهري (المدير)
-import { sb, html, setHTML, $, $$, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime, openModal, errMsg, withBusy, confirmDialog } from '../common.js?v=191';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=191';
-import { presetRange, rangeBarTpl } from './reports.js?v=191';
+import { sb, html, setHTML, $, $$, fmtNum, addDays, dayStart, downloadCSV, toast, fmtDateTime, openModal, errMsg, withBusy, confirmDialog } from '../common.js?v=192';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=192';
+import { presetRange, rangeBarTpl } from './reports.js?v=192';
 
 export function mount(el, ctx) {
   let preset = 'today';

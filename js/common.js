@@ -1,7 +1,7 @@
 // =========================================================
 // Daily Dose — أدوات مشتركة لكل الصفحات
 // =========================================================
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=191';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DB_SCHEMA, AUTH_STORE } from './config.js?v=192';
 
 // الصالة إلها جلسة منفصلة. المطبخ بيستعمل جلسة الكاشير إذا مفتوحة على نفس الجهاز، وإلا جلسة خاصة فيه (دخول برمز)
 // ?s= بالرابط: العامل المنتقل بين شاشاته يبقى على جلسته نفسها (dd_0059)
@@ -249,7 +249,9 @@ export const audioReady = () => !!audioCtx && audioCtx.state === 'running';
 
 // الصوت شغّال دايمًا إلا إذا انطفى من الزر (الاختيار بينحفظ على الجهاز)
 const SOUND_KEY = 'ddpro-sound';
-export function soundOn() { try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; } }
+let soundMust = false;   // صاحب المحل جعل الصوت إجبارياً (dd_0060)
+export function forceSound(on) { soundMust = on; paintSound(); }
+export function soundOn() { if (soundMust) return true; try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; } }
 function setSound(on) { try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* تجاهل */ } }
 const soundViews = new Set();
 const paintSound = () => soundViews.forEach((fn) => fn());
@@ -267,6 +269,7 @@ export function soundButton(btn) {
   const paint = () => {
     if (!btn.isConnected) { soundViews.delete(paint); return; }
     const on = soundOn();
+    btn.classList.toggle('hidden', soundMust && audioReady());
     btn.textContent = !on ? '🔕 الصوت مطفي' : audioReady() ? '🔔 الصوت شغّال' : '🔔 اضغط لتشغيل الصوت';
     btn.classList.toggle('btn-gold', on && audioReady());
     btn.setAttribute('aria-pressed', String(on));
@@ -464,6 +467,11 @@ export function staffGate({ root, allowed, title, onReady, login, offline = fals
       const link = `<p style="margin:10px 0"><a href="${page}">الانتقال إلى ${label} ←</a></p>`;
       renderBlocked(root, 'لا تملك صلاحية لهذه الصفحة', `دورك: ${ROLE_LABELS[profile.role]}`, link);
       return;
+    }
+    // باب العمال: الشبكة والدوام والرمز السري (dd_0060). القفل الحقيقي في القاعدة
+    if (profile.role !== 'manager') {
+      const door = await import('./door.js?v=192').catch(() => null);
+      if (door && !(await door.doorCheck(root, profile))) return;
     }
     started = true;
     onReady(profile, session);

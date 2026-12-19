@@ -1,6 +1,6 @@
 // التقرير اليومي إشعاراً على جوال صاحب المحل (dd_0056): بطاقة في «الإعدادات»، ومطفأ حتى يُفعَّل.
-import { sb, html, setHTML, $, toast, errMsg, withBusy } from '../common.js?v=191';
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js?v=191';
+import { sb, html, setHTML, $, toast, errMsg, withBusy } from '../common.js?v=192';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js?v=192';
 
 const LIVE = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.LivePush : null;
 const LIVE_KEY = 'dd-live';      // نفس رمز شاشة الصالة: جهاز واحد برمز واحد

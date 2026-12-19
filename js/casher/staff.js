@@ -2,8 +2,8 @@
 // الكاشير بيشوف ويدير العمال برمز بس
 import {
   sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, openModal, formData, ROLE_LABELS,
-} from '../common.js?v=191';
-import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=191';
+} from '../common.js?v=192';
+import { loadingTpl, errorTpl, emptyTpl } from './util.js?v=192';
 
 const PIN_ROLES = ['kitchen', 'waiter', 'shisha'];
 
@@ -55,13 +55,13 @@ export function mount(el, ctx) {
             </div></td></tr>`)}</tbody></table></div>` : ''}
 
       <div class="page-head"><h2>العمال (دخول برمز PIN)</h2><button class="btn btn-gold" data-add-worker type="button">+ عامل</button></div>
-      <p class="muted" style="margin-bottom:12px"><b>مطبخ</b> بيدخل على شاشة المطبخ · <b>كرسون</b> و<b>مسؤول أراكيل</b> على تطبيق الصالة. بيدخلوا بالرمز بس.</p>
+      <p class="muted" style="margin-bottom:12px"><b>مطبخ</b> بيدخل على شاشة المطبخ · <b>كرسون</b> و<b>مسؤول أراكيل</b> على تطبيق الصالة. الرمز لفتح الحساب أول مرة: بعدها يسجّل العامل رقمه أو بريده ويضع رمزه السري، وتجد بياناته في «الدوام والدخول».</p>
       ${workerError ? errorTpl(workerError) : workers.length ? html`<div class="cards">${workers.map((w) => html`
         <article class="tile ${w.active ? '' : 'off'}" data-worker="${w.id}">
           <header><b>${w.full_name}</b>${badge(w)}</header>
-          <p>${ROLE_LABELS[w.role]} · ${w.has_pin ? '🔢 إله رمز' : html`<span class="muted">بدون رمز</span>`}</p>
+          <p>${ROLE_LABELS[w.role]} · ${w.registered ? 'فتح حسابه' : w.has_pin ? 'لديه رمز ولم يفتح حسابه بعد' : html`<span class="muted">بدون رمز</span>`}</p>
           <footer>
-            <button class="btn btn-sm btn-gold" data-pin type="button">${w.has_pin ? 'تغيير الرمز' : 'تعيين رمز'}</button>
+            <button class="btn btn-sm btn-gold" data-pin type="button">${w.has_pin ? 'رمز جديد' : 'تعيين رمز'}</button>
             ${w.has_pin || w.active ? html`<button class="btn btn-sm ${w.active ? 'btn-red' : 'btn-ok'}" data-wtoggle type="button">${w.active ? 'إيقاف دخوله' : 'تفعيل'}</button>` : ''}
             ${M ? html`<button class="btn btn-sm btn-soft" data-wedit type="button">تعديل</button><button class="btn btn-sm btn-red" data-wdel type="button">حذف</button>` : ''}
           </footer></article>`)}</div>` : emptyTpl('لا يوجد عمال برمز', 'اضغط «+ عامل» واكتب اسمه ووظيفته ورمزه.')}
@@ -90,7 +90,7 @@ export function mount(el, ctx) {
     ${pinField}`,
     (d) => (!d.name.trim() ? 'الاسم مطلوب.' : checkPin(d.pin) || call('pin-login', { action: 'create', name: d.name.trim(), role: d.role, pin: d.pin.trim() })));
 
-  const setPin = (w) => formModal(`رمز الدخول — ${w.full_name}`, html`<p class="muted" style="margin-bottom:10px">الرمز القديم بيبطل. عطيه الرمز الجديد.</p>${pinField}`,
+  const setPin = (w) => formModal(`رمز الدخول — ${w.full_name}`, html`<p class="muted" style="margin-bottom:10px">${w.registered ? 'يُلغى حسابه الحالي ورمزه السري وبصمته، ويفتح حسابه من جديد بهذا الرمز.' : 'يتوقف الرمز السابق. أعطه الرمز الجديد ليفتح حسابه.'}</p>${pinField}`,
     (d) => checkPin(d.pin) || call('pin-login', { action: 'set', account_id: w.id, pin: d.pin.trim() }));
 
   async function update(id, row) {

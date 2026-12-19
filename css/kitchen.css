@@ -14,3 +14,12 @@
   .k-col { min-height: 0; }
   .k-col-head { top: 100px; }
 }
+@media (max-width: 600px) {
+  .k-board { padding: 10px; gap: 10px; }
+  .k-col-head { padding: 8px 12px; position: static; }
+  .k-col-head h2 { font-size: 15px; }
+  .k-col-body { padding: 8px; gap: 8px; }
+  .k-col .state { padding: 14px 8px; font-size: 13px; }
+  .order-body { font-size: 14.5px; }
+  .order-foot .btn { min-height: 42px; font-size: 14px; }
+}

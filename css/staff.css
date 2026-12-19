@@ -170,10 +170,34 @@
 @media (max-width: 560px) { .ai-panel { inset-inline: 8px; } }
 
 /* رمز الدخول */
-.pin-box { display: grid; gap: 14px; text-align: center; }
-.pin-dots { display: flex; justify-content: center; gap: 12px; direction: ltr; }
-.pin-dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--gold); }
+.pin-box { display: grid; gap: 10px; text-align: center; }
+.login-box.pin-box, .login-box.reg-box, .login-box.closed { max-width: 340px; padding: 20px !important; }
+.pin-box h2, .reg-box h2, .closed h2 { margin: 4px 0; font-size: 18px; }
+.pin-box .brand, .reg-box .brand, .closed .brand { font-size: 26px; }
+.pin-dots { display: flex; justify-content: center; gap: 10px; direction: ltr; }
+.pin-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--gold); }
 .pin-dots i.on { background: var(--gold); }
-.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.pin-pad .btn { min-height: 62px; font-size: 24px; font-weight: 800; }
-.pin-pad .btn[data-key="مسح"] { font-size: 16px; }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pin-pad .btn { min-height: 48px; font-size: 20px; font-weight: 800; padding: 0; }
+.pin-pad .btn[data-key="مسح"] { font-size: 14px; }
+.pin-hint { font-size: 12.5px; line-height: 1.7; margin: 0; }
+.pin-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.bio-btn { width: 100%; gap: 8px; }
+.reg-box { display: grid; gap: 10px; }
+.reg-box .field { margin: 0; }
+.reg-box [data-for="email"] { display: grid; gap: 10px; }
+.seg-full { display: flex; }
+.seg-full button { flex: 1; padding-inline: 6px; font-size: 13px; }
+/* الدوام والراتب (dd_0060) */
+.duty-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.duty-bar .btn { flex-shrink: 0; min-height: 32px; font-size: 12.5px; }
+#app > .duty-bar { margin: 10px 14px 0; }
+.main-area > .duty-bar { margin: 8px 12px 0; }
+.dt { display: grid; gap: 10px; }
+.dt.closed { text-align: center; }
+.dt-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-2); text-align: start; }
+.dt-card h4 { margin: 0; color: var(--gold); font-size: 14px; }
+.dt-card p { margin: 0; font-size: 13.5px; }
+.dt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; min-height: 28px; }
+.dt-row b { text-align: end; overflow-wrap: anywhere; }
+.dt-row.is-total { border-top: 1px solid var(--line); padding-top: 6px; font-size: 15px; color: var(--gold); }

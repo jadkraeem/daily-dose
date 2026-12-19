@@ -3,8 +3,8 @@
 //   • أقسام أخرى تُفتح لأي عامل: شاشات وتبويبات لوحة الكاشير (tabs).
 //   • صلاحيات إضافية لأي حساب (perms)، وأقسام المنيو التي تصله طلباتها (cats).
 // القفل الحقيقي في القاعدة: cafe_private.sec للأقسام و cafe_private.can للصلاحيات.
-import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, ROLE_LABELS } from '../common.js?v=191';
-import { loadingTpl, errorTpl } from './util.js?v=191';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, confirmDialog, ROLE_LABELS } from '../common.js?v=192';
+import { loadingTpl, errorTpl } from './util.js?v=192';
 
 const GROUPS = [
   { title: 'البيع والطلبات', items: [

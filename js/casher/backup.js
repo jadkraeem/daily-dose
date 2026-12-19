@@ -1,7 +1,7 @@
 // النسخ الاحتياطي: نسخة هلق، أو تلقائية يومي/أسبوعي على هالجهاز، والملف بينحفظ باللابتوب وبينبعت عالواتس
-import { sb, html, setHTML, $, toast, errMsg, withBusy, fmtDateTime, waLinkNumber } from '../common.js?v=191';
-import { isOffline } from '../offline.js?v=191';
-import { mountRestore } from './restore.js?v=191';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, fmtDateTime, waLinkNumber } from '../common.js?v=192';
+import { isOffline } from '../offline.js?v=192';
+import { mountRestore } from './restore.js?v=192';
 
 const PLAN_KEY = 'ddpro-backup-plan';
 const LOG_KEY = 'ddpro-backup-log';

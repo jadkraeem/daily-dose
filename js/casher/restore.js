@@ -1,7 +1,7 @@
 // استرجاع نسخة احتياطية (لصاحب المحل فقط): من ملف، أو تراجع إلى وضع حُفظ على الخادم قبل استرجاع سابق.
 // الخادم يستبدل البيانات كلها دفعة واحدة أو لا يغيّر شيئاً (dd_0058)
-import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, fmtDateTime, fmtNum } from '../common.js?v=191';
-import { isOffline } from '../offline.js?v=191';
+import { sb, html, setHTML, $, toast, errMsg, withBusy, openModal, fmtDateTime, fmtNum } from '../common.js?v=192';
+import { isOffline } from '../offline.js?v=192';
 
 const WORD = 'استرجاع';
 const NAMES = {

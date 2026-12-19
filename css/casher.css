@@ -664,3 +664,39 @@ fieldset.duties.hidden { display: none; }
 .imp-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
 .imp-table { max-height: 320px; overflow: auto; }
 .imp-up { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+/* الدوام والدخول (dd_0060) */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: var(--r-sm); background: var(--bg-2); }
+.set-row > span { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
+.set-row small { font-size: 12.5px; line-height: 1.6; }
+.set-row > b { font-size: 14px; }
+.set-row select.input { width: auto; min-width: 110px; flex-shrink: 0; }
+.set-row.is-dim { opacity: .55; }
+.set-note { margin: 4px 2px 0; font-size: 12.5px; line-height: 1.7; }
+.dw-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.dw { display: grid; gap: 8px; align-content: start; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); min-width: 0; }
+.dw.off { opacity: .6; }
+.dw header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.dw header small { display: block; font-size: 12px; }
+.dw dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 13px; }
+.dw dt { color: var(--muted); }
+.dw dd { margin: 0; font-weight: 700; text-align: end; overflow-wrap: anywhere; }
+.dw footer { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.dw footer .btn { flex: 1 1 auto; font-size: 12.5px; padding-inline: 8px; white-space: nowrap; }
+.pin-show { border: 1px solid var(--line); background: var(--bg-2); color: var(--text); border-radius: var(--pill); padding: 4px 12px; font: inherit; font-weight: 800; letter-spacing: 2px; cursor: pointer; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.days { border: 0; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.days legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.days input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.days label { position: relative; }
+.days span { display: block; padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--pill); font-size: 13px; cursor: pointer; }
+.days input:checked + span { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+.days input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+.code-out { display: grid; gap: 12px; text-align: center; justify-items: center; }
+.code-out > b { font-size: 34px; letter-spacing: 6px; color: var(--gold); }
+@media (max-width: 600px) {
+  .set-row { padding: 10px 8px; gap: 8px; flex-wrap: wrap; }
+  .set-row > span { flex: 1 1 100px; font-size: 13px; }
+  .set-row small { font-size: 12px; }
+  .dw-list { grid-template-columns: minmax(0, 1fr); }
+  .dw { padding: 10px; }
+}

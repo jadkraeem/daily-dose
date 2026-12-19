@@ -1,8 +1,8 @@
 // الطلبات المسبقة والتوصيل (dd_0055): طلب بموعد تسليم، استلام أو توصيل بعنوان، ومجموع وعربون.
 // العربون النقدي يدخل صندوق الوردية المفتوحة، ويُخصم منه عند التسليم لأن الفاتورة الكاملة تُسجَّل من شاشة البيع.
-import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData } from '../common.js?v=191';
-import { errorTpl, emptyTpl, loadingTpl, intOr } from './util.js?v=191';
-import { printThermal } from './thermal.js?v=191';
+import { sb, html, setHTML, $, money, toast, errMsg, withBusy, confirmDialog, openModal, formData } from '../common.js?v=192';
+import { errorTpl, emptyTpl, loadingTpl, intOr } from './util.js?v=192';
+import { printThermal } from './thermal.js?v=192';
 
 const TZ = 'Asia/Damascus';
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);

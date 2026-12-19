@@ -22,3 +22,21 @@
 .w-screens { display: flex; flex-wrap: wrap; gap: 8px; }
 .w-screens .btn { flex: 1 1 130px; text-align: center; justify-content: center; }
 @media (max-width: 379px) { .topbar-in { flex-wrap: wrap; } }
+/* قياسات أصغر على الجوال */
+.w-me { font-size: 13px; margin: 0; }
+.w-part.is-taken { border-color: var(--ok); }
+@media (max-width: 600px) {
+  .w-main { padding: 10px; gap: 8px; }
+  .w-call { border-width: 1.5px; border-radius: 14px; padding: 10px 12px; gap: 8px; margin-bottom: 8px; }
+  .w-call b { font-size: 18px; }
+  .w-call span, .w-part .w-line { font-size: 14.5px; }
+  .w-part .w-line em { font-size: 12.5px; }
+  .w-call small { font-size: 12px; }
+  .w-call .btn { min-height: 44px; min-width: 70px; font-size: 14px; padding-inline: 12px; }
+  .w-title { font-size: 15px; margin-bottom: 8px; }
+  .w-enable { padding: 12px; gap: 8px; }
+  .w-enable p, .w-on { font-size: 13px; margin: 0; }
+  .w-screens .btn { flex-basis: 100px; font-size: 13px; min-height: 40px; padding-inline: 8px; }
+  .w-main .state { padding: 24px 10px; }
+  .w-main .state h3 { font-size: 16px; }
+}
