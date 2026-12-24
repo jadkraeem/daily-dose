@@ -1,0 +1,1 @@
+(function(){var e="dd-left";try{if(performance.timeOrigin-Number(sessionStorage.getItem(e)||0)>5e3)sessionStorage.removeItem("dd-table-scan")}catch(n){}function t(){try{sessionStorage.setItem(e,String(Date.now()))}catch(n){}}addEventListener("pagehide",t);document.addEventListener("visibilitychange",function(){if(document.hidden)t()})})();

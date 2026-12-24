@@ -1,0 +1,1 @@
+(function(){var e=null;try{var t=JSON.parse(localStorage.getItem("ddpro-theme")||"null");var r=new Date().toDateString();if(t&&t.day===r&&(t.t==="light"||t.t==="dark"))e=t.t}catch(n){}if(!e){var a=new Date().getHours();e=/casher\.html$/.test(location.pathname)||a>=6&&a<18?"light":"dark"}document.documentElement.setAttribute("data-theme",e)})();

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-occ-page="card">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data: blob:; connect-src 'self' https://wsgpvqwapdpmpqsdjbks.supabase.co https://zvwhiqjmydyyswwqmcwy.supabase.co wss://zvwhiqjmydyyswwqmcwy.supabase.co https://daily-dose-assistant.dailydosecafe.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>بطاقة الولاء | Daily Dose</title>
+<link rel="manifest" href="app-loyalty.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="theme-color" content="#032e24">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بطاقة Daily Dose">
+<script src="js/compat.js?v=220"></script>
+<script src="js/clock.js?v=220"></script>
+<script src="js/table-session.js?v=220"></script>
+<script src="js/errors.js?v=220"></script>
+<script src="js/pwa.js?v=220" defer></script>
+<link rel="preload" href="fonts/cairo-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cairo-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/playfair-display-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css?v=220">
+
+<link rel="stylesheet" href="css/loyalty.css?v=220">
+<link rel="stylesheet" href="css/season.css?v=220">
+<script src="js/season.js?v=220"></script>
+<script src="vendor/supabase.js?v=220"></script>
+<script src="js/lib-check.js?v=220"></script>
+<script src="vendor/qrcode-global.js?v=220"></script>
+<script type="module" src="js/p/loyalty.js?v=220"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="./">← المنيو</a>
+    <div class="logo">Daily Dose<small>CAFE &amp; MORE</small></div>
+  </div>
+
+  <div id="loading" class="panel" style="text-align:center;color:var(--green);font-weight:700">جاري التحميل…</div>
+
+  <!-- الانضمام -->
+  <form id="join" class="panel hidden" novalidate>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab on" data-mode="new" aria-selected="true">✨ بطاقة جديدة</button>
+      <button type="button" role="tab" class="tab" data-mode="have" aria-selected="false">🔑 لديّ بطاقة</button>
+    </div>
+    <h1 id="join-title">🎁 بطاقة الولاء</h1>
+    <p class="lead" id="join-lead">اجمع الأختام مع كل طلب، واحصل على هديتك.</p>
+    <div class="perks" id="perks">
+      <div>☕ ختم مع كل طلب</div>
+      <div>🎁 أكمل الأختام واحصل على هديتك مجاناً</div>
+      <div>📲 البطاقة على جوالك، بلا ورق</div>
+    </div>
+    <label>اسمك<input name="name" required maxlength="60" autocomplete="name" placeholder="مثلاً: أحمد"></label>
+    <label>رقم جوالك<input name="phone" required inputmode="tel" autocomplete="tel" dir="ltr" placeholder="09xx xxx xxx"></label>
+    <p class="err" id="join-err" role="alert"></p>
+    <button class="btn" type="submit" id="join-btn">افتح بطاقتي</button>
+    <p class="note" id="join-note">لا يرى رقمك إلا الكاشير، وتستعمله مع اسمك لاستعادة بطاقتك إذا غيّرت جوالك.</p>
+  </form>
+
+  <!-- البطاقة -->
+  <div id="view" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <div class="logo">Daily Dose<small>CAFE &amp; MORE</small></div>
+        <div class="hello">أهلاً<b id="c-name"></b></div>
+      </div>
+      <div class="stamps" id="stamps"></div>
+      <div class="progress-text" id="progress"></div>
+      <div class="reward-ready hidden" id="reward-ready"></div>
+      <p class="cafe-note" id="c-note" hidden></p>
+      <div class="meta"><span id="c-redeemed"></span><span>بطاقة الولاء</span></div>
+    </div>
+    <div class="qr-box">
+      <h2>اعرض البطاقة للكاشير</h2>
+      <p>مع كل طلب يمسح الكاشير الرمز ويضيف لك ختماً</p>
+      <div class="qr" id="qr"></div>
+      <div class="code" id="c-code"></div>
+    </div>
+    <!-- حتى يلاقي الزبون بطاقته بسهولة: صورة بمعرض الصور + أيقونة على الشاشة -->
+    <button type="button" class="btn save-img" id="save-img">🖼️ احفظ البطاقة صورةً في جوالك</button>
+    <p class="save-note">في الصورة رمز QR: افتحها من معرض الصور واعرضها للكاشير حتى بلا إنترنت</p>
+    <details class="howto" id="howto">
+      <summary>📲 أضف بطاقتك إلى شاشة جوالك كتطبيق</summary>
+      <div class="howto-body">
+        <p><b>آيفون (Safari):</b> اضغط زر المشاركة <span class="key">⬆️</span> في الأسفل ← «إضافة إلى الشاشة الرئيسية» ← «إضافة».</p>
+        <p><b>أندرويد (Chrome):</b> اضغط <span class="key">⋮</span> في الأعلى ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p>
+        <p>تظهر لك أيقونة Daily Dose، واضغط عليها لتفتح بطاقتك فوراً.</p>
+      </div>
+    </details>
+    <p class="renew">🔄 بعد استلام هديتك تبدأ البطاقة من جديد تلقائياً</p>
+    <button type="button" class="other" id="other">👤 ليست بطاقتك؟ افتح بطاقة لشخص آخر</button>
+  </div>
+</div>
+
+<script src="js/pv-credit.js?v=220" defer></script>
+</body>
+</html>
