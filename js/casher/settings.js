@@ -1,4 +1,4 @@
-import{sb as b,html as p,setHTML as u,$ as m,toast as x,errMsg as g,withBusy as h,formData as _}from"../common.js?v=220";import{loadingTpl as y,errorTpl as w}from"./util.js?v=220";import{mountReport as $}from"./report-push.js?v=220";export function mount(r,l){async function c(){u(r,y());try{await l.loadSettings()}catch(e){u(r,w(e));return}f()}function f(){const e=l.settings;u(r,p`
+import{sb as b,html as p,setHTML as u,$ as m,toast as x,errMsg as g,withBusy as h,formData as _}from"../common.js?v=221";import{loadingTpl as y,errorTpl as w}from"./util.js?v=221";import{mountReport as $}from"./report-push.js?v=221";export function mount(r,l){async function c(){u(r,y());try{await l.loadSettings()}catch(e){u(r,w(e));return}f()}function f(){const e=l.settings;u(r,p`
       <div class="page-head"><h2>الإعدادات</h2></div>
       <form class="card" style="max-width:560px" novalidate>
         <div class="field"><label for="st-name">اسم الكافيه</label>

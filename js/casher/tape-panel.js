@@ -1,4 +1,4 @@
-import{sb as v,html as u,setHTML as f,$ as n,errMsg as y,toast as g,withBusy as $}from"../common.js?v=220";export function mountTapePanel(a){const r=window.DDTape;let e=r.DEFAULT;const p=(t,s,c,d)=>u`<div class="field"><label for="tp-${t}">${s} <b class="num" data-v="${t}"></b></label>
+import{sb as v,html as u,setHTML as f,$ as n,errMsg as y,toast as g,withBusy as $}from"../common.js?v=221";export function mountTapePanel(a){const r=window.DDTape;let e=r.DEFAULT;const p=(t,s,c,d)=>u`<div class="field"><label for="tp-${t}">${s} <b class="num" data-v="${t}"></b></label>
     <input id="tp-${t}" type="range" min="${c}" max="${d}" step="1" data-k="${t}" style="width:100%"></div>`;f(a,u`
     <div class="card section tape-panel">
       <h3 style="font-size:17px;margin-bottom:4px">🎗️ شريط الإعلانات بالمنيو</h3>
