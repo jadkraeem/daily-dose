@@ -1,4 +1,4 @@
-import{html as u,$ as a,openModal as f,formData as m}from"../common.js?v=223";export function askReason(i,l,d="تأكيد الإلغاء"){return new Promise(c=>{let r=false;const o=f(i,u`
+import{html as u,$ as a,openModal as f,formData as m}from"../common.js?v=224";export function askReason(i,l,d="تأكيد الإلغاء"){return new Promise(c=>{let r=false;const o=f(i,u`
       <form novalidate>
         <div class="field"><label for="rs-text">${l}</label>
           <input class="input" id="rs-text" name="reason" maxlength="200" required placeholder="مثال: الزبون غيّر رأيه"></div>

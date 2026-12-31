@@ -1,4 +1,4 @@
-import{sb as u,html as r,setHTML as w,$ as p,errMsg as m,toast as d,withBusy as q,confirmDialog as x,openModal as g,formData as h,fmtDateTime as z}from"../common.js?v=223";import{loadingTpl as A,errorTpl as B,emptyTpl as G,intOr as $}from"./util.js?v=223";import{scanCard as H}from"./scan.js?v=223";import{wheelGet as D,openWheel as O,wheelSettings as R}from"./wheel.js?v=223";export function mount(b,k){let c=[];let f="";let y=null;w(b,r`
+import{sb as u,html as r,setHTML as w,$ as p,errMsg as m,toast as d,withBusy as q,confirmDialog as x,openModal as g,formData as h,fmtDateTime as z}from"../common.js?v=224";import{loadingTpl as A,errorTpl as B,emptyTpl as G,intOr as $}from"./util.js?v=224";import{scanCard as H}from"./scan.js?v=224";import{wheelGet as D,openWheel as O,wheelSettings as R}from"./wheel.js?v=224";export function mount(b,k){let c=[];let f="";let y=null;w(b,r`
     <div class="page-head"><h2>بطاقات الولاء</h2>
       <div class="row"><button class="btn btn-gold" data-add type="button">+ بطاقة لزبون</button>
         ${k.can("loyalty")?r`<button class="btn" data-settings type="button">⚙️ إعدادات البطاقة</button>
